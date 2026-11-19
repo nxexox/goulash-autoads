@@ -210,8 +210,8 @@ OAuth-приложения и ключи — только в конфигура�
 |---|---|---|
 | Язык | Python 3.12 | Как в задании 1 |
 | Веб | **Django 5.2 LTS** + шаблоны + HTMX (`django-htmx`) | Сессии, CSRF, формы, ORM, миграции и админка из коробки, без сборки фронтенда |
-| Вход | `django-allauth` (провайдеры Yandex и Google) | Ключи задаются в настройках, без кода |
-| Подключение Директа | Свой OAuth-поток (httpx), отдельно от входа | Кабинет может быть на другом логине. Права `direct:api`, `metrika:read/write`, `passport:business` |
+| Вход | Свой OAuth-поток Яндекса (authorization code, httpx) | Одно согласие = вход + подключение кабинета; ключи из env |
+| Подключение Директа | Тот же поток; «Подключить другой кабинет» — повторное согласие под другим логином | Права `direct:api`, `metrika:read/write`, `passport:business` |
 | Фоновые задачи | **Procrastinate** (очередь в Postgres) | Без Redis. Периодические задачи, повторы, блокировки (`queueing_lock` на бизнес) |
 | БД | PostgreSQL 16 | Одна база для данных и очереди |
 | HTTP и данные | httpx, pydantic v2, django-environ | Клиенты API, строгие схемы ответов LLM, конфигурация из env |
@@ -247,7 +247,7 @@ db            ── данные + очередь задач
 
 | Таблица | Суть |
 |---|---|
-| `user` | Пользователь (allauth) |
+| `user` | Пользователь; `username` = логин Яндекса, связь по Яндекс ID |
 | `ad_account` | Подключённый кабинет: логин Директа, токен и refresh (зашифрованы), срок, права |
 | `business` | URL, статус мастера, флаг демо |
 | `profile` | jsonb: факты, источники, предположения; версии |
@@ -280,9 +280,7 @@ db            ── данные + очередь задач
 
 `DJANGO_SECRET_KEY`, `DATABASE_URL`, `BASE_URL`, `TOKEN_ENCRYPTION_KEY`,
 `YANDEX_OAUTH_CLIENT_ID/SECRET`, `GOOGLE_OAUTH_CLIENT_ID/SECRET` (вход),
-`DIRECT_OAUTH_CLIENT_ID/SECRET`. Два приложения Яндекса, потому что в одном можно запросить не больше
-3 сервисов: вход — `login:info`, `login:email`; реклама — `direct:api`, `metrika:read/write`,
-`passport:business`. (Третье, `audience:read/write`, для радиуса — отложено, см. §14.1.) `DIRECT_API_URL`, `DIRECT_LIVE4_URL`,
+Одно приложение Яндекса на вход и доступ к кабинету: `direct:api`, `metrika:read/write`, `passport:business`. Прав `login:*` не нужно: `login.yandex.ru/info` и без них отдаёт ID и логин (проверено 19.11.2026). Яндекс разрешает не больше 3 сервисов на приложение — укладываемся. `DIRECT_API_URL`, `DIRECT_LIVE4_URL`,
 `AI_STUDIO_API_KEY`, `AI_STUDIO_FOLDER_ID`, `LLM_BASE_URL`, `LLM_MODEL_SMART`, `LLM_MODEL_FAST`,
 `WORDSTAT_SOURCE`.
 

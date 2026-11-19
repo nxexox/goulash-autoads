@@ -8,8 +8,7 @@ from django.conf import settings
 from django.core.checks import Error, Warning, register
 
 INTEGRATIONS = {
-    "Вход через Яндекс": ["YANDEX_OAUTH_CLIENT_ID", "YANDEX_OAUTH_CLIENT_SECRET"],
-    "Подключение Директа и Метрики": ["DIRECT_OAUTH_CLIENT_ID", "DIRECT_OAUTH_CLIENT_SECRET"],
+    "Вход через Яндекс и подключение Директа": ["YANDEX_OAUTH_CLIENT_ID", "YANDEX_OAUTH_CLIENT_SECRET"],
     "LLM и Wordstat (AI Studio)": ["AI_STUDIO_API_KEY", "AI_STUDIO_FOLDER_ID"],
 }
 

@@ -62,7 +62,7 @@ TEMPLATES = [
 DATABASES = {"default": env.db("DATABASE_URL", default="postgres://autotarget:autotarget@localhost:5440/autotarget")}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
-LOGIN_URL = "admin:login"  # replaced by «Войти через Яндекс» when OAuth login lands
+LOGIN_URL = "admin:login"  # replaced by «Войти через Яндекс» in stage 1
 
 LANGUAGE_CODE = "ru"
 TIME_ZONE = "Europe/Moscow"
@@ -84,10 +84,10 @@ LOGGING = {
 
 # --- integrations (validated by system checks in autotarget/core/checks.py) ---
 TOKEN_ENCRYPTION_KEY = env.str("TOKEN_ENCRYPTION_KEY", default="")
+# one Yandex OAuth app does both sign-in and ad-account access: direct:api, metrika:read, metrika:write,
+# passport:business (login.yandex.ru/info returns id and login without login:* scopes)
 YANDEX_OAUTH_CLIENT_ID = env.str("YANDEX_OAUTH_CLIENT_ID", default="")
 YANDEX_OAUTH_CLIENT_SECRET = env.str("YANDEX_OAUTH_CLIENT_SECRET", default="")
-DIRECT_OAUTH_CLIENT_ID = env.str("DIRECT_OAUTH_CLIENT_ID", default="")
-DIRECT_OAUTH_CLIENT_SECRET = env.str("DIRECT_OAUTH_CLIENT_SECRET", default="")
 DIRECT_API_URL = env.str("DIRECT_API_URL", default="https://api.direct.yandex.com/json")
 DIRECT_REPORTS_URL = env.str("DIRECT_REPORTS_URL", default="https://api.direct.yandex.com/json/v5/reports")
 DIRECT_LIVE4_URL = env.str("DIRECT_LIVE4_URL", default="https://api.direct.yandex.ru/live/v4/json/")
