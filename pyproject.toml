@@ -1,0 +1,22 @@
+[project]
+name = "autoads"
+version = "0.1.0"
+description = "Automatic Yandex Direct campaigns for small business"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "pytest>=8"]
+probes = ["pillow>=10", "trafilatura>=1.12"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.setuptools]
+packages = []  # no importable package yet; the Django project will add it

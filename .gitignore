@@ -1,0 +1,12 @@
+# secrets and local-only material
+.env
+private/
+scripts/probes/out/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
