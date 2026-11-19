@@ -1,0 +1,82 @@
+from decimal import Decimal
+
+import pytest
+
+from autotarget import clients
+from autotarget.accounts.models import AdAccount, User
+from autotarget.businesses.models import Business, Profile
+from autotarget.integrations.direct import DirectResponse, Forecast
+from autotarget.integrations.llm import JsonResult, Usage
+from autotarget.integrations.wordstat import PhraseCount, TopRequests
+from autotarget.semantics import tasks
+from autotarget.semantics.models import NegativeKeyword
+from tests.pipeline.test_geo import REGIONS
+
+pytestmark = pytest.mark.django_db
+PROFILE = {
+    "name": "НЕБО",
+    "activity": {"text": "Маникюр"},
+    "city": {"text": "Екатеринбург"},
+    "services": [{"name": "Маникюр"}],
+    "not_offered": [],
+    "photos": [],
+    "address": None,
+    "suggested_goals": ["call"],
+}
+
+
+class FakeLlm:
+    def complete_json(self, model, messages, schema):
+        if schema.__name__ == "Seeds":
+            return JsonResult(schema.model_validate({"seeds": [{"phrase": "маникюр", "service": 1}]}), Usage())
+        listing = messages[1]["content"].split("Запросы:\n")[1].splitlines()
+        items = [{"n": i, "l": "i" if "плитк" in line else "r", "s": 1} for i, line in enumerate(listing, 1)]
+        return JsonResult(schema.model_validate({"items": items}), Usage())
+
+
+class FakeWordstat:
+    def top_requests(self, phrase, regions):
+        return TopRequests(phrase, 900, [PhraseCount("маникюр цена", 400), PhraseCount("укладка плитки", 300)], [])
+
+
+class FakeDirect:
+    def call(self, *args, **kwargs):
+        return DirectResponse({"GeoRegions": REGIONS}, None, None)
+
+
+class FakeLive4:
+    def forecast(self, phrases, regions):
+        return Forecast(900, 60, 0, Decimal("6000"), Decimal("7000"), Decimal("9000"), [])
+
+
+def test_semantics_saves_groups_negatives_defaults_and_moves_to_parameters(monkeypatch):
+    for name, fake in [
+        ("llm_client", FakeLlm),
+        ("wordstat_client", FakeWordstat),
+        ("direct_client", lambda token: FakeDirect()),
+        ("live4_client", lambda token: FakeLive4()),
+    ]:
+        monkeypatch.setattr(clients, name, fake)
+    user = User.objects.create(username="o")
+    account = AdAccount.objects.create(user=user, login="o", access_token="t", metrika=[])
+    business = Business.objects.create(user=user, site_url="https://nebo.salon/", stage=Business.Stage.SEMANTICS)
+    Profile.objects.create(business=business, version=1, data=PROFILE)
+
+    tasks.semantics_business(business_id=business.pk)
+
+    business.refresh_from_db()
+    assert business.stage == Business.Stage.PARAMETERS and business.ad_account == account
+    cluster = business.clusters.get()
+    assert cluster.name == "Маникюр" and cluster.forecast["clicks"] == 60
+    assert list(cluster.queries.values_list("phrase", flat=True)) == ["маникюр цена"]
+    assert "плитки" in business.negative_keywords.values_list("phrase", flat=True)
+    assert business.ad_settings["regions"] == [{"id": 54, "name": "Екатеринбург"}]
+    assert business.ad_settings["budget"] == "6000"
+
+
+def test_rerun_keeps_owner_negative_words(monkeypatch):
+    test_semantics_saves_groups_negatives_defaults_and_moves_to_parameters(monkeypatch)
+    business = Business.objects.get()
+    NegativeKeyword.objects.create(business=business, phrase="бесплатно", source=NegativeKeyword.Source.USER)
+    tasks.semantics_business(business_id=business.pk)
+    assert business.negative_keywords.filter(phrase="бесплатно").exists()

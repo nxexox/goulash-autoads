@@ -1,0 +1,321 @@
+"""Steps 3–6: seed phrases → Wordstat tails → rule prefilter → LLM judge (label + service) → negative words →
+per-service forecast → selection under the owner's budget.
+
+Clusters are the services from the confirmed profile: one ad group per service keeps ads and prices specific.
+"""
+
+import math
+import re
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from datetime import timedelta
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from autotarget import prompts
+from autotarget.core.cache import cached
+from autotarget.integrations.direct import Forecast, Live4Client
+from autotarget.integrations.llm import LlmClient, Usage
+from autotarget.integrations.wordstat import WordstatClient
+
+SEEDS_PROMPT = "seeds_v1"
+JUDGE_PROMPT = "judge_v1"
+MAX_SEEDS = 20
+MAX_CANDIDATES = 800  # most frequent tails after the prefilter; keeps the judge under ~10 ₽ on Flash
+JUDGE_BATCH = 100
+JUDGE_PARALLEL = 4  # batches in flight; Flash answers a batch in ~25 s
+MIN_COUNT = 10  # monthly shows; rarer tails are covered by broader phrases and autotargeting
+MIN_GROUP_CLICKS = 10  # monthly; a group with fewer clicks never gathers enough data to learn from
+MAX_WORDS = 7  # Direct limit for a keyword
+FORECAST_PHRASES = 100  # Live 4 limit
+WORDSTAT_TTL = timedelta(days=30)
+
+# information-seeking words: nobody who types them is about to book a service
+JUNK_WORDS = {
+    "фото",
+    "фотки",
+    "картинки",
+    "видео",
+    "идеи",
+    "идея",
+    "своими",
+    "руками",
+    "самостоятельно",
+    "скачать",
+    "бесплатно",
+    "бесплатный",
+    "вакансии",
+    "вакансия",
+    "работа",
+    "википедия",
+    "википедии",
+    "реферат",
+    "что",
+    "такое",
+    "как",
+    "рисунок",
+    "раскраска",
+    "аниме",
+    "мем",
+    "мемы",
+    "приснился",
+    "сонник",
+    "игра",
+    "игры",
+}
+WORD = re.compile(r"[a-zа-яё0-9]+", re.I)
+
+
+class SeedItem(BaseModel):
+    phrase: str
+    service: int = Field(description="Номер услуги из списка, начиная с 1")
+
+
+class Seeds(BaseModel):
+    seeds: list[SeedItem]
+
+
+class Verdict(BaseModel):
+    n: int
+    l: Literal["r", "p", "i"]  # noqa: E741 — short keys keep the answer small
+    s: int
+
+
+class Verdicts(BaseModel):
+    items: list[Verdict]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    phrase: str
+    count: int
+    seed: str
+
+
+@dataclass(frozen=True)
+class Judged:
+    phrase: str
+    count: int
+    label: str  # relevant / partial / irrelevant
+    service: str | None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class GroupForecast:
+    service: str
+    phrases: int
+    shows: int
+    clicks: int
+    budget: Decimal  # monthly, lowest positions
+    budget_max: Decimal
+
+    @property
+    def clicks_per_ruble(self) -> float:
+        return self.clicks / float(self.budget) if self.budget else 0.0
+
+
+LABELS = {"r": "relevant", "p": "partial", "i": "irrelevant"}
+
+
+def services_of(profile: dict) -> list[str]:
+    return [s["name"] for s in profile.get("services", []) if s.get("name")]
+
+
+def generate_seeds(profile: dict, llm: LlmClient, model: str) -> tuple[list[tuple[str, str]], Usage]:
+    services = services_of(profile)
+    numbered = "\n".join(f"{i}. {name}" for i, name in enumerate(services, 1))
+    messages = [
+        {"role": "system", "content": prompts.load(SEEDS_PROMPT)},
+        {
+            "role": "user",
+            "content": f"Бизнес: {profile.get('name')}. {(profile.get('activity') or {}).get('text', '')}"
+            f"\n\nУслуги:\n{numbered}",
+        },
+    ]
+    result = llm.complete_json(model, messages, Seeds)
+    seeds, seen = [], set()
+    for item in result.data.seeds:
+        phrase = normalize(item.phrase)
+        if phrase and phrase not in seen and 1 <= item.service <= len(services):
+            seen.add(phrase)
+            seeds.append((phrase, services[item.service - 1]))
+    return seeds[:MAX_SEEDS], result.usage
+
+
+def expand(seeds: list[tuple[str, str]], regions: list[int], wordstat: WordstatClient) -> list[Candidate]:
+    """All tails of every seed in the region; the same phrase from two seeds keeps its first seed.
+    Wordstat "associations" drift off topic (а seed «укладки» brings «понятно»), so only those sharing a word
+    with the seed are kept."""
+    found: dict[str, Candidate] = {}
+    for seed, _service in seeds:
+        top = cached(
+            "wordstat", [seed, sorted(regions)], WORDSTAT_TTL, lambda seed=seed: _top_requests(wordstat, seed, regions)
+        )
+        seed_words = words_of(seed)
+        related = [a for a in top["associations"] if words_of(a["phrase"]) & seed_words]
+        for item in top["results"] + related:
+            phrase = normalize(item["phrase"])
+            if phrase and phrase not in found:
+                found[phrase] = Candidate(phrase, int(item["count"]), seed)
+    return sorted(found.values(), key=lambda c: -c.count)
+
+
+def prefilter(candidates: list[Candidate]) -> tuple[list[Candidate], list[Judged]]:
+    """Cheap rules before the LLM: too rare, too long, information-seeking."""
+    kept, rejected = [], []
+    for c in candidates:
+        words = words_of(c.phrase)
+        reason = (
+            "редкий запрос"
+            if c.count < MIN_COUNT
+            else "слишком длинный"
+            if len(words) > MAX_WORDS
+            else "ищут информацию, а не услугу"
+            if words & JUNK_WORDS
+            else ""
+        )
+        if reason:
+            rejected.append(Judged(c.phrase, c.count, "irrelevant", None, reason))
+        else:
+            kept.append(c)
+    return kept[:MAX_CANDIDATES], rejected
+
+
+def judge(candidates: list[Candidate], profile: dict, llm: LlmClient, model: str) -> tuple[list[Judged], Usage]:
+    services = services_of(profile)
+    context = _profile_brief(profile, services)
+    batches = [candidates[i : i + JUDGE_BATCH] for i in range(0, len(candidates), JUDGE_BATCH)]
+
+    def ask(batch: list[Candidate]):
+        listing = "\n".join(f"{i}. {c.phrase}" for i, c in enumerate(batch, 1))
+        return llm.complete_json(
+            model,
+            [
+                {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
+                {"role": "user", "content": f"{context}\n\nЗапросы:\n{listing}"},
+            ],
+            Verdicts,
+        )
+
+    with ThreadPoolExecutor(JUDGE_PARALLEL) as pool:
+        results = list(pool.map(ask, batches))
+
+    judged, usages = [], []
+    for batch, result in zip(batches, results, strict=True):
+        usages.append(result.usage)
+        verdicts = {v.n: v for v in result.data.items}
+        for i, c in enumerate(batch, 1):
+            v = verdicts.get(i)
+            if v is None:  # a skipped answer is not a reason to spend money on the phrase
+                judged.append(Judged(c.phrase, c.count, "irrelevant", None, "нет оценки"))
+                continue
+            service = services[v.s - 1] if 1 <= v.s <= len(services) else None
+            label = LABELS[v.l] if service or v.l == "i" else "irrelevant"
+            judged.append(Judged(c.phrase, c.count, label, service))
+    return judged, _sum(usages)
+
+
+def negative_words(judged: list[Judged], *, limit: int = 100) -> list[str]:
+    """Words seen only in rejected phrases, by the traffic they would waste. Direct excludes every form of a
+    negative word, so a word is skipped if any form of it (same stem) appears in a phrase we keep."""
+    good_stems = {_stem(w) for j in judged if j.label != "irrelevant" for w in words_of(j.phrase)}
+    waste: Counter[str] = Counter()
+    for j in judged:
+        if j.label == "irrelevant":
+            for w in words_of(j.phrase):
+                if _stem(w) not in good_stems:
+                    waste[w] += j.count
+    return [w for w, count in waste.most_common() if len(w) > 2 and not w.isdigit() and count >= MIN_COUNT][:limit]
+
+
+def groups(judged: list[Judged], negatives: list[str]) -> dict[str, list[Judged]]:
+    """Relevant phrases by service. A phrase containing a negative word (any form) is dropped: Direct would
+    never show it and rejects such a keyword together with the negative word."""
+    blocked = {_stem(w) for w in negatives}
+    by_service: dict[str, list[Judged]] = defaultdict(list)
+    for j in judged:
+        if j.label == "relevant" and j.service and not {_stem(w) for w in words_of(j.phrase)} & blocked:
+            by_service[j.service].append(j)
+    return {s: sorted(items, key=lambda j: -j.count) for s, items in by_service.items()}
+
+
+def forecast_groups(by_service: dict[str, list[Judged]], regions: list[int], live4: Live4Client) -> list[GroupForecast]:
+    """Phrases of a group already exclude negative words (see groups), so they go to the forecast as is."""
+    result = []
+    for service, items in by_service.items():
+        f: Forecast = live4.forecast([j.phrase for j in items[:FORECAST_PHRASES]], regions)
+        result.append(GroupForecast(service, len(items), f.shows, f.clicks, f.budget_min, f.budget_max))
+    return result
+
+
+@dataclass(frozen=True)
+class Selection:
+    selected: list[str]
+    reserve: dict[str, str]  # service -> why it is not advertised
+    recommended: Decimal  # budget that covers every viable group for the period
+
+
+def select(forecasts: list[GroupForecast], budget: Decimal, days: int, excluded: set[str] = frozenset()) -> Selection:
+    """Groups with the cheapest clicks first while the budget covers them. A group that would get less than a
+    third of its demand, or has too few clicks to learn from, stays in reserve with the reason."""
+    scale = Decimal(days) / Decimal(30)
+    selected, reserve, left, recommended = [], {}, budget, Decimal(0)
+    for g in sorted(forecasts, key=lambda g: -g.clicks_per_ruble):
+        need = g.budget * scale
+        if g.service in excluded:
+            reserve[g.service] = "выключено вами"
+        elif g.clicks < MIN_GROUP_CLICKS:
+            reserve[g.service] = "мало запросов"
+        elif left >= need / 3:
+            selected.append(g.service)
+            left -= min(left, need)
+            recommended += need
+        else:
+            reserve[g.service] = "не хватает бюджета"
+            recommended += need
+    return Selection(selected, reserve, recommended.quantize(Decimal("1"), rounding="ROUND_UP"))
+
+
+def normalize(phrase: str) -> str:
+    return " ".join(WORD.findall(phrase.lower().replace("ё", "е")))
+
+
+def words_of(phrase: str) -> set[str]:
+    return set(WORD.findall(phrase.lower()))
+
+
+def round_budget(value: Decimal) -> Decimal:
+    """Budget suggestions in round numbers people choose: 1 000 ₽ steps up to 50 000, then 5 000."""
+    step = 1000 if value <= 50_000 else 5000
+    return Decimal(math.ceil(float(value) / step) * step)
+
+
+def _stem(word: str) -> str:
+    """Crude Russian stem: forms share the beginning (укладка/укладку, какой/какую). Short words keep 3 letters."""
+    return word[: max(3, min(5, len(word) - 2))]
+
+
+def _top_requests(wordstat: WordstatClient, seed: str, regions: list[int]) -> dict:
+    top = wordstat.top_requests(seed, regions)
+    return {"results": [asdict(r) for r in top.results], "associations": [asdict(a) for a in top.associations]}
+
+
+def _profile_brief(profile: dict, services: list[str]) -> str:
+    def texts(key):
+        return "; ".join(f["text"] for f in profile.get(key) or [] if f.get("text"))
+
+    numbered = "\n".join(f"{i}. {name}" for i, name in enumerate(services, 1))
+    city = (profile.get("city") or {}).get("text", "")
+    return (
+        f"Бизнес: {profile.get('name')}, город: {city}.\nЧем занимается: "
+        f"{(profile.get('activity') or {}).get('text', '')}\nУслуги:\n{numbered}\n"
+        f"Чего бизнес не делает: {texts('not_offered') or 'не указано'}"
+    )
+
+
+def _sum(usages: list[Usage]) -> Usage:
+    return Usage(sum(u.input_tokens for u in usages), sum(u.output_tokens for u in usages))

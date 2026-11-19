@@ -9,11 +9,14 @@ LLM calls have no side effects, so they retry.
 import json
 from dataclasses import dataclass
 
+import httpx
 from pydantic import BaseModel, ValidationError
 
 from autotarget.core.http import SAFE_RETRY, ApiError, HttpClient
 
 DEFAULT_URL = "https://ai.api.cloud.yandex.net/v1"
+# a batch of 100 judged phrases takes Flash ~25–60 s; the default 30 s read timeout is too short
+DEFAULT_TIMEOUT = httpx.Timeout(120.0, connect=5.0)
 
 
 class LlmError(ApiError):
@@ -43,6 +46,7 @@ class LlmClient:
     def __init__(self, api_key: str, folder_id: str, *, base_url: str = DEFAULT_URL, **http_kwargs):
         self._folder_id = folder_id
         headers = {"Authorization": f"Api-Key {api_key}", "OpenAI-Project": folder_id}
+        http_kwargs.setdefault("timeout", DEFAULT_TIMEOUT)
         self._http = HttpClient("llm", base_url, headers=headers, **http_kwargs)
 
     def model_uri(self, model: str) -> str:

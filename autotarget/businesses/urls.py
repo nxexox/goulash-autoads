@@ -9,4 +9,6 @@ urlpatterns = [
     path("b/<int:pk>/progress/", views.business_progress, name="business_progress"),
     path("b/<int:pk>/retry/", views.business_retry, name="business_retry"),
     path("b/<int:pk>/profile/", views.business_profile, name="business_profile"),
+    path("b/<int:pk>/params/", views.business_params, name="business_params"),
+    path("b/<int:pk>/params/groups/", views.business_params_groups, name="business_params_groups"),
 ]

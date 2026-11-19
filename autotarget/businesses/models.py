@@ -20,6 +20,9 @@ class Business(models.Model):
     name = models.CharField(max_length=255, blank=True)
     stage = models.CharField(max_length=16, choices=Stage, default=Stage.COLLECTING)
     is_demo = models.BooleanField(default=False, help_text="Statistics are demo data and marked so in the UI")
+    ad_settings = models.JSONField(
+        default=dict, blank=True, help_text="Owner's choices: regions, placements, schedule, goal, budget, period"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

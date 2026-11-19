@@ -1,0 +1,169 @@
+from decimal import Decimal
+
+import pytest
+
+from autotarget.integrations.direct import Forecast
+from autotarget.integrations.llm import JsonResult, Usage
+from autotarget.integrations.wordstat import PhraseCount, TopRequests
+from autotarget.pipeline import semantics as sm
+from autotarget.pipeline.semantics import Candidate, GroupForecast, Judged
+
+PROFILE = {
+    "name": "НЕБО",
+    "activity": {"text": "Маникюр и педикюр"},
+    "city": {"text": "Екатеринбург"},
+    "services": [{"name": "Маникюр"}, {"name": "Педикюр"}],
+    "not_offered": [{"text": "Обучение"}],
+}
+
+
+class FakeLlm:
+    def __init__(self, data):
+        self.data, self.calls = data, 0
+
+    def complete_json(self, model, messages, schema):
+        self.calls += 1
+        data = self.data(messages) if callable(self.data) else self.data
+        return JsonResult(schema.model_validate(data), Usage(100, 50))
+
+
+def test_seeds_are_normalized_deduplicated_and_tied_to_services():
+    llm = FakeLlm(
+        {
+            "seeds": [
+                {"phrase": "Маникюр", "service": 1},
+                {"phrase": "маникюр", "service": 1},
+                {"phrase": "педикюр!", "service": 2},
+                {"phrase": "стрижка", "service": 9},
+            ]
+        }
+    )
+    seeds, _ = sm.generate_seeds(PROFILE, llm, "flash")
+    assert seeds == [("маникюр", "Маникюр"), ("педикюр", "Педикюр")]
+
+
+class FakeWordstat:
+    def __init__(self):
+        self.calls = []
+
+    def top_requests(self, phrase, regions):
+        self.calls.append(phrase)
+        return TopRequests(
+            phrase,
+            100,
+            [PhraseCount(f"{phrase} цена", 50), PhraseCount("маникюр цена", 40)],
+            [PhraseCount(f"{phrase} рядом", 30), PhraseCount("понятно", 900)],
+        )
+
+
+@pytest.mark.django_db
+def test_expand_merges_tails_drops_offtopic_associations_and_caches():
+    wordstat = FakeWordstat()
+    seeds = [("маникюр", "Маникюр"), ("педикюр", "Педикюр")]
+    found = sm.expand(seeds, [54], wordstat)
+    assert [c.phrase for c in found] == ["маникюр цена", "педикюр цена", "маникюр рядом", "педикюр рядом"]
+    assert found[0].seed == "маникюр"  # first seed wins
+    sm.expand(seeds, [54], wordstat)
+    assert wordstat.calls == ["маникюр", "педикюр"]  # second run served from cache
+
+
+def test_prefilter_rejects_rare_long_and_informational():
+    kept, rejected = sm.prefilter(
+        [
+            Candidate("маникюр цена", 500, "маникюр"),
+            Candidate("маникюр фото идеи", 900, "маникюр"),
+            Candidate("маникюр редкий", 3, "маникюр"),
+            Candidate("один два три четыре пять шесть семь восемь", 50, "маникюр"),
+        ]
+    )
+    assert [c.phrase for c in kept] == ["маникюр цена"]
+    assert {j.reason for j in rejected} == {"ищут информацию, а не услугу", "редкий запрос", "слишком длинный"}
+
+
+def test_judge_maps_numbers_to_services_and_treats_missing_answers_as_irrelevant():
+    llm = FakeLlm({"items": [{"n": 1, "l": "r", "s": 1}, {"n": 2, "l": "r", "s": 0}, {"n": 3, "l": "p", "s": 2}]})
+    candidates = [Candidate(p, 10, "x") for p in ["маникюр цена", "маникюр загадка", "педикюр отзывы", "лишний"]]
+    judged, _ = sm.judge(candidates, PROFILE, llm, "flash")
+    assert [(j.label, j.service) for j in judged] == [
+        ("relevant", "Маникюр"),
+        ("irrelevant", None),
+        ("partial", "Педикюр"),
+        ("irrelevant", None),
+    ]
+
+
+def test_judge_sends_batches():
+    llm = FakeLlm(lambda messages: {"items": []})
+    sm.judge([Candidate(f"маникюр {i}", 10, "x") for i in range(250)], PROFILE, llm, "flash")
+    assert llm.calls == 3
+
+
+def test_negative_words_skip_any_form_of_a_kept_word():
+    judged = [
+        Judged("укладка волос", 500, "relevant", "Укладки"),
+        Judged("какой маникюр выбрать", 100, "relevant", "Маникюр"),
+        Judged("сделать укладку плитки", 300, "irrelevant", None),
+        Judged("какую пудру выбрать", 200, "irrelevant", None),
+        Judged("маникюр фото", 50, "irrelevant", None),
+    ]
+    negatives = sm.negative_words(judged)
+    assert "плитки" in negatives and "фото" in negatives
+    assert "укладку" not in negatives  # would also block «укладка»
+    assert "какую" not in negatives  # Direct treats «какую» as a form of «какой»
+
+
+def test_groups_drop_phrases_containing_negative_words():
+    judged = [
+        Judged("маникюр цена", 300, "relevant", "Маникюр"),
+        Judged("маникюр на хэллоуин", 80, "relevant", "Маникюр"),
+        Judged("педикюр", 100, "partial", "Педикюр"),
+    ]
+    assert {s: [j.phrase for j in items] for s, items in sm.groups(judged, ["хэллоуинский"]).items()} == {
+        "Маникюр": ["маникюр цена"]
+    }
+
+
+class FakeLive4:
+    def forecast(self, phrases, regions):
+        return Forecast(1000, 40, 0, Decimal("4000"), Decimal("5000"), Decimal("9000"), [])
+
+
+def test_forecast_groups():
+    result = sm.forecast_groups({"Маникюр": [Judged("маникюр цена", 300, "relevant", "Маникюр")]}, [54], FakeLive4())
+    assert result == [GroupForecast("Маникюр", 1, 1000, 40, Decimal("4000"), Decimal("5000"))]
+
+
+def forecasts():
+    return [
+        GroupForecast("Маникюр", 100, 9000, 200, Decimal("20000"), Decimal("25000")),  # 0.010 clicks per ruble
+        GroupForecast("Педикюр", 20, 2000, 40, Decimal("5000"), Decimal("6000")),  # 0.008
+        GroupForecast("Брови", 10, 800, 12, Decimal("3000"), Decimal("3500")),  # 0.004
+        GroupForecast("Мужской маникюр", 1, 50, 2, Decimal("100"), Decimal("120")),  # cheap but too small
+    ]
+
+
+def test_select_takes_cheapest_clicks_first_within_budget():
+    selection = sm.select(forecasts(), Decimal("20500"), 30)  # 500 left: less than a third of any other group
+    assert selection.selected == ["Маникюр"]
+    assert selection.reserve == {
+        "Педикюр": "не хватает бюджета",
+        "Брови": "не хватает бюджета",
+        "Мужской маникюр": "мало запросов",
+    }
+    assert selection.recommended == Decimal("28000")
+
+
+def test_select_funds_a_group_that_gets_at_least_a_third_of_its_demand():
+    assert sm.select(forecasts(), Decimal("22000") + Decimal("1700"), 30).selected == ["Маникюр", "Педикюр"]
+
+
+def test_select_respects_exclusions_and_period():
+    selection = sm.select(forecasts(), Decimal("100000"), 15, excluded={"Маникюр"})
+    assert selection.selected == ["Педикюр", "Брови"]
+    assert selection.reserve["Маникюр"] == "выключено вами"
+    assert selection.recommended == Decimal("4000")  # (5000 + 3000) for half a month
+
+
+def test_round_budget():
+    assert sm.round_budget(Decimal("27150")) == Decimal("28000")
+    assert sm.round_budget(Decimal("111449")) == Decimal("115000")

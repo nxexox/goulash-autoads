@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ business.site_url }}</h1>
-<p class="lead">Изучаем ваш бизнес. Страница обновится сама.</p>
+<h1>{{ business }}</h1>
+{% if business.stage == "semantics" %}
+  <p class="lead">Подбираем запросы, по которым вас будут находить, и считаем бюджет. Это займёт 2–4 минуты —
+  страница обновится сама.</p>
+{% else %}
+  <p class="lead">Изучаем ваш бизнес. Это займёт около минуты — страница обновится сама.</p>
+{% endif %}
 {% include "businesses/_progress.html" %}
 {% endblock %}

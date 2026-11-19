@@ -94,3 +94,95 @@ def test_profile_review_saves_new_version_and_moves_on(client, business):
 @pytest.mark.django_db
 def test_healthz(client):
     assert client.get("/healthz").content == b"ok"
+
+
+@pytest.fixture
+def with_params(business):
+    from autotarget.semantics.models import Cluster, NegativeKeyword, Query
+
+    business.stage = Business.Stage.PARAMETERS
+    business.ad_settings = {
+        "regions": [{"id": 54, "name": "Екатеринбург"}],
+        "region_options": [{"id": 54, "name": "Екатеринбург"}],
+        "placements": {"network": False, "maps": True},
+        "schedule": {"mode": "always", "from": 9, "to": 21},
+        "goal": None,
+        "budget": "30000",
+        "start": "2030-01-01",
+        "end": "2030-01-30",
+        "excluded_groups": [],
+    }
+    business.save()
+    forecast = {
+        "service": "Маникюр",
+        "phrases": 1,
+        "shows": 900,
+        "clicks": 60,
+        "budget": "20000",
+        "budget_max": "25000",
+    }
+    nails = Cluster.objects.create(business=business, name="Маникюр", forecast=forecast, priority=0.003)
+    Cluster.objects.create(
+        business=business,
+        name="Педикюр",
+        priority=0.001,
+        forecast={**forecast, "service": "Педикюр", "budget": "40000"},
+    )
+    Query.objects.create(
+        business=business, cluster=nails, phrase="маникюр цена", frequency=400, source="wordstat", label="relevant"
+    )
+    NegativeKeyword.objects.create(business=business, phrase="плитки", source=NegativeKeyword.Source.LLM)
+    return business
+
+
+@pytest.mark.django_db
+def test_params_screen_shows_groups_with_budget_selection(client, with_params):
+    page = client.get(reverse("business_params", args=[with_params.pk])).content.decode()
+    assert "Реклама и бюджет" in page and "Маникюр" in page and "маникюр цена" in page
+    assert "в рекламе" in page and "не хватает бюджета" in page
+
+
+@pytest.mark.django_db
+def test_budget_change_reselects_groups_without_saving(client, with_params):
+    nails, pedicure = with_params.clusters.order_by("pk")
+    data = {"budget": "100000", "end": "2030-01-30", f"group-{nails.pk}": "on", f"group-{pedicure.pk}": "on"}
+    fragment = client.post(reverse("business_params_groups", args=[with_params.pk]), data).content.decode()
+    assert fragment.count("в рекламе") == 2
+    with_params.refresh_from_db()
+    assert with_params.ad_settings["budget"] == "30000"
+
+
+@pytest.mark.django_db
+def test_params_submit_saves_choices_negatives_and_selection(client, with_params):
+    nails, pedicure = with_params.clusters.order_by("pk")
+    response = client.post(
+        reverse("business_params", args=[with_params.pk]),
+        {
+            "region": "54",
+            "maps": "on",
+            "schedule": "always",
+            "budget": "30000",
+            "end": "2030-01-30",
+            f"group-{nails.pk}": "on",
+            "negatives": "плитки\nБесплатно\n",
+        },
+    )
+    assert response.url == reverse("business_detail", args=[with_params.pk])
+    with_params.refresh_from_db()
+    assert with_params.stage == Business.Stage.PREVIEW
+    assert with_params.ad_settings["excluded_groups"] == ["Педикюр"]
+    assert sorted(with_params.negative_keywords.values_list("phrase", "source")) == [
+        ("бесплатно", "user"),
+        ("плитки", "llm"),
+    ]
+    nails.refresh_from_db()
+    pedicure.refresh_from_db()
+    assert nails.is_selected and not pedicure.is_selected
+
+
+@pytest.mark.django_db
+def test_params_submit_with_too_small_budget_shows_error(client, with_params):
+    page = client.post(
+        reverse("business_params", args=[with_params.pk]), {"region": "54", "budget": "100", "end": "2030-01-30"}
+    ).content.decode()
+    assert "Минимальный бюджет" in page
