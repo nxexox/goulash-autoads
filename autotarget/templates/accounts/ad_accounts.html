@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<hgroup><h1>Рекламные кабинеты</h1><p>Кабинеты Яндекс Директа, в которых мы можем запускать рекламу.</p></hgroup>
+{% include "accounts/_ad_accounts.html" %}
+<a href="{% url 'yandex_start' %}?connect=1" role="button" class="secondary">Подключить другой кабинет</a>
+{% endblock %}

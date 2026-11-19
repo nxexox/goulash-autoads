@@ -11,9 +11,18 @@
   <header class="container">
     <nav>
       <ul><li><a href="{% url 'business_list' %}"><strong>АвтоТаргет</strong></a></li></ul>
-      <ul>{% if user.is_authenticated %}<li>{{ user.get_username }}</li>{% endif %}</ul>
+      {% if user.is_authenticated %}
+      <ul>
+        <li><a href="{% url 'ad_accounts' %}">Кабинеты</a></li>
+        <li>{{ user.get_username }}</li>
+        <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="outline secondary">Выйти</button></form></li>
+      </ul>
+      {% endif %}
     </nav>
   </header>
-  <main class="container">{% block content %}{% endblock %}</main>
+  <main class="container">
+    {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>

@@ -1,0 +1,21 @@
+<div id="ad-accounts" {% if syncing %}hx-get="{% url 'ad_accounts' %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% for account in accounts %}
+  <article>
+    <header><strong>{{ account.login }}</strong></header>
+    {% if account.metrika_synced_at is None %}
+      <p aria-busy="true">Загружаем счётчики Метрики…</p>
+    {% else %}
+      {% for counter in account.metrika %}
+        <details>
+          <summary>{{ counter.name }} · {{ counter.site }} · целей: {{ counter.goals|length }}</summary>
+          <ul>{% for goal in counter.goals %}<li>{{ goal.name }}</li>{% empty %}<li>Целей нет — мы поможем их создать.</li>{% endfor %}</ul>
+        </details>
+      {% empty %}
+        <p>В Метрике нет счётчиков. Мы создадим его и покажем, куда вставить код на сайт.</p>
+      {% endfor %}
+    {% endif %}
+  </article>
+{% empty %}
+  <p>Пока ни одного кабинета.</p>
+{% endfor %}
+</div>

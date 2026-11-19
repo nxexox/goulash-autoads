@@ -5,5 +5,6 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
+    path("", include("autotarget.accounts.urls")),
     path("", include("autotarget.businesses.urls")),
 ]

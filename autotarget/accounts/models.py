@@ -6,7 +6,9 @@ from autotarget.core.fields import EncryptedTextField
 
 
 class User(AbstractUser):
-    """Service user; signs in with Yandex ID (or Google). Custom from day one to keep migrations simple later."""
+    """Service user; signs in with Yandex ID. `username` is the Yandex login, `yandex_id` the stable key."""
+
+    yandex_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
 
 
 class AdAccount(models.Model):
@@ -18,6 +20,8 @@ class AdAccount(models.Model):
     refresh_token = EncryptedTextField(blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     scopes = models.JSONField(default=list, blank=True)
+    metrika = models.JSONField(default=list, blank=True, help_text="Counters with goals, synced in background")
+    metrika_synced_at = models.DateTimeField(null=True, blank=True)
     connected_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -1,0 +1,82 @@
+"""«Войти через Яндекс»: one OAuth consent signs the user in and connects their Direct + Metrika account."""
+
+import logging
+import secrets
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import login, logout
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from autotarget.core.http import ApiError
+
+from . import clients, services, tasks
+
+log = logging.getLogger(__name__)
+SESSION_STATE = "yandex_oauth_state"
+SESSION_NEXT = "yandex_oauth_next"
+
+
+def login_page(request):
+    if request.user.is_authenticated:
+        return redirect("business_list")
+    return render(request, "accounts/login.html")
+
+
+def yandex_start(request):
+    """Redirect to Yandex. `?connect=1` from a signed-in user asks for another login to add as an ad account."""
+    state = secrets.token_urlsafe(24)
+    request.session[SESSION_STATE] = state
+    next_url = request.GET.get("next", "")
+    if url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        request.session[SESSION_NEXT] = next_url
+    connect = request.user.is_authenticated and request.GET.get("connect") == "1"
+    return redirect(clients.oauth_client().authorize_url(_redirect_uri(), state, force_confirm=connect))
+
+
+def yandex_callback(request):
+    expected = request.session.pop(SESSION_STATE, None)
+    if not expected or not secrets.compare_digest(expected, request.GET.get("state", "")):
+        messages.error(request, "Сессия входа устарела. Попробуйте ещё раз.")
+        return redirect("login")
+    if request.GET.get("error"):
+        messages.warning(request, "Вы не дали доступ. Без него мы не сможем запустить рекламу в вашем кабинете.")
+        return redirect("login")
+    try:
+        oauth = clients.oauth_client()
+        tokens = oauth.exchange_code(request.GET.get("code", ""))
+        yandex_user = oauth.user_info(tokens.access_token)
+    except ApiError:
+        log.exception("Yandex OAuth failed")
+        messages.error(request, "Яндекс не ответил. Попробуйте войти ещё раз через минуту.")
+        return redirect("login")
+
+    current = request.user if request.user.is_authenticated else None
+    user, account = services.sign_in(yandex_user, tokens, current_user=current)
+    if current is None:
+        login(request, user)
+    tasks.sync_metrika.defer(ad_account_id=account.pk)
+    return redirect(request.session.pop(SESSION_NEXT, "") or "business_list")
+
+
+@login_required
+def ad_accounts(request):
+    accounts = request.user.ad_accounts.order_by("connected_at")
+    template = "accounts/_ad_accounts.html" if request.htmx else "accounts/ad_accounts.html"
+    return render(
+        request, template, {"accounts": accounts, "syncing": any(a.metrika_synced_at is None for a in accounts)}
+    )
+
+
+@require_POST
+def logout_view(request):
+    logout(request)
+    return redirect("login")
+
+
+def _redirect_uri() -> str:
+    return settings.BASE_URL.rstrip("/") + reverse("yandex_callback")

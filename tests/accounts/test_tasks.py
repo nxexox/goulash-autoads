@@ -1,0 +1,33 @@
+import pytest
+
+from autotarget.accounts import clients, tasks
+from autotarget.accounts.models import AdAccount, User
+from autotarget.integrations.metrika import Counter, Goal
+
+pytestmark = pytest.mark.django_db
+
+
+class FakeMetrika:
+    def counters(self):
+        return [Counter(1, "Салон", "salon.ru")]
+
+    def goals(self, counter_id):
+        return [Goal(7, "Отправка формы", "form", is_auto=True)]
+
+
+def test_sync_metrika_stores_counters_with_goals(monkeypatch):
+    monkeypatch.setattr(clients, "metrika_client", lambda token: FakeMetrika())
+    user = User.objects.create(username="owner")
+    account = AdAccount.objects.create(user=user, login="owner", access_token="t")
+
+    assert tasks.sync_metrika(ad_account_id=account.pk) == 1
+    account.refresh_from_db()
+    assert account.metrika == [
+        {
+            "id": 1,
+            "name": "Салон",
+            "site": "salon.ru",
+            "goals": [{"id": 7, "name": "Отправка формы", "type": "form", "is_auto": True}],
+        }
+    ]
+    assert account.metrika_synced_at is not None

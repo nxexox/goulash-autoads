@@ -62,7 +62,7 @@ TEMPLATES = [
 DATABASES = {"default": env.db("DATABASE_URL", default="postgres://autotarget:autotarget@localhost:5440/autotarget")}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
-LOGIN_URL = "admin:login"  # replaced by «Войти через Яндекс» in stage 1
+LOGIN_URL = "login"
 
 LANGUAGE_CODE = "ru"
 TIME_ZONE = "Europe/Moscow"

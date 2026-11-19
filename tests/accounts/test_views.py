@@ -1,0 +1,79 @@
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+from procrastinate.contrib.django.models import ProcrastinateJob
+
+from autotarget.accounts import clients
+from autotarget.accounts.models import AdAccount, User
+from autotarget.integrations.yandex_oauth import TokenSet, YandexOAuthClient, YandexUser
+
+pytestmark = pytest.mark.django_db
+
+
+class FakeOAuth(YandexOAuthClient):
+    def __init__(self):
+        super().__init__("cid", "secret")
+
+    def exchange_code(self, code):
+        assert code == "good-code"
+        return TokenSet("token", "refresh", timezone.now() + timedelta(days=365), ["direct:api"])
+
+    def user_info(self, access_token):
+        return YandexUser("111", "salon-owner")
+
+
+@pytest.fixture(autouse=True)
+def fake_oauth(monkeypatch):
+    monkeypatch.setattr(clients, "oauth_client", FakeOAuth)
+
+
+def start(client, query=""):
+    response = client.get(reverse("yandex_start") + query)
+    return parse_qs(urlparse(response.url).query)
+
+
+def test_start_redirects_to_yandex_with_state(client):
+    query = start(client)
+    assert query["state"][0] == client.session["yandex_oauth_state"]
+    assert query["redirect_uri"][0].endswith("/auth/yandex/callback/")
+
+
+def test_callback_signs_in_saves_account_and_queues_metrika_sync(client):
+    state = start(client, "?next=/new/")["state"][0]
+    response = client.get(reverse("yandex_callback"), {"code": "good-code", "state": state})
+    assert response.url == "/new/"
+    assert client.session["_auth_user_id"] == str(User.objects.get(yandex_id="111").pk)
+    assert AdAccount.objects.get().login == "salon-owner"
+    assert ProcrastinateJob.objects.filter(task_name__endswith="sync_metrika").exists()
+
+
+def test_wrong_state_is_rejected(client):
+    start(client)
+    response = client.get(reverse("yandex_callback"), {"code": "good-code", "state": "forged"})
+    assert response.url == reverse("login") and not AdAccount.objects.exists()
+
+
+def test_denied_consent_returns_to_login(client):
+    state = start(client)["state"][0]
+    response = client.get(reverse("yandex_callback"), {"error": "access_denied", "state": state})
+    assert response.url == reverse("login") and not User.objects.exists()
+
+
+def test_external_next_is_ignored(client):
+    state = start(client, "?next=https://evil.example/")["state"][0]
+    response = client.get(reverse("yandex_callback"), {"code": "good-code", "state": state})
+    assert response.url == reverse("business_list")
+
+
+def test_connect_asks_yandex_to_choose_account(client):
+    client.force_login(User.objects.create(username="owner"))
+    assert start(client, "?connect=1")["force_confirm"] == ["yes"]
+
+
+def test_logout_requires_post(client):
+    client.force_login(User.objects.create(username="owner"))
+    assert client.get(reverse("logout")).status_code == 405
+    assert client.post(reverse("logout")).url == reverse("login")
