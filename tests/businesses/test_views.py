@@ -169,7 +169,8 @@ def test_params_submit_saves_choices_negatives_and_selection(client, with_params
     )
     assert response.url == reverse("business_detail", args=[with_params.pk])
     with_params.refresh_from_db()
-    assert with_params.stage == Business.Stage.PREVIEW
+    assert with_params.stage == Business.Stage.ADS
+    assert ProcrastinateJob.objects.filter(task_name__endswith="ads_business").exists()
     assert with_params.ad_settings["excluded_groups"] == ["Педикюр"]
     assert sorted(with_params.negative_keywords.values_list("phrase", "source")) == [
         ("бесплатно", "user"),
@@ -186,3 +187,42 @@ def test_params_submit_with_too_small_budget_shows_error(client, with_params):
         reverse("business_params", args=[with_params.pk]), {"region": "54", "budget": "100", "end": "2030-01-30"}
     ).content.decode()
     assert "Минимальный бюджет" in page
+
+
+@pytest.mark.django_db
+def test_preview_shows_plan_and_saves_owner_edits(client, with_params):
+    from autotarget.campaigns.models import AdDraft
+
+    nails = with_params.clusters.get(name="Маникюр")
+    nails.is_selected, nails.keywords = True, ["маникюр цена"]
+    nails.save()
+    draft = AdDraft.objects.create(cluster=nails, titles=["Маникюр от 900 ₽"], texts=["Запишитесь онлайн"])
+    with_params.stage = Business.Stage.PREVIEW
+    with_params.ad_settings = {
+        **with_params.ad_settings,
+        "callouts": ["Онлайн-запись"],
+        "photos": [{"url": "https://x/a.jpg"}, {"url": "https://x/b.jpg"}],
+    }
+    with_params.save()
+    url = reverse("business_preview", args=[with_params.pk])
+
+    page = client.get(url).content.decode()
+    assert "Проверка и запуск" in page and "Маникюр от 900 ₽" in page and "1 услугу" in page
+
+    page = client.post(url, {f"ad-{draft.pk}-titles": ["Лучший маникюр"], f"ad-{draft.pk}-texts": ["Ок текст"]})
+    assert "превосходная" in page.content.decode()
+
+    client.post(
+        url,
+        {
+            f"ad-{draft.pk}-titles": ["Маникюр от 700 ₽", ""],
+            f"ad-{draft.pk}-texts": ["Запишитесь"],
+            "callout": ["Парковка", ""],
+            "photo": ["https://x/b.jpg"],
+        },
+    )
+    draft.refresh_from_db()
+    with_params.refresh_from_db()
+    assert draft.titles == ["Маникюр от 700 ₽"] and draft.edited_by_user
+    assert with_params.ad_settings["callouts"] == ["Парковка"]
+    assert with_params.ad_settings["photos"] == [{"url": "https://x/b.jpg"}]

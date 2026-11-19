@@ -52,6 +52,8 @@ fieldset legend { font-weight: 600; }
 .actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 
 @media (max-width: 576px) {
+  header nav li.muted { display: none; }
+  header nav ul:last-child li { padding-left: 0.35rem; padding-right: 0.35rem; }
   .stepper li { font-size: 0; }
   .stepper li.current { font-size: 0.8rem; }
   .row-item { grid-template-columns: 1.25rem 1fr; }
@@ -59,3 +61,21 @@ fieldset legend { font-weight: 600; }
   .row-item .chip:not(.assumption), .row-item > span:empty { display: none; }
   .row-item .chip.assumption, .row-item.service input[name$="-price"] { grid-column: 2; }
 }
+
+/* preview: ad as it looks in Yandex search */
+.summary { margin-bottom: 1rem; }
+.ad-group { margin-bottom: 2rem; }
+.serp { padding: 1rem 1.25rem; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius);
+  background: var(--pico-background-color); margin-bottom: 0.75rem; font-family: Arial, sans-serif; }
+.serp-label { font-size: 0.75rem; color: var(--at-muted); }
+.serp-title { display: block; font-size: 1.15rem; color: #2e3ab8; text-decoration: none; margin: 0.15rem 0; }
+.serp-url { font-size: 0.85rem; color: #1a7f37; }
+.serp-text { margin: 0.35rem 0; font-size: 0.95rem; }
+.serp-links { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.9rem; }
+.serp-links a { color: #2e3ab8; }
+.serp-callouts { font-size: 0.85rem; color: var(--at-muted); margin-top: 0.3rem; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+.photo { position: relative; }
+.photo input { position: absolute; top: 0.4rem; left: 0.4rem; z-index: 1; }
+.photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--pico-border-radius); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .serp-title, :root:not([data-theme="light"]) .serp-links a { color: #8ab4f8; } }

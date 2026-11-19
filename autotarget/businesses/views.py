@@ -11,7 +11,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from autotarget.pipeline import semantics
+from autotarget.campaigns.models import AdDraft
+from autotarget.campaigns.tasks import ADS_STEPS, queue_ads
+from autotarget.pipeline import ads, plan, semantics
 from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics.models import NegativeKeyword
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
@@ -29,8 +31,20 @@ STEP_TITLES = {
     "wordstat": "Смотрим статистику запросов в Яндексе",
     "judge": "Отбираем подходящие запросы и убираем лишние",
     "forecast": "Считаем, сколько стоит реклама",
+    "ads": "Пишем объявления и проверяем их",
+    "photos": "Подбираем фото с вашего сайта",
+    "keywords": "Убираем повторы в запросах",
 }
-RUNNING_STAGES = {Business.Stage.COLLECTING: RESEARCH_STEPS, Business.Stage.SEMANTICS: SEMANTICS_STEPS}
+RUNNING_STAGES = {
+    Business.Stage.COLLECTING: RESEARCH_STEPS,
+    Business.Stage.SEMANTICS: SEMANTICS_STEPS,
+    Business.Stage.ADS: ADS_STEPS,
+}
+RETRY = {
+    Business.Stage.COLLECTING: queue_research,
+    Business.Stage.SEMANTICS: queue_semantics,
+    Business.Stage.ADS: queue_ads,
+}
 
 
 @login_required
@@ -61,6 +75,8 @@ def business_detail(request, pk: int):
         return render(request, "businesses/progress.html", _progress_context(business))
     if business.stage == Business.Stage.PARAMETERS:
         return redirect("business_params", pk=pk)
+    if business.stage == Business.Stage.PREVIEW:
+        return redirect("business_preview", pk=pk)
     return render(request, "businesses/next_stage.html", {"business": business, "wizard_step": 3})
 
 
@@ -79,7 +95,7 @@ def business_progress(request, pk: int):
 @require_POST
 def business_retry(request, pk: int):
     business = _own(request, pk)
-    (queue_semantics if business.stage == Business.Stage.SEMANTICS else queue_research)(business)
+    RETRY.get(business.stage, queue_research)(business)
     return redirect("business_detail", pk=pk)
 
 
@@ -136,13 +152,14 @@ def business_params(request, pk: int):
         if not errors:
             with transaction.atomic():
                 business.ad_settings = settings
-                business.stage = Business.Stage.PREVIEW
+                business.stage = Business.Stage.ADS
                 business.save(update_fields=["ad_settings", "stage", "updated_at"])
                 _save_negatives(business, negatives)
                 selection = _selection(clusters, settings)
                 for c in clusters:
                     c.is_selected = c.name in selection.selected
                 business.clusters.bulk_update(clusters, ["is_selected"])
+            queue_ads(business)
             return redirect("business_detail", pk=pk)
     return render(
         request,
@@ -176,6 +193,63 @@ def business_params_groups(request, pk: int):
     return render(
         request, "businesses/_groups.html", {"business": business, **_groups_context(business, clusters, settings)}
     )
+
+
+@login_required
+def business_preview(request, pk: int):
+    """«Проверка и запуск»: the plan in plain words and every ad as it will look in search; texts are editable."""
+    business = _own(request, pk)
+    if business.stage != Business.Stage.PREVIEW:
+        return redirect("business_detail", pk=pk)
+    drafts = list(
+        AdDraft.objects.filter(cluster__business=business, cluster__is_selected=True)
+        .select_related("cluster")
+        .order_by("-cluster__priority")
+    )
+    errors: dict[str, str] = {}
+    if request.method == "POST":
+        errors = _save_preview(request.POST, business, drafts)
+        if not errors:
+            return redirect("business_preview", pk=pk)
+    current = plan.build(business)
+    return render(
+        request,
+        "businesses/preview.html",
+        {
+            "business": business,
+            "plan": current,
+            "summary": plan.summary(current),
+            "drafts": drafts,
+            "errors": errors,
+            "limits": {"title": ads.TITLE_MAX, "text": ads.TEXT_MAX, "callout": ads.CALLOUT_MAX},
+            "wizard_step": 3,
+        },
+    )
+
+
+def _save_preview(post, business: Business, drafts: list[AdDraft]) -> dict[str, str]:
+    """Owner's edits; the same moderation rules as for generated copy, except prices (the owner knows them)."""
+    errors = {}
+    for draft in drafts:
+        for kind, limit in (("titles", ads.TITLE_MAX), ("texts", ads.TEXT_MAX)):
+            lines = [ads.clean(v) for v in post.getlist(f"ad-{draft.pk}-{kind}") if ads.clean(v)]
+            for line in lines:
+                problem = ads.owner_violation(line, limit)
+                if problem:
+                    errors[f"{draft.pk}-{kind}"] = f"«{line}»: {problem}"
+            if lines:
+                setattr(draft, kind, lines)
+        draft.edited_by_user = True
+    if errors:
+        return errors
+    AdDraft.objects.bulk_update(drafts, ["titles", "texts", "edited_by_user"])
+    settings = dict(business.ad_settings)
+    settings["callouts"] = [c for c in (ads.clean(v) for v in post.getlist("callout")) if c][:4]
+    kept = set(post.getlist("photo"))
+    settings["photos"] = [p for p in settings.get("photos", []) if p["url"] in kept]
+    business.ad_settings = settings
+    business.save(update_fields=["ad_settings", "updated_at"])
+    return {}
 
 
 def _selection(clusters, settings) -> semantics.Selection:
@@ -244,5 +318,5 @@ def _progress_context(business: Business) -> dict:
         "business": business,
         "steps": [(STEP_TITLES[name], run) for name, run in runs.items()],
         "failed": failed,
-        "wizard_step": 2 if business.stage == Business.Stage.SEMANTICS else 1,
+        "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3}.get(business.stage, 1),
     }

@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from autotarget.integrations.direct import Forecast
+from autotarget.integrations.direct import DirectResponse, Forecast
 from autotarget.integrations.llm import JsonResult, Usage
 from autotarget.integrations.wordstat import PhraseCount, TopRequests
 from autotarget.pipeline import semantics as sm
@@ -167,3 +167,26 @@ def test_select_respects_exclusions_and_period():
 def test_round_budget():
     assert sm.round_budget(Decimal("27150")) == Decimal("28000")
     assert sm.round_budget(Decimal("111449")) == Decimal("115000")
+
+
+class DedupDirect:
+    def call(self, service, method, params, version="v5"):
+        assert (service, method) == ("keywordsresearch", "deduplicate")
+        return DirectResponse(
+            {
+                "Add": [
+                    {"Keyword": "маникюр -покрытием"},
+                    {"Keyword": "маникюр с покрытием"},
+                    {"Keyword": "педикюр цена"},
+                ]
+            },
+            None,
+            None,
+        )
+
+
+def test_final_keywords_map_dedup_result_back_to_groups():
+    final = sm.final_keywords(
+        {"Маникюр": ["маникюр", "маникюр с покрытием", "маникюр"], "Педикюр": ["педикюр цена"]}, DedupDirect()
+    )
+    assert final == {"Маникюр": ["маникюр -покрытием", "маникюр с покрытием"], "Педикюр": ["педикюр цена"]}

@@ -8,6 +8,7 @@ class Business(models.Model):
         PROFILE = "profile", "Проверка профиля"
         SEMANTICS = "semantics", "Подбор запросов"
         PARAMETERS = "parameters", "Параметры рекламы"
+        ADS = "ads", "Готовим объявления"
         PREVIEW = "preview", "Предпросмотр"
         CREATED = "created", "Создано в Директе"
         LAUNCHED = "launched", "Запущено"

@@ -319,3 +319,27 @@ def _profile_brief(profile: dict, services: list[str]) -> str:
 
 def _sum(usages: list[Usage]) -> Usage:
     return Usage(sum(u.input_tokens for u in usages), sum(u.output_tokens for u in usages))
+
+
+MAX_KEYWORDS_PER_GROUP = 200  # Direct limit (Clients.get KEYWORDS_TOTAL_PER_ADGROUP)
+
+
+def final_keywords(by_service: dict[str, list[str]], direct) -> dict[str, list[str]]:
+    """Direct's deduplication across the whole campaign: merges duplicates and adds cross-negatives so groups do
+    not compete for the same query («маникюр» gets «-покрытием» when «маникюр с покрытием» is its own phrase)."""
+    owner = {}
+    for service, phrases in by_service.items():
+        for phrase in phrases[:MAX_KEYWORDS_PER_GROUP]:
+            owner.setdefault(phrase, service)
+    if not owner:
+        return {}
+    result = direct.call(
+        "keywordsresearch", "deduplicate", {"Keywords": [{"Keyword": p} for p in owner]}, version="v501"
+    ).result
+    final: dict[str, list[str]] = {service: [] for service in by_service}
+    for item in result.get("Add", []):
+        keyword = item["Keyword"]
+        service = owner.get(keyword.split(" -")[0].strip())
+        if service:
+            final[service].append(keyword)
+    return final

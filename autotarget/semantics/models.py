@@ -10,6 +10,8 @@ class Cluster(models.Model):
     priority = models.FloatField(default=0)
     forecast = models.JSONField(default=dict, blank=True)
     is_selected = models.BooleanField(default=False, help_text="Fits the budget; otherwise kept in reserve")
+    keywords = models.JSONField(default=list, blank=True, help_text="Final phrases after deduplication, for Direct")
+    landing_url = models.URLField(max_length=2048, blank=True)
 
     def __str__(self):
         return self.name

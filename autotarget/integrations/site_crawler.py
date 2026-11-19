@@ -76,6 +76,14 @@ class SiteCrawler:
             _collect_contacts(snapshot, page_url, html)
         return snapshot
 
+    def fetch_bytes(self, url: str) -> bytes | None:
+        """Raw file (a photo); None when unavailable."""
+        try:
+            response = self._http.request("GET", url, retry=PAGE_RETRY, follow_redirects=True)
+        except ApiError:
+            return None
+        return response.content if response.status_code == 200 else None
+
     def _get(self, url: str) -> str | None:
         try:
             response = self._http.request("GET", url, retry=PAGE_RETRY, follow_redirects=True)

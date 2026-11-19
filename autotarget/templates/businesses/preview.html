@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Проверка и запуск</h1>
+<p class="lead">Так будет выглядеть ваша реклама. Поправьте тексты, если что-то не так, — изменения сразу
+попадут в объявления.</p>
+
+<article>
+  <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+  <a href="{% url 'business_params' business.pk %}" class="secondary">Изменить бюджет, срок или места показа</a>
+</article>
+
+{% for message in errors.values %}<article role="alert">{{ message }}</article>{% endfor %}
+
+<form method="post">
+  {% csrf_token %}
+  {% for draft in drafts %}
+    {% with group=draft.cluster %}
+    <section class="ad-group">
+      <h3>{{ group.name|capfirst }}</h3>
+      <div class="serp">
+        <span class="serp-label">Реклама</span>
+        <a class="serp-title">{{ draft.titles.0 }}</a>
+        <div class="serp-url">{{ group.landing_url|cut:"https://"|cut:"http://"|truncatechars:50 }}</div>
+        <p class="serp-text">{{ draft.texts.0 }}</p>
+        {% if plan.sitelinks %}<div class="serp-links">{% for s in plan.sitelinks %}<a>{{ s.title }}</a>{% endfor %}</div>{% endif %}
+        {% if plan.callouts %}<div class="serp-callouts">{{ plan.callouts|join:" · " }}</div>{% endif %}
+      </div>
+      <details>
+        <summary>Все заголовки и тексты — Яндекс покажет лучшие сочетания</summary>
+        <p class="hint">Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}. Без телефонов и слов «лучший», «самый».</p>
+        {% for title in draft.titles %}
+          <input type="text" name="ad-{{ draft.pk }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">
+        {% endfor %}
+        <input type="text" name="ad-{{ draft.pk }}-titles" value="" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
+        {% for text in draft.texts %}
+          <textarea name="ad-{{ draft.pk }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>
+        {% endfor %}
+        <p class="muted">Запросов в группе: {{ group.keywords|length }}. Ведёт на {{ group.landing_url }}</p>
+      </details>
+    </section>
+    {% endwith %}
+  {% endfor %}
+
+  <fieldset>
+    <legend>Уточнения под объявлением</legend>
+    <p class="hint">Короткие факты о вас, до {{ limits.callout }} символов каждый.</p>
+    <div class="grid">
+      {% for c in plan.callouts %}<input type="text" name="callout" value="{{ c }}" maxlength="{{ limits.callout }}">{% endfor %}
+      {% if plan.callouts|length < 4 %}<input type="text" name="callout" maxlength="{{ limits.callout }}" placeholder="Ещё факт">{% endif %}
+    </div>
+  </fieldset>
+
+  {% if business.ad_settings.photos %}
+  <fieldset>
+    <legend>Фото для сайтов и приложений</legend>
+    <p class="hint">Взяли с вашего сайта. Снимите галочку с баннеров и случайных картинок — лучше всего работают фото работ и зала.</p>
+    <div class="photos">
+      {% for p in business.ad_settings.photos %}
+        <label class="photo"><input type="checkbox" name="photo" value="{{ p.url }}" checked>
+          <img src="{{ p.url }}" alt="" loading="lazy"></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <div class="actions">
+    <button type="submit" class="secondary">Сохранить правки</button>
+    <button type="button" disabled title="Подключается на следующем этапе">Создать рекламу в Директе</button>
+  </div>
+  <p class="hint">Создание не запускает показы: сначала вы увидите кампанию в Директе, а запуск — отдельной кнопкой.</p>
+</form>
+{% endblock %}
