@@ -1,0 +1,9 @@
+from django.contrib import admin
+from django.http import HttpResponse
+from django.urls import include, path
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
+    path("", include("autotarget.businesses.urls")),
+]

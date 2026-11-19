@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<hgroup><h1>Ваша реклама</h1><p>Введите сайт — остальное мы подготовим сами.</p></hgroup>
+<a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>
+{% for b in businesses %}
+  <article><a href="{% url 'business_detail' b.pk %}">{{ b }}</a> · {{ b.get_stage_display }}</article>
+{% empty %}
+  <p>Пока ничего нет.</p>
+{% endfor %}
+{% endblock %}

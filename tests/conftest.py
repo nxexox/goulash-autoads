@@ -1,0 +1,40 @@
+import json
+from collections.abc import Callable
+
+import httpx
+import pytest
+
+
+class FakeApi:
+    """Scripted HTTP backend for client tests: replies in order, records requests, never sleeps for real."""
+
+    def __init__(self, *replies: httpx.Response | Exception):
+        self.replies = list(replies)
+        self.requests: list[httpx.Request] = []
+        self.sleeps: list[float] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    @property
+    def kwargs(self) -> dict:
+        """Pass to any client constructor: `Client(..., **api.kwargs)`."""
+        return {"transport": httpx.MockTransport(self.handler), "sleep": self.sleeps.append}
+
+    def body(self, index: int = -1) -> dict:
+        return json.loads(self.requests[index].content)
+
+
+@pytest.fixture
+def fake_api() -> Callable[..., FakeApi]:
+    return FakeApi
+
+
+def ok(payload: dict | None = None, *, status: int = 200, headers: dict | None = None, text: str | None = None):
+    if text is not None:
+        return httpx.Response(status, text=text, headers=headers)
+    return httpx.Response(status, json=payload or {}, headers=headers)

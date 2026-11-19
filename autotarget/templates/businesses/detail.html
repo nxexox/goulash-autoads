@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<hgroup><h1>{{ business }}</h1><p>{{ business.get_stage_display }}</p></hgroup>
+<ol>
+  {% for value, label in stages %}
+    <li>{% if value == business.stage %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</li>
+  {% endfor %}
+</ol>
+{% endblock %}

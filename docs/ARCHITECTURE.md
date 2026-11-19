@@ -214,8 +214,8 @@ OAuth-приложения и ключи — только в конфигура�
 | Подключение Директа | Свой OAuth-поток (httpx), отдельно от входа | Кабинет может быть на другом логине. Права `direct:api`, `metrika:read/write`, `passport:business` |
 | Фоновые задачи | **Procrastinate** (очередь в Postgres) | Без Redis. Периодические задачи, повторы, блокировки (`queueing_lock` на бизнес) |
 | БД | PostgreSQL 16 | Одна база для данных и очереди |
-| HTTP и данные | httpx, pydantic v2 | Клиенты API и строгие схемы ответов LLM |
-| LLM | AI Studio: **Alice AI LLM Flash** (массовые задачи), **YandexGPT Pro 5.1 / Alice AI LLM** (профиль, тексты). Chat Completions с `response_format: json_schema` для структуры, Responses API для `web_search` (`openai` SDK, `base_url` и модели из конфига) | Данные в РФ, проверено 19.11.2026, провайдер и модели меняются без кода |
+| HTTP и данные | httpx, pydantic v2, django-environ | Клиенты API, строгие схемы ответов LLM, конфигурация из env |
+| LLM | AI Studio: **Alice AI LLM Flash** (массовые задачи), **YandexGPT Pro 5.1 / Alice AI LLM** (профиль, тексты). Chat Completions с `response_format: json_schema` для структуры, Responses API для `web_search`. Свой тонкий клиент на httpx; `LLM_BASE_URL` и модели из конфига | Данные в РФ, проверено 19.11.2026, провайдер и модели меняются без кода |
 | Сайты | trafilatura, Playwright (опционально), Pillow | Текст, JS-сайты, фото |
 | Шифрование токенов | `cryptography` (Fernet, ключ из env) | Токены кабинетов в БД только в зашифрованном виде |
 | Запуск | Docker Compose: `web` (gunicorn), `worker`, `db`, позже Caddy (HTTPS) | Один `docker compose up` |
@@ -230,21 +230,18 @@ worker        ── Procrastinate: шаги конвейера, синхрон�
 db            ── данные + очередь задач
 ```
 
-```
-autoads/
-  config/            settings, urls, wsgi; всё из env (django-environ)
-  accounts/          пользователь, allauth, подключение кабинетов (ad_account)
-  businesses/        бизнес, профиль, мастер (экраны 1–3)
-  semantics/         запросы, кластеры, минус-слова
-  campaigns/         план, объекты площадки, журнал, запуск/пауза
-  stats/             статистика, цели, продажи
-  pipeline/          шаги 1–8: чистые функции + задачи Procrastinate
-  engine/            executor, guard, hygiene (контур), placements
-  integrations/      direct (v5/v501), direct_live4 (прогноз, Wordstat), wordstat (AI Studio),
-                     metrika, llm, crawler
-  prompts/           *.md промпты + JSON-схемы ответов, версия в имени
-  tests/             фейковый адаптер Директа, записанные ответы API (fixtures)
-```
+Один Python-пакет `autotarget/`, тесты в `tests/` повторяют его структуру (`autotarget/x/y.py` →
+`tests/x/test_y.py`). Состав папок — в README.
+
+**Внешние API** — тонкие клиенты в `autotarget/integrations/` поверх `core.http.HttpClient` (httpx):
+- таймауты (5 с соединение, 30 с ответ), ретраи с экспоненциальным backoff и jitter для 429/5xx и сетевых
+  ошибок, учёт `Retry-After` / `retryIn`;
+- повторяются только безопасные запросы (чтение, LLM, Wordstat). Запись в Директ — без ретраев на уровне
+  HTTP: потерянный ответ может скрывать применённое изменение, повторы делает исполнитель по ключу
+  идемпотентности;
+- ошибка одна — `ApiError` (`DirectError`, `Live4Error`, `ReportsError`, `LlmError`) с флагом `retryable`,
+  по которому очередь решает, повторять ли задачу;
+- клиенты не знают про Django: конфигурация передаётся в конструктор, в тестах — `httpx.MockTransport`.
 
 ### 10.3 Данные
 
@@ -290,7 +287,7 @@ autoads/
 `WORDSTAT_SOURCE`.
 
 Пороги алгоритма — в `settings` с дефолтами, переопределяются через env. При старте конфигурация
-проверяется: команда `manage.py check_config` говорит, чего не хватает.
+проверяется системными проверками Django (`make check`, а также при каждом старте): ошибки — нет ключа шифрования или секрета в продакшене, предупреждения — не настроены интеграции.
 
 ## 11. LLM
 

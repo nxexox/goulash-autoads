@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<hgroup><h1>Какой у вас сайт?</h1><p>Мы изучим сайт и отзывы о вас и составим описание бизнеса.</p></hgroup>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_div }}
+  <button type="submit">Дальше</button>
+</form>
+{% endblock %}
