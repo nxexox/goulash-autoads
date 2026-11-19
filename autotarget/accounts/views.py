@@ -12,9 +12,10 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from autotarget import clients
 from autotarget.core.http import ApiError
 
-from . import clients, services, tasks
+from . import services, tasks
 
 log = logging.getLogger(__name__)
 SESSION_STATE = "yandex_oauth_state"

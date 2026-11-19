@@ -1,9 +1,13 @@
 {% extends "base.html" %}
 {% block content %}
-<hgroup><h1>Какой у вас сайт?</h1><p>Мы изучим сайт и отзывы о вас и составим описание бизнеса.</p></hgroup>
+<h1>Какой у вас сайт?</h1>
+<p class="lead">Мы изучим сайт и отзывы о вас в интернете и составим описание бизнеса. Это займёт около минуты.</p>
 <form method="post">
   {% csrf_token %}
-  {{ form.as_div }}
-  <button type="submit">Дальше</button>
+  <label for="{{ form.site_url.id_for_label }}">{{ form.site_url.label }}</label>
+  {{ form.site_url }}
+  {% if form.site_url.errors %}<small class="muted">Проверьте адрес: например, salon-nebo.ru</small>{% endif %}
+  <p class="hint">Подойдёт и страница на Tilda, и сайт сети — укажите страницу вашего города.</p>
+  <button type="submit">Изучить сайт</button>
 </form>
 {% endblock %}

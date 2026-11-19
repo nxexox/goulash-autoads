@@ -1,0 +1,6 @@
+<ol class="stepper" aria-label="Шаги">
+  <li class="{% if wizard_step > 1 %}done{% elif wizard_step == 1 %}current{% endif %}">О бизнесе</li>
+  <li class="{% if wizard_step > 2 %}done{% elif wizard_step == 2 %}current{% endif %}">Реклама и бюджет</li>
+  <li class="{% if wizard_step > 3 %}done{% elif wizard_step == 3 %}current{% endif %}">Проверка и запуск</li>
+  <li class="{% if wizard_step == 4 %}current{% endif %}">Результаты</li>
+</ol>

@@ -13,11 +13,12 @@ dependencies = [
     "pydantic>=2.7",
     "cryptography>=42",
     "gunicorn>=22",
+    "trafilatura>=1.12",
 ]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "pytest>=8", "pytest-django>=4.8"]
-probes = ["pillow>=10", "trafilatura>=1.12"]
+probes = ["pillow>=10"]
 
 [build-system]
 requires = ["setuptools>=69"]
@@ -38,3 +39,4 @@ select = ["E", "F", "I", "UP", "B", "DJ"]
 DJANGO_SETTINGS_MODULE = "autotarget.config.settings"
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore::urllib3.exceptions.DependencyWarning"]

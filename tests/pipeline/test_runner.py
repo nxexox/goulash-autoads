@@ -1,0 +1,39 @@
+import pytest
+
+from autotarget.accounts.models import User
+from autotarget.businesses.models import Business, StepRun
+from autotarget.pipeline.runner import inputs_hash, latest_runs, step
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def business():
+    return Business.objects.create(user=User.objects.create(username="o"), site_url="https://x.ru")
+
+
+def test_successful_step_is_recorded(business):
+    with step(business, "collect", {"url": "https://x.ru"}) as run:
+        run.result = {"pages": 3}
+    run.refresh_from_db()
+    assert run.status == StepRun.Status.DONE and run.result == {"pages": 3} and run.finished_at
+
+
+def test_failed_step_keeps_error_and_reraises(business):
+    with pytest.raises(RuntimeError), step(business, "collect", {}):
+        raise RuntimeError("site is down")
+    run = StepRun.objects.get()
+    assert run.status == StepRun.Status.FAILED and "site is down" in run.error
+
+
+def test_latest_runs_returns_last_run_per_step(business):
+    with pytest.raises(RuntimeError), step(business, "collect", {}):
+        raise RuntimeError
+    with step(business, "collect", {}):
+        pass
+    runs = latest_runs(business, ["collect", "profile"])
+    assert runs["collect"].status == StepRun.Status.DONE and runs["profile"] is None
+
+
+def test_inputs_hash_is_order_independent():
+    assert inputs_hash({"a": 1, "b": 2}) == inputs_hash({"b": 2, "a": 1})

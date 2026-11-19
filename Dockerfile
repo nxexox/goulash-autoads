@@ -5,9 +5,9 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY autotarget ./autotarget
-RUN pip install .
-
 COPY manage.py ./
+# editable: code, templates and prompts run from /app, so BASE_DIR and file lookups match local dev
+RUN pip install -e .
 RUN DJANGO_DEBUG=1 TOKEN_ENCRYPTION_KEY=build python manage.py collectstatic --noinput
 
 RUN useradd --create-home app

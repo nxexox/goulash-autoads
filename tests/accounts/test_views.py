@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from procrastinate.contrib.django.models import ProcrastinateJob
 
-from autotarget.accounts import clients
+from autotarget import clients
 from autotarget.accounts.models import AdAccount, User
 from autotarget.integrations.yandex_oauth import TokenSet, YandexOAuthClient, YandexUser
 

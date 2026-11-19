@@ -1,0 +1,14 @@
+{# rows: list of Row; key: field prefix; placeholder: hint for empty rows #}
+<input type="hidden" name="{{ key }}-count" value="{{ rows|length }}">
+{% for row in rows %}
+  <div class="row-item {% if row.is_assumption %}is-assumption{% endif %}">
+    {% if row.source or row.text %}<input type="checkbox" name="{{ key }}-{{ row.index }}-keep" {% if row.keep %}checked{% endif %}
+           aria-label="Оставить" title="Снимите галочку, чтобы убрать">
+    {% else %}<input type="hidden" name="{{ key }}-{{ row.index }}-keep" value="on"><span class="new-mark">+</span>{% endif %}
+    <input type="text" name="{{ key }}-{{ row.index }}-text" value="{{ row.text }}"
+           placeholder="{% if row.text %}{% else %}{{ placeholder }}{% endif %}">
+    <input type="hidden" name="{{ key }}-{{ row.index }}-source" value="{{ row.source|default:'' }}">
+    {% if row.is_assumption %}<span class="chip assumption" title="Мы это предположили — проверьте">проверьте</span>
+    {% elif row.source %}<span class="chip" title="{{ row.source }}">с сайта</span>{% else %}<span></span>{% endif %}
+  </div>
+{% endfor %}

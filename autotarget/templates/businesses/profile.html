@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Проверьте описание бизнеса</h1>
+<p class="lead">Мы составили его по сайту и отзывам. Из него получатся объявления и список запросов, по которым
+вас будут находить. Поправьте неточности — особенно пункты с меткой <span class="chip assumption">проверьте</span>.</p>
+
+{% for error in editor.errors %}<article role="alert">{{ error }}</article>{% endfor %}
+
+<form method="post">
+  {% csrf_token %}
+  <fieldset>
+    <label>Название
+      <input type="text" name="name" value="{{ editor.name }}" required>
+    </label>
+    {% with row=editor.facts.activity %}
+    <label>Чем вы занимаетесь {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
+      <textarea name="activity" rows="2">{{ row.text }}</textarea>
+    </label>
+    {% endwith %}
+  </fieldset>
+
+  <fieldset>
+    <legend>Услуги, которые рекламируем</legend>
+    <p class="hint">Снимите галочку с того, что рекламировать не нужно. Цены попадут в объявления — проверьте их.</p>
+    <input type="hidden" name="services-count" value="{{ editor.lists.services|length }}">
+    {% for row in editor.lists.services %}
+      <div class="row-item service {% if row.is_assumption %}is-assumption{% endif %}">
+        {% if row.source or row.text %}<input type="checkbox" name="services-{{ row.index }}-keep" {% if row.keep %}checked{% endif %} aria-label="Рекламировать">
+        {% else %}<input type="hidden" name="services-{{ row.index }}-keep" value="on"><span class="new-mark">+</span>{% endif %}
+        <input type="text" name="services-{{ row.index }}-text" value="{{ row.text }}" placeholder="{% if not row.text %}Ещё услуга{% endif %}">
+        <input type="text" name="services-{{ row.index }}-price" value="{{ row.price }}" placeholder="Цена, например от 1 500 ₽">
+        <input type="hidden" name="services-{{ row.index }}-source" value="{{ row.source|default:'' }}">
+        {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% elif row.source %}<span class="chip" title="{{ row.source }}">с сайта</span>{% else %}<span></span>{% endif %}
+      </div>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset>
+    <legend>Где вы работаете</legend>
+    <div class="grid">
+      {% with row=editor.facts.city %}<label>Город {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
+        <input type="text" name="city" value="{{ row.text }}"></label>{% endwith %}
+      {% with row=editor.facts.address %}<label>Адрес или район {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
+        <input type="text" name="address" value="{{ row.text }}"></label>{% endwith %}
+    </div>
+    {% with row=editor.facts.service_area %}<label>Как обслуживаете клиентов {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
+      <input type="text" name="service_area" value="{{ row.text }}" placeholder="В салоне, выезд на дом, доставка по городу…"></label>{% endwith %}
+    <p class="hint">Рекламу покажем людям в этом городе. Район и метро добавим в объявления.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Чего вы не делаете</legend>
+    <p class="hint">По таким запросам рекламу показывать не будем — это экономит бюджет. Например: «обучение»,
+      «выезд на дом», «продажа материалов».</p>
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.not_offered key="not_offered" placeholder="Чего ещё вы не делаете" %}
+  </fieldset>
+
+  <fieldset>
+    <legend>Чем вы лучше других</legend>
+    <p class="hint">Конкретные факты для объявлений: стаж, гарантия, стерилизация, парковка.</p>
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.advantages key="advantages" placeholder="Ещё преимущество" %}
+  </fieldset>
+
+  <fieldset>
+    <legend>Кто ваши клиенты</legend>
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.audience key="audience" placeholder="Ещё группа клиентов" %}
+  </fieldset>
+
+  {% if contacts.phones or contacts.booking or contacts.messengers %}
+  <details>
+    <summary>Как с вами связаться — нашли на сайте</summary>
+    <ul>
+      {% for phone in contacts.phones %}<li>Телефон: {{ phone }}</li>{% endfor %}
+      {% for url in contacts.booking %}<li>Онлайн-запись: {{ url|truncatechars:60 }}</li>{% endfor %}
+      {% for url in contacts.messengers %}<li>{{ url }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  <div class="actions">
+    <button type="submit">Всё верно, дальше</button>
+    <span class="muted">Описание можно будет поправить позже.</span>
+  </div>
+</form>
+{% endblock %}

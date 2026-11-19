@@ -1,6 +1,7 @@
 import pytest
 
-from autotarget.accounts import clients, tasks
+from autotarget import clients
+from autotarget.accounts import tasks
 from autotarget.accounts.models import AdAccount, User
 from autotarget.integrations.metrika import Counter, Goal
 

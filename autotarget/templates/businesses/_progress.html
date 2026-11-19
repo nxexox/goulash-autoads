@@ -1,0 +1,19 @@
+<div id="progress" {% if not failed %}hx-get="{% url 'business_progress' business.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <ul class="progress-list">
+    {% for title, run in steps %}
+      <li>
+        <span>{{ title }}</span>
+        {% if run is None %}<span class="chip">ждёт</span>
+        {% elif run.status == "running" %}<span class="chip" aria-busy="true">идёт</span>
+        {% elif run.status == "done" %}<span class="chip ok">готово</span>
+        {% else %}<span class="chip assumption">не получилось</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  {% if failed %}
+    <article>
+      <p>Не удалось изучить сайт. Проверьте, что он открывается в браузере, или попробуйте через минуту.</p>
+      <form method="post" action="{% url 'business_retry' business.pk %}">{% csrf_token %}<button>Попробовать снова</button></form>
+    </article>
+  {% endif %}
+</div>

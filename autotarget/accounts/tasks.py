@@ -3,7 +3,9 @@ from dataclasses import asdict
 from django.utils import timezone
 from procrastinate.contrib.django import app
 
-from . import clients, services
+from autotarget import clients
+
+from . import services
 from .models import AdAccount
 
 
