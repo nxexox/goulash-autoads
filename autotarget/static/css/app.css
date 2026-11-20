@@ -19,6 +19,7 @@
 main.container { max-width: 860px; }
 .muted { color: var(--at-muted); }
 .lead { font-size: 1.1rem; color: var(--at-muted); margin-top: -0.5rem; }
+hgroup .lead { margin-top: 0; }
 
 /* wizard stepper */
 .stepper { display: flex; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 2rem; counter-reset: step; }
@@ -81,7 +82,7 @@ fieldset legend { font-weight: 600; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .serp-title, :root:not([data-theme="light"]) .serp-links a { color: #8ab4f8; } }
 
 /* results */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .kpis article { margin: 0; display: flex; flex-direction: column; gap: 0.2rem; }
 .kpis strong { font-size: 1.6rem; }
 .rejected { border-left: 4px solid var(--at-warn); }

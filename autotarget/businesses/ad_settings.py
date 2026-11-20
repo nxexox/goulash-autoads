@@ -63,6 +63,11 @@ def pick_goal(metrika: list[dict], site_url: str, suggested: list[str]) -> dict 
     return {"counter_id": counter["id"], "goal_id": goal["id"], "name": goal["name"]}
 
 
+def goal_label(name: str) -> str:
+    """Metrika prefixes automatic goals with «Автоцель:» — noise for the owner."""
+    return name.removeprefix("Автоцель:").strip().capitalize() if name else name
+
+
 def site_counters(metrika: list[dict], site_url: str) -> list[dict]:
     """Counters installed on this business's site; goals of other sites mean nothing for its campaign."""
     host = urlparse(site_url).netloc.lower().removeprefix("www.")
@@ -70,7 +75,11 @@ def site_counters(metrika: list[dict], site_url: str) -> list[dict]:
 
 
 def goal_choices(metrika: list[dict], site_url: str) -> list[tuple[str, str]]:
-    return [(f"{c['id']}:{g['id']}", g["name"]) for c in site_counters(metrika, site_url) for g in c.get("goals", [])]
+    return [
+        (f"{c['id']}:{g['id']}", goal_label(g["name"]))
+        for c in site_counters(metrika, site_url)
+        for g in c.get("goals", [])
+    ]
 
 
 def days(settings: dict) -> int:

@@ -94,7 +94,7 @@ def campaign(request, pk: int):
         "business": business,
         "state": state,
         "campaign_id": objects["campaign"].platform_id if "campaign" in objects else "",
-        "status_text": CAMPAIGN_STATUS.get(state.get("Status"), ""),
+        "status_text": status_text(state),
         "paused": state.get("State") == "SUSPENDED",
         "groups": [{**g, "label": AD_STATUS.get(g["state"].get("Status"), "—")} for g in groups],
         "changes": [(c, explain(c)) for c in business.changes.all()[:20]],
@@ -195,6 +195,12 @@ def save_ads(request, pk: int):
         queue_action(business, "ads", ads=changes)
         messages.info(request, "Отправляем новые тексты в Директ — после этого Яндекс проверит их заново.")
     return redirect("business_campaign", pk=pk)
+
+
+def status_text(state: dict) -> str:
+    if state.get("Status") == "ACCEPTED" and state.get("State") == "ON":
+        return "Объявления одобрены — реклама показывается по вашему расписанию."
+    return CAMPAIGN_STATUS.get(state.get("Status"), "")
 
 
 def period_over(business: Business) -> bool:

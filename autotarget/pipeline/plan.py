@@ -7,6 +7,7 @@ frozen as a Plan version when the owner presses «Создать». The executor
 from datetime import date
 from decimal import Decimal
 
+from autotarget.businesses.ad_settings import goal_label
 from autotarget.businesses.models import Business
 
 STRATEGY_CONVERSIONS = "WB_MAXIMUM_CONVERSION_RATE"
@@ -69,7 +70,9 @@ def summary(plan: dict) -> list[str]:
         else f"с {c['schedule']['from']}:00 до {c['schedule']['to']}:00"
     )
     start, end = date.fromisoformat(c["start"]), date.fromisoformat(c["end"])
-    result = c["goal"]["name"] if c["goal"] else "переходы на сайт (в Метрике нет цели для вашего сайта)"
+    result = (
+        goal_label(c["goal"]["name"]).lower() if c["goal"] else "переходы на сайт (в Метрике нет цели для вашего сайта)"
+    )
     return [
         f"Покажем рекламу {', '.join(places)}, {hours}.",
         f"С {start:%d.%m} по {end:%d.%m} потратим не больше {Decimal(c['budget']):,.0f} ₽.".replace(",", " "),
