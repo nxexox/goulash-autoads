@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load wizard %}
 {% block content %}
 <h1>Реклама и бюджет</h1>
 <p class="lead">Мы подготовили настройки по описанию вашего бизнеса. Проверьте их и укажите, сколько готовы
@@ -33,7 +34,7 @@
   <fieldset>
     <legend>По каким словам не показывать</legend>
     <details>
-      <summary>Мы исключили {{ negatives.splitlines|length }} слов — посмотреть и поправить</summary>
+      <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — посмотреть и поправить</summary>
       <p class="hint">Если запрос содержит такое слово (в любой форме), реклама не покажется. Одно слово на строку.</p>
       <textarea name="negatives" rows="10">{{ negatives }}</textarea>
     </details>

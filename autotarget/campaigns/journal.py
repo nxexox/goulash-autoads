@@ -10,6 +10,7 @@ REASONS = {
     "owner_paused": "Вы поставили рекламу на паузу",
     "owner_resumed": "Вы продолжили показ рекламы",
     "owner_budget": "Вы изменили бюджет: {before} ₽ → {after} ₽, срок до {end_label}",
+    "owner_period": "Вы изменили срок рекламы: до {end_label}, бюджет {after} ₽",
     "owner_settings": "Вы изменили настройки: {what}",
     "owner_advertiser": "Передали в Директ данные рекламодателя для маркировки: {name}",
     "owner_ads": "Вы изменили тексты объявлений ({count}) — они снова на проверке у Яндекса",
@@ -47,7 +48,10 @@ def explain(entry: ChangeLog) -> str:
     params.setdefault("after", entry.after.get("budget", ""))
     if entry.after.get("end"):
         params["end_label"] = ".".join(reversed(entry.after["end"].split("-")))
+    code = entry.reason_code
+    if code == "owner_budget" and entry.before.get("budget") == entry.after.get("budget"):
+        code = "owner_period"  # only the dates changed
     try:
-        return REASONS[entry.reason_code].format(**params)
+        return REASONS[code].format(**params)
     except (KeyError, IndexError):
         return entry.action

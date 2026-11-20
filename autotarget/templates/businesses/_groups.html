@@ -1,7 +1,7 @@
-<fieldset id="groups">
+{% load wizard %}<fieldset id="groups">
   <legend>Что рекламируем</legend>
   <p class="hint">Каждая услуга — отдельная группа объявлений со своими запросами. Сначала берём те, где переходы
-    дешевле. Чтобы охватить все за {{ days }} дн., нужно около <strong>{{ recommended|floatformat:"0g" }} ₽</strong>.</p>
+    дешевле. Чтобы охватить все за {{ days|plural:"день,дня,дней" }}, нужно около <strong>{{ recommended|floatformat:"0g" }} ₽</strong>.</p>
   {% for g in groups %}
     <details>
       <summary>

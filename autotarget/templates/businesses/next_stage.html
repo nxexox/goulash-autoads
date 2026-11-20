@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ business }}</h1>
-<p class="lead">Описание бизнеса сохранено. Следующий шаг — подбор запросов и бюджета — появится здесь.</p>
-<a href="{% url 'business_profile' business.pk %}" class="secondary">Вернуться к описанию</a>
+<p class="lead" aria-busy="true">Готовим следующий шаг — обновите страницу через минуту.</p>
+<a href="{% url 'business_list' %}">← К списку</a>
 {% endblock %}
