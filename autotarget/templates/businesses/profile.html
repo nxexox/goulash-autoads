@@ -4,6 +4,12 @@
 <p class="lead">Мы составили его по сайту и отзывам. Из него получатся объявления и список запросов, по которым
 вас будут находить. Поправьте неточности — особенно пункты с меткой <span class="chip assumption">проверьте</span>.</p>
 
+{% if site_read is False %}
+  <article class="rejected">
+    {% if blocked_by_robots %}Ваш сайт закрыт для автоматического чтения (файл robots.txt),{% else %}Мы не смогли прочитать текст на сайте,{% endif %}
+    поэтому описание собрано по поиску в интернете. Проверьте его особенно внимательно — особенно услуги и цены.
+  </article>
+{% endif %}
 {% for error in editor.errors %}<article role="alert">{{ error }}</article>{% endfor %}
 
 <form method="post">

@@ -101,6 +101,7 @@ def campaign(request, pk: int):
         "busy": busy,
         "failed": failed,
         "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
+        "period_over": period_over(business),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
     }
     metrika = business.ad_account.metrika if business.ad_account else []
@@ -135,7 +136,8 @@ def action(request, pk: int, name: str):
         except (InvalidOperation, ValueError):
             messages.error(request, "Проверьте сумму и дату.")
             return redirect("business_campaign", pk=pk)
-        days = (end - date.fromisoformat(business.ad_settings["start"])).days + 1
+        start = date.today() if period_over(business) else date.fromisoformat(business.ad_settings["start"])
+        days = (end - start).days + 1
         minimum = max(ad_settings.MIN_PERIOD_BUDGET, ad_settings.MIN_DAILY_BUDGET * days)
         if budget < minimum or not ad_settings.MIN_DAYS <= days <= ad_settings.MAX_DAYS:
             messages.error(
@@ -143,6 +145,8 @@ def action(request, pk: int, name: str):
             )
             return redirect("business_campaign", pk=pk)
         params = {"budget": str(budget.quantize(Decimal(1))), "end": end.isoformat()}
+        if period_over(business):  # renewal: a new period starting today
+            params["start"] = date.today().isoformat()
     queue_action(business, name, **params)
     return redirect("business_campaign", pk=pk)
 
@@ -190,6 +194,10 @@ def save_ads(request, pk: int):
         queue_action(business, "ads", ads=changes)
         messages.info(request, "Отправляем новые тексты в Директ — после этого Яндекс проверит их заново.")
     return redirect("business_campaign", pk=pk)
+
+
+def period_over(business: Business) -> bool:
+    return date.fromisoformat(business.ad_settings["end"]) < date.today()
 
 
 def _ads(business: Business) -> list[dict]:

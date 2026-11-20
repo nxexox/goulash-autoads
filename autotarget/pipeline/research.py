@@ -45,7 +45,13 @@ def collect(site_url: str, crawler: SiteCrawler, llm: LlmClient, search_model: s
     return Research(snapshot, search.text, search.usage)
 
 
+class NothingFound(Exception):
+    """Neither the site nor the web gave anything to build a profile from."""
+
+
 def build_profile(research: Research, llm: LlmClient, model: str) -> ProfileResult:
+    if not research.snapshot.pages and not research.search_text.strip():
+        raise NothingFound("Сайт не открылся, и в интернете о нём ничего не нашлось. Проверьте адрес сайта.")
     sources = _sources_text(research)
     messages = [
         {"role": "system", "content": prompts.load(PROFILE_PROMPT)},
@@ -67,6 +73,8 @@ def profile_data(result: ProfileResult, snapshot: SiteSnapshot) -> dict:
         },
         "photos": snapshot.images,
         "prompt": result.prompt,
+        "site_read": bool(snapshot.pages),  # False: robots.txt closed the site or it showed no text
+        "blocked_by_robots": snapshot.blocked_by_robots,
     }
 
 

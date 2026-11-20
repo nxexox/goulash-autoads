@@ -73,3 +73,11 @@ def test_sources_are_capped():
 def test_usage_cost_sums_parts():
     cost = research.usage_cost(Usage(10, 1, 5), Usage(20, 2, 0))
     assert (cost["input_tokens"], cost["output_tokens"], cost["tool_tokens"]) == (30, 3, 5)
+
+
+def test_nothing_to_build_a_profile_from_is_a_clear_error():
+    import pytest
+
+    empty = research.Research(SiteSnapshot(url="https://x.ru/", blocked_by_robots=True), "  ", Usage())
+    with pytest.raises(research.NothingFound, match="Проверьте адрес"):
+        research.build_profile(empty, FakeLlm(), "pro")

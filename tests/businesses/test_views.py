@@ -26,11 +26,30 @@ def test_anonymous_is_sent_to_login(client):
 
 @pytest.mark.django_db
 def test_new_business_normalizes_url_and_queues_research(client, owner):
-    response = client.post(reverse("business_new"), {"site_url": "salon.ru"})
+    from autotarget.accounts.models import AdAccount
+
+    account = AdAccount.objects.create(user=owner, login="owner", access_token="t")
+    page = client.get(reverse("business_new")).content.decode()
+    assert "В каком кабинете" not in page  # one account: no question
+    response = client.post(reverse("business_new"), {"site_url": "salon.ru", "ad_account": account.pk})
     business = Business.objects.get()
     assert response.url == reverse("business_detail", args=[business.pk])
-    assert business.site_url == "https://salon.ru" and business.user == owner
+    assert business.site_url == "https://salon.ru" and business.user == owner and business.ad_account == account
     assert ProcrastinateJob.objects.filter(task_name__endswith="research_business").count() == 1
+
+
+@pytest.mark.django_db
+def test_several_accounts_owner_chooses_and_cannot_use_a_strangers(client, owner):
+    from autotarget.accounts.models import AdAccount
+
+    AdAccount.objects.create(user=owner, login="first", access_token="t")
+    second = AdAccount.objects.create(user=owner, login="second", access_token="t")
+    strangers = AdAccount.objects.create(user=User.objects.create(username="x"), login="x", access_token="t")
+    assert "В каком кабинете" in client.get(reverse("business_new")).content.decode()
+    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": strangers.pk})
+    assert not Business.objects.exists()
+    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": second.pk})
+    assert Business.objects.get().ad_account == second
 
 
 @pytest.mark.django_db
@@ -322,3 +341,14 @@ def _module(task):
         "ads_business": "campaigns.tasks",
         "create_campaign": "campaigns.tasks",
     }[task]
+
+
+@pytest.mark.django_db
+def test_profile_warns_when_the_site_was_not_read(client, business):
+    business.stage = Business.Stage.PROFILE
+    business.save()
+    Profile.objects.create(
+        business=business, version=1, data={**ORIGINAL, "site_read": False, "blocked_by_robots": True}
+    )
+    page = client.get(reverse("business_profile", args=[business.pk])).content.decode()
+    assert "закрыт для автоматического чтения" in page

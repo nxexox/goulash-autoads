@@ -177,8 +177,9 @@ def campaign_action(business_id: int, action: str, params: dict) -> None:
                 )
         elif action == "budget":
             settings_ = business.ad_settings
-            executor.set_budget(params["budget"], settings_["start"], params["end"], before=settings_["budget"])
-            business.ad_settings = {**settings_, "budget": params["budget"], "end": params["end"]}
+            start = params.get("start", settings_["start"])  # a renewal starts a new period today
+            executor.set_budget(params["budget"], start, params["end"], before=settings_["budget"])
+            business.ad_settings = {**settings_, "budget": params["budget"], "start": start, "end": params["end"]}
             business.save(update_fields=["ad_settings", "updated_at"])
     sync_status(business)
 

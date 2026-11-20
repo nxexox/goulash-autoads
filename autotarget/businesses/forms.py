@@ -12,4 +12,13 @@ class SiteForm(forms.ModelForm):
 
     class Meta:
         model = Business
-        fields = ["site_url"]
+        fields = ["site_url", "ad_account"]
+        labels = {"ad_account": "В каком кабинете Директа запускать рекламу"}
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        accounts = user.ad_accounts.order_by("connected_at")
+        self.fields["ad_account"].queryset = accounts
+        self.fields["ad_account"].required = True
+        self.fields["ad_account"].empty_label = None
+        self.fields["ad_account"].initial = accounts.first()

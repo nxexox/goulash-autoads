@@ -131,3 +131,17 @@ def test_rejected_ad_is_explained_and_texts_open(client, created):
     page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
     assert "Яндекс отклонил объявление «Маникюр»" in page and "Проверьте, что сайт открывается" in page
     assert "<details open>" in page
+
+
+def test_ended_period_offers_renewal_from_today(client, created):
+    from datetime import date
+
+    created.ad_settings = {**created.ad_settings, "start": "2020-01-01", "end": "2020-01-30"}
+    created.save()
+    page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
+    assert "Срок рекламы закончился 30.01.2020" in page and "Продлить рекламу" in page
+
+    end = date.fromordinal(date.today().toordinal() + 9).isoformat()
+    client.post(reverse("business_action", args=[created.pk, "budget"]), {"budget": "1000", "end": end})
+    job = ProcrastinateJob.objects.get(task_name__endswith="campaign_action")
+    assert job.args["params"] == {"budget": "1000", "end": end, "start": date.today().isoformat()}

@@ -23,7 +23,9 @@ STAGES = [Business.Stage.CREATED, Business.Stage.LAUNCHED]
 def results(request, pk: int):
     business = get_object_or_404(Business, pk=pk, user=request.user, stage__in=STAGES)
     goal = business.ad_settings.get("goal")
-    rows = list(business.stats.order_by("-date"))
+    start, end = date.fromisoformat(business.ad_settings["start"]), date.fromisoformat(business.ad_settings["end"])
+    all_time = business.stats.aggregate(cost=Sum("cost"), clicks=Sum("clicks"))
+    rows = list(business.stats.filter(date__gte=start, date__lte=end).order_by("-date"))  # the current period
     days: dict[date, dict] = {}
     for r in rows:
         day = days.setdefault(
@@ -56,6 +58,8 @@ def results(request, pk: int):
             "verdict": verdict,
             "wizard_step": 4,
             "synced_at": max((r.date for r in rows), default=None),
+            "period": (start, end),
+            "all_time": all_time,
         },
     )
 

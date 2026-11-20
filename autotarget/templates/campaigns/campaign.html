@@ -13,15 +13,17 @@
 {% endfor %}
 <p><a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a></p>
 
-<article>
+<article {% if period_over %}class="rejected"{% endif %}>
   <h3>Бюджет</h3>
+  {% if period_over %}<p><strong>Срок рекламы закончился {{ end_label }}</strong> — показы остановлены. Чтобы продолжить,
+    укажите бюджет и до какого числа показывать: новый период начнётся сегодня.</p>{% endif %}
   <p>Сейчас: не больше <strong>{{ business.ad_settings.budget }} ₽</strong> до {{ end_label }}.
     Больше этой суммы реклама не потратит.</p>
   <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="grid">
     {% csrf_token %}
     <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
-    <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{{ business.ad_settings.start }}" aria-label="До какого числа">
-    <button type="submit" class="secondary">Изменить бюджет</button>
+    <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">
+    <button type="submit" class="secondary">{% if period_over %}Продлить рекламу{% else %}Изменить бюджет{% endif %}</button>
   </form>
 </article>
 

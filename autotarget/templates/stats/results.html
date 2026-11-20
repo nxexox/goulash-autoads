@@ -7,6 +7,8 @@
 
 {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
 
+<p class="muted">Период: {{ period.0|date:"d.m" }} — {{ period.1|date:"d.m.Y" }}{% if all_time.cost and all_time.cost != totals.cost %} ·
+  за всё время: {{ all_time.cost|floatformat:"0g" }} ₽, {{ all_time.clicks }} переходов{% endif %}</p>
 <div class="kpis">
   <article><small>Потрачено</small><strong>{{ totals.cost|floatformat:"0g" }} ₽</strong>
     <small class="muted">из {{ business.ad_settings.budget }} ₽</small></article>

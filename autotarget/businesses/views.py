@@ -59,11 +59,10 @@ def business_list(request):
 
 @login_required
 def business_new(request):
-    form = SiteForm(request.POST or None)
+    form = SiteForm(request.POST or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         business = form.save(commit=False)
         business.user = request.user
-        business.ad_account = request.user.ad_accounts.order_by("connected_at").first()
         business.save()
         queue_research(business)
         return redirect("business_detail", pk=business.pk)
@@ -139,6 +138,8 @@ def business_profile(request, pk: int):
             "editor": editor,
             "contacts": profile.data.get("contacts", {}),
             "photos": profile.data.get("photos", [])[:8],
+            "site_read": profile.data.get("site_read"),
+            "blocked_by_robots": profile.data.get("blocked_by_robots"),
             "wizard_step": 1,
         },
     )
