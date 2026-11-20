@@ -1,6 +1,8 @@
+{% load wizard %}{% wizard_steps business wizard_step as steps %}
 <ol class="stepper" aria-label="Шаги">
-  <li class="{% if wizard_step > 1 %}done{% elif wizard_step == 1 %}current{% endif %}">О бизнесе</li>
-  <li class="{% if wizard_step > 2 %}done{% elif wizard_step == 2 %}current{% endif %}">Реклама и бюджет</li>
-  <li class="{% if wizard_step > 3 %}done{% elif wizard_step == 3 %}current{% endif %}">Проверка и запуск</li>
-  <li class="{% if wizard_step == 4 %}current{% endif %}">Результаты</li>
+  {% for step in steps %}
+    <li class="{% if step.number < wizard_step %}done{% elif step.number == wizard_step %}current{% endif %}">
+      {% if step.url %}<a href="{{ step.url }}">{{ step.title }}</a>{% else %}{{ step.title }}{% endif %}
+    </li>
+  {% endfor %}
 </ol>

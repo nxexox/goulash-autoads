@@ -20,7 +20,7 @@ from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics import services as negative_words
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
 
-from . import ad_settings
+from . import ad_settings, wizard
 from .forms import SiteForm
 from .models import Business, Profile, StepRun
 from .profile_form import ProfileEditor
@@ -54,7 +54,8 @@ RETRY = {
 
 @login_required
 def business_list(request):
-    return render(request, "businesses/list.html", {"businesses": request.user.businesses.order_by("-updated_at")})
+    businesses = request.user.businesses.order_by("-updated_at")
+    return render(request, "businesses/list.html", {"cards": [wizard.card(b) for b in businesses]})
 
 
 @login_required

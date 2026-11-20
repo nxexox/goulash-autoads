@@ -85,7 +85,8 @@
 
   <div class="actions">
     <button type="submit">Всё верно, дальше</button>
-    <span class="muted">Описание можно будет поправить позже.</span>
+    <span class="muted">{% if business.stage != "profile" %}После сохранения мы заново подберём запросы и объявления —
+      это займёт пару минут.{% else %}Описание можно будет поправить позже.{% endif %}</span>
   </div>
 </form>
 {% endblock %}

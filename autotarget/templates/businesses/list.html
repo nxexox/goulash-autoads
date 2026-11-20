@@ -1,10 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-<hgroup><h1>Ваша реклама</h1><p>Введите сайт — остальное мы подготовим сами.</p></hgroup>
-<a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>
-{% for b in businesses %}
-  <article><a href="{% url 'business_detail' b.pk %}">{{ b }}</a> · {{ b.get_stage_display }}</article>
+<div class="actions" style="justify-content: space-between">
+  <hgroup><h1>Ваша реклама</h1><p class="lead">Сайт и бюджет — от вас, остальное подготовим мы.</p></hgroup>
+  {% if cards %}<a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>{% endif %}
+</div>
+{% for c in cards %}
+  <article class="card">
+    <div>
+      <strong>{{ c.business }}</strong>
+      <div class="muted">{{ c.business.site_url|cut:"https://"|cut:"http://" }}</div>
+    </div>
+    <div class="card-status">
+      <span class="chip {% if c.status == 'реклама работает' %}ok{% elif c.status == 'есть отклонённые объявления' %}assumption{% endif %}">{{ c.status }}</span>
+      {% if c.spent is not None %}<div class="muted">потрачено {{ c.spent|floatformat:"0g" }} из {{ c.business.ad_settings.budget }} ₽</div>{% endif %}
+    </div>
+    <a href="{{ c.url }}" role="button" class="secondary">{{ c.action }}</a>
+  </article>
 {% empty %}
-  <p>Пока ничего нет.</p>
+  <article>
+    <h3>Начнём с вашего сайта</h3>
+    <p>Мы изучим сайт и отзывы о вас, подберём запросы, по которым вас ищут, напишем объявления и посчитаем
+      бюджет. Вы всё проверите, а реклама запустится только после вашего подтверждения.</p>
+    <a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>
+  </article>
 {% endfor %}
 {% endblock %}

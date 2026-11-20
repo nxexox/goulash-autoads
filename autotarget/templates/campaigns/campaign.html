@@ -11,7 +11,11 @@
     <a href="#ads">Исправить текст ↓</a>
   </article>
 {% endfor %}
-<p><a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a></p>
+<article>
+  <h3>Что сейчас настроено</h3>
+  <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+  <a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a>
+</article>
 
 <article {% if period_over %}class="rejected"{% endif %}>
   <h3>Бюджет</h3>

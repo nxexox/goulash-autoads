@@ -113,6 +113,7 @@ def campaign(request, pk: int):
         negatives=negative_words.negatives_text(business),
         ads=(ads := _ads(business)),
         rejected=moderation.rejected(ads),
+        summary=plans.summary(plans.build(business)),
         limits={"title": ad_rules.TITLE_MAX, "text": ad_rules.TEXT_MAX},
     )
     last_pause = business.changes.filter(action="pause").first()

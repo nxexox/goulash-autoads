@@ -85,3 +85,9 @@ fieldset legend { font-weight: 600; }
 .kpis article { margin: 0; display: flex; flex-direction: column; gap: 0.2rem; }
 .kpis strong { font-size: 1.6rem; }
 .rejected { border-left: 4px solid var(--at-warn); }
+
+/* business cards */
+.card { display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center; }
+.card .card-status { text-align: right; }
+.stepper a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 576px) { .card { grid-template-columns: 1fr; } .card .card-status { text-align: left; } }
