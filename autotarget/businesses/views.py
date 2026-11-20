@@ -15,7 +15,7 @@ from autotarget.campaigns.models import AdDraft
 from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads
 from autotarget.pipeline import ads, plan, semantics
 from autotarget.pipeline.runner import latest_runs
-from autotarget.semantics.models import NegativeKeyword
+from autotarget.semantics import services as negative_words
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
 
 from . import ad_settings
@@ -152,13 +152,13 @@ def business_params(request, pk: int):
         settings, errors = ad_settings.parse(
             request.POST, business.ad_settings, metrika, {c.pk: c.name for c in clusters}, timezone.localdate()
         )
-        negatives = _lines(request.POST.get("negatives", ""))
+        negatives = negative_words.parse_lines(request.POST.get("negatives", ""))
         if not errors:
             with transaction.atomic():
                 business.ad_settings = settings
                 business.stage = Business.Stage.ADS
                 business.save(update_fields=["ad_settings", "stage", "updated_at"])
-                _save_negatives(business, negatives)
+                negative_words.replace_negatives(business, negatives)
                 selection = _selection(clusters, settings)
                 for c in clusters:
                     c.is_selected = c.name in selection.selected
@@ -178,7 +178,7 @@ def business_params(request, pk: int):
             "goal_key": f"{settings['goal']['counter_id']}:{settings['goal']['goal_id']}"
             if settings.get("goal")
             else "",
-            "negatives": "\n".join(business.negative_keywords.order_by("phrase").values_list("phrase", flat=True)),
+            "negatives": negative_words.negatives_text(business),
             **_groups_context(business, clusters, settings),
         },
     )
@@ -293,22 +293,6 @@ def _groups_context(business, clusters, settings) -> dict:
         "recommended": semantics.round_budget(selection.recommended),
         "days": ad_settings.days(settings),
     }
-
-
-def _save_negatives(business, phrases: list[str]) -> None:
-    current = set(business.negative_keywords.values_list("phrase", flat=True))
-    business.negative_keywords.exclude(phrase__in=phrases).delete()
-    NegativeKeyword.objects.bulk_create(
-        [
-            NegativeKeyword(business=business, phrase=p, source=NegativeKeyword.Source.USER)
-            for p in phrases
-            if p not in current
-        ]
-    )
-
-
-def _lines(text: str) -> list[str]:
-    return list(dict.fromkeys(semantics.normalize(line) for line in text.splitlines() if semantics.normalize(line)))
 
 
 def _own(request, pk: int) -> Business:

@@ -66,3 +66,59 @@ def test_guard_pause_is_explained_on_the_status(client, with_params):  # noqa: F
     )
     page = client.get(reverse("business_campaign", args=[with_params.pk])).content.decode()
     assert "потрачено 280 ₽ из 300 ₽" in page and "увеличьте бюджет" in page
+
+
+@pytest.fixture
+def created(with_params):  # noqa: F811
+    from autotarget.campaigns.models import AdDraft
+
+    with_params.stage = Business.Stage.LAUNCHED
+    with_params.save()
+    nails = with_params.clusters.get(name="Маникюр")
+    AdDraft.objects.create(cluster=nails, titles=["Маникюр от 900 ₽"], texts=["Запишитесь онлайн"])
+    PlatformObject.objects.create(
+        business=with_params,
+        kind="campaign",
+        local_key="campaign",
+        platform_id="716",
+        last_state={"Status": "ACCEPTED", "State": "ON"},
+    )
+    PlatformObject.objects.create(business=with_params, kind="ad", local_key=f"group-{nails.pk}:ad", platform_id="9001")
+    return with_params
+
+
+def test_campaign_screen_offers_settings_and_ad_texts(client, created):
+    page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
+    assert "Настройки рекламы" in page and "Маникюр от 900 ₽" in page and "плитки" in page
+
+
+def test_save_settings_queues_worker_with_new_settings(client, created):
+    client.post(
+        reverse("business_save_settings", args=[created.pk]),
+        {
+            "region": "54",
+            "network": "on",
+            "schedule": "hours",
+            "hour_from": "10",
+            "hour_to": "20",
+            "negatives": "плитки\nбесплатно",
+        },
+    )
+    job = ProcrastinateJob.objects.get(task_name__endswith="campaign_action")
+    assert job.args["action"] == "settings"
+    assert job.args["params"]["new"]["schedule"] == {"mode": "hours", "from": 10, "to": 20}
+    assert job.args["params"]["new"]["budget"] == "30000"  # untouched by this form
+    assert job.args["params"]["negatives"] == ["плитки", "бесплатно"]
+
+
+def test_save_ads_checks_rules_and_queues_only_changes(client, created):
+    url = reverse("business_save_ads", args=[created.pk])
+    client.post(url, {"ad-9001-titles": ["Лучший маникюр"], "ad-9001-texts": ["Запишитесь онлайн"]})
+    assert not ProcrastinateJob.objects.exists()
+    client.post(url, {"ad-9001-titles": ["Маникюр от 900 ₽"], "ad-9001-texts": ["Запишитесь онлайн"]})
+    assert not ProcrastinateJob.objects.exists()  # nothing changed
+    client.post(url, {"ad-9001-titles": ["Маникюр от 900 ₽", "Маникюр у метро"], "ad-9001-texts": ["Запишитесь"]})
+    job = ProcrastinateJob.objects.get()
+    assert job.args["params"]["ads"] == {
+        "9001": {"titles": ["Маникюр от 900 ₽", "Маникюр у метро"], "texts": ["Запишитесь"]}
+    }

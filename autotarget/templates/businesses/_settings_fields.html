@@ -1,0 +1,43 @@
+{# region, placements, schedule, goal — shared by the wizard and the campaign screen #}
+  <fieldset>
+    <legend>Кому показывать</legend>
+    <select name="region">
+      {% for r in settings.region_options %}
+        <option value="{{ r.id }}" {% if settings.regions.0.id == r.id %}selected{% endif %}>{{ r.name }}</option>
+      {% endfor %}
+    </select>
+    <p class="hint">Рекламу увидят люди, которые находятся в этом месте. Для салона или студии обычно хватает своего города.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Где показывать</legend>
+    <label><input type="checkbox" checked disabled> В поиске Яндекса — тем, кто прямо сейчас ищет ваши услуги</label>
+    <label><input type="checkbox" name="network" {% if settings.placements.network %}checked{% endif %}>
+      На сайтах и в приложениях — с фото, чтобы о вас вспомнили</label>
+    <label><input type="checkbox" name="maps" {% if settings.placements.maps %}checked{% endif %}>
+      На Яндекс Картах — людям рядом с вами</label>
+    <p class="hint">Яндекс сам распределит деньги между этими местами туда, где обращения дешевле.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Когда показывать</legend>
+    <label><input type="radio" name="schedule" value="always" {% if settings.schedule.mode != "hours" %}checked{% endif %}> Круглосуточно</label>
+    <label><input type="radio" name="schedule" value="hours" {% if settings.schedule.mode == "hours" %}checked{% endif %}>
+      Только с <input type="number" name="hour_from" min="0" max="23" value="{{ settings.schedule.from }}" style="width:5rem;display:inline-block">
+      до <input type="number" name="hour_to" min="1" max="24" value="{{ settings.schedule.to }}" style="width:5rem;display:inline-block"></label>
+    <p class="hint">Если вы отвечаете на звонки только в рабочие часы, показывайте рекламу в это время.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Что считать результатом</legend>
+    {% if goal_choices %}
+      <select name="goal">
+        {% for key, label in goal_choices %}<option value="{{ key }}" {% if key == goal_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <p class="hint">Яндекс будет приводить людей, которые совершают это действие на вашем сайте. Его же мы покажем в статистике.</p>
+    {% else %}
+      <article>В Яндекс Метрике нет целей для вашего сайта. Реклама будет приводить посетителей, но мы не сможем
+        посчитать обращения. Мы поможем настроить счётчик на следующем шаге.</article>
+    {% endif %}
+  </fieldset>
+

@@ -13,6 +13,7 @@ from autotarget.engine.executor import Executor
 from autotarget.pipeline import ads, photos, semantics
 from autotarget.pipeline.research import usage_cost
 from autotarget.pipeline.runner import step
+from autotarget.semantics.services import replace_negatives
 
 from .models import AdDraft
 
@@ -136,6 +137,19 @@ def campaign_action(business_id: int, action: str, params: dict) -> None:
             executor.pause()
         elif action == "resume":
             executor.resume()
+        elif action == "settings":
+            executor.update_settings(business.ad_settings, params["new"], params["negatives"])
+            business.ad_settings = params["new"]
+            business.save(update_fields=["ad_settings", "updated_at"])
+            replace_negatives(business, params["negatives"])
+        elif action == "ads":
+            executor.update_ads({int(ad_id): copy for ad_id, copy in params["ads"].items()})
+            for ad_id, copy in params["ads"].items():
+                key = business.platform_objects.get(kind="ad", platform_id=str(ad_id)).local_key
+                cluster_id = int(key.split(":")[0].removeprefix("group-"))
+                AdDraft.objects.filter(cluster_id=cluster_id).update(
+                    titles=copy["titles"], texts=copy["texts"], edited_by_user=True
+                )
         elif action == "budget":
             settings_ = business.ad_settings
             executor.set_budget(params["budget"], settings_["start"], params["end"], before=settings_["budget"])

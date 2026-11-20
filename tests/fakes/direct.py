@@ -93,12 +93,26 @@ class FakeDirect:
         for item in p["Campaigns"]:
             campaign = self.store["campaigns"][item["Id"]]
             if "UnifiedCampaign" in item:
-                strategy = item["UnifiedCampaign"]["BiddingStrategy"]["Search"]
-                campaign["UnifiedCampaign"]["BiddingStrategy"]["Search"] = strategy
-            for field in ("NegativeKeywords", "ExcludedSites"):
+                unified = item["UnifiedCampaign"]
+                campaign["UnifiedCampaign"]["BiddingStrategy"].update(unified["BiddingStrategy"])
+                if "CounterIds" in unified:
+                    campaign["UnifiedCampaign"]["CounterIds"] = unified["CounterIds"]
+            for field in ("NegativeKeywords", "ExcludedSites", "TimeTargeting"):
                 if field in item:
                     campaign[field] = item[field]
         return {"UpdateResults": [{"Id": i["Id"]} for i in p["Campaigns"]]}
+
+    def _adgroups_update(self, p):
+        for item in p["AdGroups"]:
+            self.store["adgroups"][item["Id"]].update(item)
+        return {"UpdateResults": [{"Id": i["Id"]} for i in p["AdGroups"]]}
+
+    def _ads_update(self, p):
+        for item in p["Ads"]:
+            ad = self.store["ads"][item["Id"]]
+            ad["ResponsiveAd"].update(item["ResponsiveAd"])
+            ad["Status"] = "DRAFT"  # an edited ad needs moderation again
+        return {"UpdateResults": [{"Id": i["Id"]} for i in p["Ads"]]}
 
     # --- reads ------------------------------------------------------------------------------------------------
 

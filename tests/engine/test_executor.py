@@ -173,3 +173,50 @@ def test_launch_pause_resume_and_budget(business, plan):
         "owner_resumed",
         "owner_budget",
     ]
+
+
+SETTINGS = {
+    "regions": [{"id": 54, "name": "Екатеринбург"}],
+    "placements": {"network": True, "maps": True},
+    "schedule": {"mode": "always", "from": 9, "to": 21},
+    "goal": {"counter_id": 1, "goal_id": 11, "name": "Форма"},
+}
+
+
+def test_update_settings_applies_only_what_changed(business, plan):
+    direct = FakeDirect()
+    ex = executor(business, direct)
+    campaign_id = ex.create(plan)
+    new = {
+        "regions": [{"id": 225, "name": "Вся Россия"}],
+        "placements": {"network": False, "maps": True},
+        "schedule": {"mode": "hours", "from": 10, "to": 20},
+        "goal": None,
+    }
+    changed = ex.update_settings(SETTINGS, new, ["плитки", "бесплатно"])
+
+    assert {g["RegionIds"][0] for g in direct.added("adgroups")} == {225}
+    campaign = direct.store["campaigns"][campaign_id]
+    assert campaign["TimeTargeting"]["Schedule"]["Items"][0].startswith("1,0,0,0,0,0,0,0,0,0,0,100")
+    assert campaign["NegativeKeywords"]["Items"] == ["плитки", "бесплатно"]
+    strategy = campaign["UnifiedCampaign"]["BiddingStrategy"]
+    assert strategy["Search"]["BiddingStrategyType"] == "WB_MAXIMUM_CLICKS"  # no goal → clicks
+    assert strategy["Search"]["WbMaximumClicks"]["CustomPeriodBudget"]["SpendLimit"] == 30_000_000_000  # kept
+    assert strategy["Network"]["BiddingStrategyType"] == "SERVING_OFF"
+    assert changed[0] == "регион: Вся Россия" and "цель: переходы на сайт" in changed
+    assert ChangeLog.objects.filter(reason_code="owner_settings").exists()
+
+    calls = len(direct.calls)
+    assert ex.update_settings(new, new, ["плитки", "бесплатно"]) == []  # nothing changed — only a read
+    assert [c[1] for c in direct.calls[calls:]] == ["get"]
+
+
+def test_update_ads_resends_edited_ads_to_moderation_when_launched(business, plan):
+    direct = FakeDirect()
+    ex = executor(business, direct)
+    ex.create(plan)
+    ad_id = int(business.platform_objects.get(kind="ad", local_key="group-1:ad").platform_id)
+    business.stage = Business.Stage.LAUNCHED
+    ex.update_ads({ad_id: {"titles": ["Маникюр от 1000 ₽"], "texts": ["Запишитесь сегодня"]}})
+    ad = direct.store["ads"][ad_id]
+    assert ad["ResponsiveAd"]["Titles"] == ["Маникюр от 1000 ₽"] and ad["Status"] == "MODERATION"

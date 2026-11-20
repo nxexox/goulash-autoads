@@ -18,6 +18,41 @@
 </article>
 
 <article>
+  <details>
+    <summary><strong>Объявления</strong> — поправить тексты</summary>
+    <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
+      Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
+    <form method="post" action="{% url 'business_save_ads' business.pk %}">
+      {% csrf_token %}
+      {% for ad in ads %}
+        <h4>{{ ad.name|capfirst }} {% if ad.state.StatusClarification %}<small class="muted">· {{ ad.state.StatusClarification }}</small>{% endif %}</h4>
+        {% for title in ad.titles %}<input type="text" name="ad-{{ ad.ad_id }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">{% endfor %}
+        <input type="text" name="ad-{{ ad.ad_id }}-titles" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
+        {% for text in ad.texts %}<textarea name="ad-{{ ad.ad_id }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>{% endfor %}
+      {% endfor %}
+      <button type="submit" class="secondary">Сохранить тексты</button>
+    </form>
+  </details>
+</article>
+
+<article>
+  <details>
+    <summary><strong>Настройки рекламы</strong> — регион, места и время показа, результат, слова-исключения</summary>
+    <form method="post" action="{% url 'business_save_settings' business.pk %}">
+      {% csrf_token %}
+      {% include "businesses/_settings_fields.html" %}
+      <fieldset>
+        <legend>По каким словам не показывать</legend>
+        <p class="hint">Одно слово или фраза на строку. Мы дописываем сюда слова сами, когда видим нецелевые запросы.</p>
+        <textarea name="negatives" rows="8">{{ negatives }}</textarea>
+      </fieldset>
+      <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
+      <button type="submit" class="secondary">Применить в Директе</button>
+    </form>
+  </details>
+</article>
+
+<article>
   <h3>Что менялось</h3>
   <ul>{% for change, text in changes %}<li><span class="muted">{{ change.created_at|date:"d.m H:i" }}</span> — {{ text }}</li>
   {% empty %}<li class="muted">Пока ничего.</li>{% endfor %}</ul>

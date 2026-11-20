@@ -1,6 +1,7 @@
 import logging
 
 from django.conf import settings
+from django.utils import timezone
 from procrastinate.contrib.django import app
 
 from autotarget import clients
@@ -9,6 +10,7 @@ from autotarget.businesses.models import Business
 from autotarget.campaigns.tasks import executor_for, sync_status
 from autotarget.engine import guard, loop
 from autotarget.integrations.direct import ReportsClient
+from autotarget.pipeline.runner import step
 from autotarget.semantics.models import NegativeKeyword, Query
 
 from . import sync
@@ -16,7 +18,7 @@ from . import sync
 log = logging.getLogger(__name__)
 
 
-@app.periodic(cron="5 * * * *")
+@app.periodic(cron=settings.STATS_CRON)
 @app.task(queue="sync")
 def hourly(timestamp: int) -> None:
     """Statistics, then the budget guard, for every launched campaign. One broken account never stops the rest."""
@@ -36,16 +38,25 @@ def sync_one(business_id: int) -> None:
 def sync_and_guard(business: Business) -> None:
     executor = executor_for(business)
     token = accounts.access_token(business.ad_account, clients.oauth_client())
-    sync.sync(business, ReportsClient(token, base_url=settings.DIRECT_REPORTS_URL), executor.campaign_id())
-    verdict = guard.check(business)
-    state = business.platform_objects.get(kind="campaign").last_state
-    if verdict.must_stop and state.get("State") != "SUSPENDED":
-        executor.pause(
-            actor="system",
-            reason_code="budget_guard",
-            reason_params={"spent": f"{verdict.spent:.0f}", "limit": f"{verdict.limit:.0f}"},
-        )
-        log.warning("budget guard paused business %s: %s", business.pk, verdict)
+    with step(business, "guard", {"at": timezone.now().isoformat()}) as run:  # every check is kept: a timeline
+        rows = sync.sync(business, ReportsClient(token, base_url=settings.DIRECT_REPORTS_URL), executor.campaign_id())
+        verdict = guard.check(business)
+        state = business.platform_objects.get(kind="campaign").last_state
+        stopped = verdict.must_stop and state.get("State") != "SUSPENDED"
+        if stopped:
+            executor.pause(
+                actor="system",
+                reason_code="budget_guard",
+                reason_params={"spent": f"{verdict.spent:.0f}", "limit": f"{verdict.limit:.0f}"},
+            )
+            log.warning("budget guard paused business %s: %s", business.pk, verdict)
+        run.result = {
+            "rows": rows,
+            "spent": str(verdict.spent),
+            "limit": str(verdict.limit),
+            "reserve": str(verdict.next_hour_max),
+            "stopped": stopped,
+        }
     sync_status(business)
 
 

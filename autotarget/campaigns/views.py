@@ -3,7 +3,7 @@
 Buttons only queue executor tasks; the screen polls until the task finishes.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -14,14 +14,16 @@ from django.views.decorators.http import require_POST
 
 from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
+from autotarget.pipeline import ads as ad_rules
 from autotarget.pipeline import plan as plans
 from autotarget.pipeline.runner import latest_runs
+from autotarget.semantics import services as negative_words
 
 from .journal import explain
-from .models import Plan
+from .models import AdDraft, Plan
 from .tasks import queue_action, queue_create
 
-ACTIONS = ["create", "launch", "pause", "resume", "budget"]
+ACTIONS = ["create", "launch", "pause", "resume", "budget", "settings", "ads"]
 CAMPAIGN_STATUS = {
     "DRAFT": "Черновик — реклама не показывается, пока вы её не запустите.",
     "MODERATION": "Яндекс проверяет объявления. Обычно это занимает до нескольких часов.",
@@ -100,6 +102,16 @@ def campaign(request, pk: int):
         "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
     }
+    metrika = business.ad_account.metrika if business.ad_account else []
+    settings_ = business.ad_settings
+    context.update(
+        settings=settings_,
+        goal_choices=ad_settings.goal_choices(metrika, business.site_url),
+        goal_key=f"{settings_['goal']['counter_id']}:{settings_['goal']['goal_id']}" if settings_.get("goal") else "",
+        negatives=negative_words.negatives_text(business),
+        ads=_ads(business),
+        limits={"title": ad_rules.TITLE_MAX, "text": ad_rules.TEXT_MAX},
+    )
     last_pause = business.changes.filter(action="pause").first()
     if context["paused"] and last_pause and last_pause.reason_code == "budget_guard":
         context["guard_reason"] = explain(last_pause)
@@ -131,6 +143,70 @@ def action(request, pk: int, name: str):
         params = {"budget": str(budget.quantize(Decimal(1))), "end": end.isoformat()}
     queue_action(business, name, **params)
     return redirect("business_campaign", pk=pk)
+
+
+@login_required
+@require_POST
+def save_settings(request, pk: int):
+    """Region, placements, schedule, goal and negative words after creation — applied in Direct by the worker."""
+    business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    metrika = business.ad_account.metrika if business.ad_account else []
+    post = request.POST.copy()
+    post.update(
+        {"budget": business.ad_settings["budget"], "end": business.ad_settings["end"]}
+    )  # budget has its own form
+    keep_start = date.fromisoformat(business.ad_settings["start"]) - timedelta(days=1)  # parse never moves it back
+    new, errors = ad_settings.parse(post, business.ad_settings, metrika, {}, keep_start)
+    new["excluded_groups"] = business.ad_settings.get("excluded_groups", [])
+    if errors:
+        for error in errors:
+            messages.error(request, error)
+        return redirect("business_campaign", pk=pk)
+    queue_action(business, "settings", new=new, negatives=negative_words.parse_lines(request.POST.get("negatives", "")))
+    messages.info(request, "Применяем изменения в Директе.")
+    return redirect("business_campaign", pk=pk)
+
+
+@login_required
+@require_POST
+def save_ads(request, pk: int):
+    """New ad texts; checked by the same rules as before creation, then sent to Direct and to moderation."""
+    business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    changes, problems = {}, []
+    for item in _ads(business):
+        titles = [ad_rules.clean(v) for v in request.POST.getlist(f"ad-{item['ad_id']}-titles") if ad_rules.clean(v)]
+        texts = [ad_rules.clean(v) for v in request.POST.getlist(f"ad-{item['ad_id']}-texts") if ad_rules.clean(v)]
+        for line, limit in [(t, ad_rules.TITLE_MAX) for t in titles] + [(t, ad_rules.TEXT_MAX) for t in texts]:
+            if problem := ad_rules.owner_violation(line, limit):
+                problems.append(f"«{line}»: {problem}")
+        if titles and texts and (titles != item["titles"] or texts != item["texts"]):
+            changes[str(item["ad_id"])] = {"titles": titles, "texts": texts}
+    if problems:
+        for problem in problems:
+            messages.error(request, problem)
+    elif changes:
+        queue_action(business, "ads", ads=changes)
+        messages.info(request, "Отправляем новые тексты в Директ — после этого Яндекс проверит их заново.")
+    return redirect("business_campaign", pk=pk)
+
+
+def _ads(business: Business) -> list[dict]:
+    """Ads in Direct with their current copy (from our drafts, which mirror what was sent)."""
+    result = []
+    for obj in business.platform_objects.filter(kind="ad"):
+        cluster_id = int(obj.local_key.split(":")[0].removeprefix("group-"))
+        draft = AdDraft.objects.filter(cluster_id=cluster_id).select_related("cluster").first()
+        if draft:
+            result.append(
+                {
+                    "ad_id": int(obj.platform_id),
+                    "name": draft.cluster.name,
+                    "titles": draft.titles,
+                    "texts": draft.texts,
+                    "state": obj.last_state,
+                }
+            )
+    return result
 
 
 def _own(request, pk: int, *, stages) -> Business:

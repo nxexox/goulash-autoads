@@ -116,6 +116,35 @@ def sitelinks(items: list[dict]) -> dict:
     return {"Sitelinks": links}
 
 
+def search_strategy(current: dict, placements: dict, goal: dict | None) -> dict:
+    """The Search strategy with new placements and goal; the period budget is carried over unchanged.
+    A goal switches to «максимум конверсий» by that goal, no goal — to «максимум кликов»."""
+    period = next(
+        v["CustomPeriodBudget"] for v in current.values() if isinstance(v, dict) and "CustomPeriodBudget" in v
+    )
+    if goal:
+        strategy = {
+            "BiddingStrategyType": "WB_MAXIMUM_CONVERSION_RATE",
+            "WbMaximumConversionRate": {"GoalId": goal["goal_id"], "CustomPeriodBudget": period},
+        }
+    else:
+        strategy = {"BiddingStrategyType": "WB_MAXIMUM_CLICKS", "WbMaximumClicks": {"CustomPeriodBudget": period}}
+    strategy["PlacementTypes"] = {
+        "SearchResults": "YES",
+        "ProductGallery": "NO",
+        "Maps": _yes(placements.get("maps")),
+        "SearchOrganizationList": "NO",
+    }
+    return strategy
+
+
+def network_strategy(placements: dict) -> dict:
+    return {"BiddingStrategyType": "NETWORK_DEFAULT" if placements.get("network") else "SERVING_OFF"}
+
+
+ALL_DAY = (0, 24)
+
+
 def budget_update(campaign_id: int, strategy: dict, budget, start: str, end: str) -> dict:
     """Changes only the period budget; the strategy type and its goal stay as they are in Direct."""
     kind = strategy["BiddingStrategyType"]

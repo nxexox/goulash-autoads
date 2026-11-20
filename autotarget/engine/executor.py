@@ -222,6 +222,94 @@ class Executor:
             after={"budget": str(budget), "end": end},
         )
 
+    def update_settings(self, old: dict, new: dict, negatives: list[str]) -> list[str]:
+        """Applies the owner's changes; returns what changed in plain words (for the log)."""
+        changed = []
+        if [r["id"] for r in old["regions"]] != [r["id"] for r in new["regions"]]:
+            groups = [int(o.platform_id) for o in self.business.platform_objects.filter(kind=Kind.AD_GROUP)]
+            regions = [r["id"] for r in new["regions"]]
+            result = self.direct.call(
+                "adgroups", "update", {"AdGroups": [{"Id": g, "RegionIds": regions} for g in groups]}, version="v501"
+            ).result
+            _raise_item_errors(result, "Регион показа", key="UpdateResults")
+            changed.append("регион: " + ", ".join(r["name"] for r in new["regions"]))
+
+        fields: dict = {}
+        if old["schedule"] != new["schedule"]:
+            hours = (
+                (new["schedule"]["from"], new["schedule"]["to"])
+                if new["schedule"]["mode"] == "hours"
+                else payloads.ALL_DAY
+            )
+            fields["TimeTargeting"] = payloads.time_targeting(*hours)
+            changed.append("время показа")
+        if negatives != self._campaign_field("NegativeKeywords"):
+            fields["NegativeKeywords"] = {"Items": payloads.merge_negatives([], negatives)}
+            changed.append("слова-исключения")
+        if old["placements"] != new["placements"] or old.get("goal") != new.get("goal"):
+            current = self._read(
+                "campaigns",
+                {
+                    "SelectionCriteria": {"Ids": [self.campaign_id()]},
+                    "FieldNames": ["Id"],
+                    "UnifiedCampaignFieldNames": ["BiddingStrategy"],
+                },
+                "Campaigns",
+            )[0]
+            unified = {
+                "BiddingStrategy": {
+                    "Search": payloads.search_strategy(
+                        current["UnifiedCampaign"]["BiddingStrategy"]["Search"], new["placements"], new.get("goal")
+                    ),
+                    "Network": payloads.network_strategy(new["placements"]),
+                }
+            }
+            if new.get("goal"):
+                unified["CounterIds"] = {"Items": [new["goal"]["counter_id"]]}
+            fields["UnifiedCampaign"] = unified
+            if old["placements"] != new["placements"]:
+                changed.append("места показа")
+            if old.get("goal") != new.get("goal"):
+                changed.append("цель: " + (new["goal"]["name"] if new.get("goal") else "переходы на сайт"))
+        if fields:
+            self._update_campaign(fields, "Настройки кампании")
+        if changed:
+            log_change(
+                self.business,
+                "settings",
+                reason_code="owner_settings",
+                actor="user",
+                reason_params={"what": "; ".join(changed)},
+            )
+        return changed
+
+    def update_ads(self, texts: dict[int, dict]) -> int:
+        """New titles/texts for ads; edited ads go back to moderation (Direct shows only checked copy)."""
+        result = self.direct.call(
+            "ads",
+            "update",
+            {
+                "Ads": [
+                    {"Id": ad_id, "ResponsiveAd": {"Titles": t["titles"][:7], "Texts": t["texts"][:3]}}
+                    for ad_id, t in texts.items()
+                ]
+            },
+            version="v501",
+        ).result
+        _raise_item_errors(result, "Объявление", key="UpdateResults")
+        drafts = [
+            a["Id"]
+            for a in self._read(
+                "ads", {"SelectionCriteria": {"Ids": list(texts)}, "FieldNames": ["Id", "Status"]}, "Ads"
+            )
+            if a["Status"] == "DRAFT"
+        ]
+        if drafts and self.business.stage == "launched":
+            moderated = self.direct.call("ads", "moderate", {"SelectionCriteria": {"Ids": drafts}}, version="v501")
+            _raise_item_errors(moderated.result, "Отправка на модерацию", key="ModerateResults")
+        log_change(self.business, "ads", reason_code="owner_ads", actor="user", reason_params={"count": len(texts)})
+        return len(texts)
+
     def add_negatives(self, words: list[str], *, reason_params: dict) -> None:
         """Merges new negative words into the campaign's list (Direct replaces the whole list on update)."""
         current = self._campaign_field("NegativeKeywords")

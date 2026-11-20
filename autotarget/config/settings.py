@@ -98,6 +98,7 @@ AI_STUDIO_FOLDER_ID = env.str("AI_STUDIO_FOLDER_ID", default="")
 LLM_BASE_URL = env.str("LLM_BASE_URL", default="https://ai.api.cloud.yandex.net/v1")
 LLM_MODEL_FAST = env.str("LLM_MODEL_FAST", default="aliceai-llm-flash")
 LLM_MODEL_SMART = env.str("LLM_MODEL_SMART", default="yandexgpt-5.1")
+STATS_CRON = env.str("STATS_CRON", default="5 * * * *")  # statistics + budget guard; "*/10 * * * *" for a live test
 GUARD_FLOOR_RUB = env.int("GUARD_FLOOR_RUB", default=30)  # minimum reserve the budget guard keeps for the next hour
 WORDSTAT_URL = env.str("WORDSTAT_URL", default="https://searchapi.api.cloud.yandex.net/v2/wordstat")
 

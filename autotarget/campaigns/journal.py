@@ -9,7 +9,9 @@ REASONS = {
     "owner_launched": "Вы запустили рекламу: объявления ушли на модерацию",
     "owner_paused": "Вы поставили рекламу на паузу",
     "owner_resumed": "Вы продолжили показ рекламы",
-    "owner_budget": "Вы изменили бюджет: {before} ₽ → {after} ₽",
+    "owner_budget": "Вы изменили бюджет: {before} ₽ → {after} ₽, срок до {end_label}",
+    "owner_settings": "Вы изменили настройки: {what}",
+    "owner_ads": "Вы изменили тексты объявлений ({count}) — они снова на проверке у Яндекса",
     "budget_guard": "Остановили рекламу: потрачено {spent} ₽ из {limit} ₽, иначе лимит мог быть превышен",
     "loop_negatives": "Исключили нецелевые запросы, например «{examples}»: на них ушло {cost} ₽ без обращений",
     "loop_sites": "Отключили {count} сайтов и приложений без обращений, например {examples}: на них ушло {cost} ₽",
@@ -42,6 +44,8 @@ def explain(entry: ChangeLog) -> str:
     params = {**entry.before, **entry.after, **entry.reason_params}
     params.setdefault("before", entry.before.get("budget", ""))
     params.setdefault("after", entry.after.get("budget", ""))
+    if entry.after.get("end"):
+        params["end_label"] = ".".join(reversed(entry.after["end"].split("-")))
     try:
         return REASONS[entry.reason_code].format(**params)
     except (KeyError, IndexError):
