@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block content %}
+<h1>Результаты</h1>
+<p class="lead">{{ business }} · данные из отчётов Яндекс Директа — те же цифры, что в вашем кабинете.
+  {% if business.is_demo %}<span class="chip assumption">демонстрационные данные</span>{% endif %}</p>
+
+{% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
+
+<div class="kpis">
+  <article><small>Потрачено</small><strong>{{ totals.cost|floatformat:"0g" }} ₽</strong>
+    <small class="muted">из {{ business.ad_settings.budget }} ₽</small></article>
+  <article><small>Переходы на сайт</small><strong>{{ totals.clicks }}</strong>
+    <small class="muted">{% if cpc %}по {{ cpc }} ₽{% else %}пока нет{% endif %}</small></article>
+  <article><small>Обращения</small><strong>{{ totals.requests }}</strong>
+    <small class="muted">{% if goal %}{{ goal.name }}{% else %}цель не выбрана{% endif %}</small></article>
+  <article><small>Цена обращения</small><strong>{% if cost_per_request %}{{ cost_per_request }} ₽{% else %}—{% endif %}</strong>
+    <small class="muted">потрачено ÷ обращения</small></article>
+</div>
+
+{% if verdict %}
+  <p class="hint">Защита бюджета: реклама остановится, если до лимита останется меньше
+    {{ verdict.next_hour_max|floatformat:"0" }} ₽ — так расход не превысит {{ verdict.limit|floatformat:"0g" }} ₽.</p>
+{% endif %}
+
+<article>
+  <header class="actions"><strong>По дням</strong>
+    {% if business.stage == "launched" %}
+    <form method="post" action="{% url 'business_results_refresh' business.pk %}">{% csrf_token %}
+      <button class="outline secondary">Обновить</button></form>{% endif %}
+  </header>
+  {% if days %}
+  <div class="overflow-auto"><table>
+    <thead><tr><th>Дата</th><th>Показы</th><th>Переходы</th><th>Расход</th><th>Обращения</th></tr></thead>
+    <tbody>{% for d in days %}<tr><td>{{ d.date|date:"d.m" }}{% if d.partial %} <span class="chip">неполные</span>{% endif %}</td>
+      <td>{{ d.impressions }}</td><td>{{ d.clicks }}</td><td>{{ d.cost|floatformat:"0g" }} ₽</td><td>{{ d.requests }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}
+    <p class="muted">Данных пока нет. Они появятся, когда объявления пройдут проверку и начнутся показы —
+      обычно в течение суток. Статистика обновляется каждый час.</p>
+  {% endif %}
+</article>
+
+<article>
+  <h3>Клиенты</h3>
+  <p class="hint">Обращение — это звонок, заявка или сообщение. Клиент — тот, кто действительно купил. Отмечайте
+    продажи от рекламы, и мы посчитаем, во сколько обошёлся клиент.</p>
+  <p>Клиентов: <strong>{{ sales_count }}</strong>{% if sales_amount %} на {{ sales_amount|floatformat:"0g" }} ₽{% endif %}
+    {% if cost_per_client %} · клиент обошёлся в <strong>{{ cost_per_client }} ₽</strong>{% endif %}</p>
+  <form method="post" action="{% url 'business_add_sale' business.pk %}" class="grid">
+    {% csrf_token %}
+    <input type="date" name="date" required aria-label="Дата">
+    <input type="number" name="amount" min="0" step="1" placeholder="Сумма, ₽ (необязательно)" aria-label="Сумма">
+    <input type="text" name="note" placeholder="Комментарий" aria-label="Комментарий">
+    <button type="submit" class="secondary">Отметить продажу</button>
+  </form>
+</article>
+<a href="{% url 'business_campaign' business.pk %}">← К управлению рекламой</a>
+{% endblock %}

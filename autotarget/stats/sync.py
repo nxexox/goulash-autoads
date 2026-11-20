@@ -1,0 +1,82 @@
+"""Statistics from Direct Reports API into StatsDaily. Same goal and attribution model (AUTO, the campaign default)
+as the Direct account, so the numbers match what the owner sees there; nothing is recomputed."""
+
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.utils import timezone
+
+from autotarget.businesses.models import Business
+from autotarget.integrations.direct import ReportsClient
+
+from .models import StatsDaily
+
+ATTRIBUTION = "AUTO"
+
+
+def report_definition(campaign_id: int, start: date, end: date, goal_id: int | None) -> dict:
+    fields = ["Date", "CampaignId", "AdGroupId", "AdNetworkType", "Impressions", "Clicks", "Cost"]
+    definition = {
+        "SelectionCriteria": {
+            "DateFrom": start.isoformat(),
+            "DateTo": end.isoformat(),
+            "Filter": [{"Field": "CampaignId", "Operator": "EQUALS", "Values": [str(campaign_id)]}],
+        },
+        "ReportType": "CUSTOM_REPORT",
+        "DateRangeType": "CUSTOM_DATE",
+        "FieldNames": fields,
+    }
+    if goal_id:
+        definition["FieldNames"] = [*fields, "Conversions"]
+        definition["Goals"] = [goal_id]
+        definition["AttributionModels"] = [ATTRIBUTION]
+    return definition
+
+
+def sync(business: Business, reports: ReportsClient, campaign_id: int) -> int:
+    """Replaces the period's rows with fresh ones; today's rows are marked as incomplete."""
+    settings = business.ad_settings
+    start = date.fromisoformat(settings["start"])
+    today = timezone.localdate()
+    end = min(date.fromisoformat(settings["end"]), today)
+    if end < start:
+        return 0
+    goal = settings.get("goal")
+    goal_id = goal["goal_id"] if goal else None
+    rows = reports.fetch(report_definition(campaign_id, start, end, goal_id))
+    conversions_column = f"Conversions_{goal_id}_{ATTRIBUTION}" if goal_id else None
+    with transaction.atomic():
+        business.stats.filter(date__gte=start, date__lte=end).delete()
+        StatsDaily.objects.bulk_create(
+            [
+                StatsDaily(
+                    business=business,
+                    date=date.fromisoformat(r["Date"]),
+                    campaign_id=int(r["CampaignId"]),
+                    ad_group_id=_int(r.get("AdGroupId")) or None,
+                    network_type=r.get("AdNetworkType", ""),
+                    impressions=_int(r.get("Impressions")),
+                    clicks=_int(r.get("Clicks")),
+                    cost=_money(r.get("Cost")),
+                    conversions={str(goal_id): _int(r.get(conversions_column))} if conversions_column else {},
+                    is_partial=r["Date"] == today.isoformat(),
+                )
+                for r in rows
+            ]
+        )
+    return len(rows)
+
+
+def _int(value) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):  # Direct writes "--" for "no data"
+        return 0
+
+
+def _money(value) -> Decimal:
+    try:
+        return Decimal(value)
+    except (TypeError, InvalidOperation):
+        return Decimal(0)

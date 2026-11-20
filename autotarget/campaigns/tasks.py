@@ -115,7 +115,7 @@ def create_campaign(business_id: int, plan_id: int) -> None:
     business = Business.objects.select_related("ad_account").get(pk=business_id)
     plan = business.plans.get(pk=plan_id)
     with step(business, "create", {"plan": plan.version}) as run:
-        campaign_id = _executor(business).create(plan)
+        campaign_id = executor_for(business).create(plan)
         run.result = {"campaign_id": campaign_id}
     business.stage = Business.Stage.CREATED
     business.save(update_fields=["stage", "updated_at"])
@@ -126,7 +126,7 @@ def create_campaign(business_id: int, plan_id: int) -> None:
 def campaign_action(business_id: int, action: str, params: dict) -> None:
     """launch / pause / resume / budget — the owner's buttons on the campaign screen."""
     business = Business.objects.select_related("ad_account").get(pk=business_id)
-    executor = _executor(business)
+    executor = executor_for(business)
     with step(business, action, params):
         if action == "launch":
             executor.launch()
@@ -156,7 +156,7 @@ def sync_all_statuses(timestamp: int) -> None:
 
 
 def sync_status(business: Business) -> None:
-    executor = _executor(business)
+    executor = executor_for(business)
     campaign = business.platform_objects.filter(kind="campaign").first()
     if campaign is None:
         return
@@ -189,6 +189,6 @@ def sync_status(business: Business) -> None:
                 obj.save(update_fields=["last_state", "updated_at"])
 
 
-def _executor(business: Business) -> Executor:
+def executor_for(business: Business) -> Executor:
     token = accounts.access_token(business.ad_account, clients.oauth_client())
     return Executor(business, clients.direct_client(token), clients.site_crawler().fetch_bytes)

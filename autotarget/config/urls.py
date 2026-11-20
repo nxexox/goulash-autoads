@@ -8,4 +8,5 @@ urlpatterns = [
     path("", include("autotarget.accounts.urls")),
     path("", include("autotarget.businesses.urls")),
     path("", include("autotarget.campaigns.urls")),
+    path("", include("autotarget.stats.urls")),
 ]

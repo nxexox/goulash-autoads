@@ -3,6 +3,7 @@
 <h1>{{ business }}</h1>
 <p class="lead">Реклама создана в вашем кабинете Яндекс Директа{% if campaign_id %} (кампания № {{ campaign_id }}){% endif %}.</p>
 {% include "campaigns/_status.html" %}
+<p><a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a></p>
 
 <article>
   <h3>Бюджет</h3>
