@@ -12,6 +12,7 @@ class Counter:
     id: int
     name: str
     site: str
+    code_status: str = ""  # CS_OK — Metrika sees the code on the site
 
 
 @dataclass(frozen=True)
@@ -28,10 +29,18 @@ class MetrikaClient:
 
     def counters(self) -> list[Counter]:
         body = self._http.json("GET", "/counters", params={"per_page": 1000}, retry=SAFE_RETRY)
-        return [
-            Counter(id=c["id"], name=c.get("name") or "", site=(c.get("site2") or {}).get("site", ""))
-            for c in body.get("counters", [])
-        ]
+        return [_counter(c) for c in body.get("counters", [])]
+
+    def create_counter(self, name: str, site: str) -> tuple[Counter, str]:
+        """New counter for the site; returns it with the HTML code the owner puts on every page."""
+        body = self._http.json(
+            "POST", "/counters", json={"counter": {"name": name, "site2": {"site": site}}}, retry=NO_RETRY
+        )
+        return _counter(body["counter"]), body["counter"].get("code", "")
+
+    def counter_code(self, counter_id: int) -> str:
+        body = self._http.json("GET", f"/counter/{counter_id}", retry=SAFE_RETRY)
+        return body["counter"].get("code", "")
 
     def goals(self, counter_id: int) -> list[Goal]:
         body = self._http.json("GET", f"/counter/{counter_id}/goals", retry=SAFE_RETRY)
@@ -45,6 +54,15 @@ class MetrikaClient:
             retry=NO_RETRY,
         )
         return _goal(body["goal"])
+
+
+def _counter(c: dict) -> Counter:
+    return Counter(
+        id=c["id"],
+        name=c.get("name") or "",
+        site=(c.get("site2") or {}).get("site", ""),
+        code_status=c.get("code_status", ""),
+    )
 
 
 def _goal(g: dict) -> Goal:

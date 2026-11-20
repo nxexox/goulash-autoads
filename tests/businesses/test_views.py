@@ -226,3 +226,35 @@ def test_preview_shows_plan_and_saves_owner_edits(client, with_params):
     assert draft.titles == ["Маникюр от 700 ₽"] and draft.edited_by_user
     assert with_params.ad_settings["callouts"] == ["Парковка"]
     assert with_params.ad_settings["photos"] == [{"url": "https://x/b.jpg"}]
+
+
+@pytest.mark.django_db
+def test_tracking_page_offers_to_create_and_queues_setup(client, business):
+    from autotarget.accounts.models import AdAccount
+
+    business.ad_account = AdAccount.objects.create(user=business.user, login="o", access_token="t", metrika=[])
+    business.save()
+    page = client.get(reverse("business_tracking", args=[business.pk])).content.decode()
+    assert "Создать счётчик и цели" in page
+    client.post(reverse("business_tracking", args=[business.pk]))
+    assert ProcrastinateJob.objects.filter(task_name__endswith="setup_tracking").exists()
+
+
+@pytest.mark.django_db
+def test_tracking_page_shows_code_until_metrika_sees_it(client, business):
+    from autotarget.accounts.models import AdAccount
+
+    metrika = [
+        {
+            "id": 5,
+            "name": "НЕБО",
+            "site": "nebo.salon",
+            "code_status": "CS_NOT_FOUND",
+            "goals": [{"id": 1, "name": "Звонок с сайта", "type": "phone", "is_auto": False}],
+        }
+    ]
+    business.ad_account = AdAccount.objects.create(user=business.user, login="o", access_token="t", metrika=metrika)
+    business.ad_settings = {"tracking": {"counter_id": 5, "code": "<script>ym(5)</script>"}}
+    business.save()
+    page = client.get(reverse("business_tracking", args=[business.pk])).content.decode()
+    assert "код пока не найден" in page and "ym(5)" in page and "Tilda" in page

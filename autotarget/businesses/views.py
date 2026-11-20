@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from autotarget.accounts.tasks import setup_tracking
 from autotarget.campaigns.models import AdDraft
 from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads
 from autotarget.pipeline import ads, plan, semantics
@@ -293,6 +294,30 @@ def _groups_context(business, clusters, settings) -> dict:
         "recommended": semantics.round_budget(selection.recommended),
         "days": ad_settings.days(settings),
     }
+
+
+@login_required
+def business_tracking(request, pk: int):
+    """«Счётчик Метрики»: create a counter and goals if needed, show the code and how to install it."""
+    business = _own(request, pk)
+    if request.method == "POST":
+        setup_tracking.defer(business_id=business.pk)
+        return redirect("business_tracking", pk=pk)
+    metrika = business.ad_account.metrika if business.ad_account else []
+    counter = next(iter(ad_settings.site_counters(metrika, business.site_url)), None)
+    runs = latest_runs(business, ["tracking"])
+    run = runs["tracking"]
+    context = {
+        "business": business,
+        "counter": counter,
+        "run": run,
+        "busy": bool(run and run.status in (StepRun.Status.RUNNING, StepRun.Status.QUEUED)),
+        "code": (business.ad_settings.get("tracking") or {}).get("code", ""),
+        "goals": counter["goals"] if counter else [],
+        "back": request.GET.get("back", ""),
+    }
+    template = "businesses/_tracking.html" if request.htmx else "businesses/tracking.html"
+    return render(request, template, context)
 
 
 def _own(request, pk: int) -> Business:

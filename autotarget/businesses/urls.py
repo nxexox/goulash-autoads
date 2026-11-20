@@ -12,4 +12,5 @@ urlpatterns = [
     path("b/<int:pk>/params/", views.business_params, name="business_params"),
     path("b/<int:pk>/params/groups/", views.business_params_groups, name="business_params_groups"),
     path("b/<int:pk>/preview/", views.business_preview, name="business_preview"),
+    path("b/<int:pk>/tracking/", views.business_tracking, name="business_tracking"),
 ]

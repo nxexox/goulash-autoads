@@ -1,0 +1,36 @@
+<div id="tracking" {% if busy %}hx-get="{% url 'business_tracking' business.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if busy %}<article aria-busy="true">Создаём счётчик и цели в вашей Метрике…</article>
+  {% elif run and run.status == "failed" %}<article class="chip assumption">Не получилось: {{ run.error }}</article>{% endif %}
+
+  {% if counter %}
+    <article>
+      <h3>1. Счётчик есть: {{ counter.name }}</h3>
+      {% if counter.code_status == "CS_OK" %}<p class="chip ok">код найден на сайте</p>
+      {% elif counter.code_status == "CS_NOT_FOUND" %}<p class="chip assumption">код пока не найден на сайте</p>
+      {% else %}<p class="chip">Метрика ещё не проверила сайт — обычно это занимает до часа</p>{% endif %}
+      <p>Цели — что считаем обращением:</p>
+      <ul>{% for g in goals %}<li>{{ g.name }}</li>{% empty %}<li class="muted">целей нет</li>{% endfor %}</ul>
+    </article>
+  {% endif %}
+
+  {% if not counter or not goals %}
+    <form method="post">{% csrf_token %}
+      <button {% if busy %}disabled{% endif %}>{% if counter %}Создать цели{% else %}Создать счётчик и цели{% endif %}</button>
+    </form>
+    <p class="hint">Создадим в вашей Метрике счётчик для сайта и цели по способам связи, которые мы нашли на сайте:
+      звонок, мессенджер, онлайн-запись.</p>
+  {% endif %}
+
+  {% if code and counter.code_status != "CS_OK" %}
+    <article>
+      <h3>2. Поставьте код на сайт</h3>
+      <p>Код нужно вставить на все страницы сайта, перед закрывающим тегом &lt;/head&gt;.</p>
+      <textarea id="metrika-code" rows="6" readonly>{{ code }}</textarea>
+      <button type="button" class="secondary" onclick="navigator.clipboard.writeText(document.getElementById('metrika-code').value); this.textContent='Скопировано'">Скопировать код</button>
+      <details><summary>Tilda</summary><p>Настройки сайта → Ещё → «HTML-код для вставки внутрь head» → вставьте код → Сохранить → Опубликовать все страницы.</p></details>
+      <details><summary>WordPress</summary><p>Установите плагин «Yandex Metrica» или вставьте код в тему: Внешний вид → Редактор тем → header.php, перед &lt;/head&gt;.</p></details>
+      <details><summary>Другой конструктор или разработчик</summary><p>Отправьте этот код тому, кто ведёт сайт, с просьбой: «Вставить код Яндекс Метрики на все страницы перед &lt;/head&gt;».</p></details>
+      <p class="hint">Метрика замечает код в течение часа. Мы проверим сами и отметим здесь.</p>
+    </article>
+  {% endif %}
+</div>
