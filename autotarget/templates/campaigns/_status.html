@@ -1,32 +1,33 @@
 <article id="status" {% if busy or not state or state.Status == "MODERATION" %}hx-get="{% url 'business_campaign' business.pk %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
-  <h3>Состояние</h3>
-  {% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+  <header><h3 style="margin:0">Состояние</h3></header>
+  {% for message in messages %}<p role="alert" class="card" style="margin-bottom:12px">{{ message }}</p>{% endfor %}
   {% if busy %}<p aria-busy="true">Передаём команду в Директ…</p>{% endif %}
-  {% if failed %}<p class="chip assumption">Не получилось: {{ failed.error }}</p>{% endif %}
+  {% if failed %}<p class="chip bad" style="height:auto;padding:6px 12px;white-space:normal">Не получилось: {{ failed.error }}</p>{% endif %}
   {% if paused %}<p><strong>На паузе.</strong> Реклама не показывается, деньги не тратятся.</p>
-    {% if guard_reason %}<p class="chip assumption">{{ guard_reason }}</p>
+    {% if guard_reason %}<p class="chip warn" style="height:auto;padding:6px 12px;white-space:normal">{{ guard_reason }}</p>
     <p class="hint">Чтобы продолжить, увеличьте бюджет или срок ниже — иначе сервис снова остановит рекламу у лимита.</p>{% endif %}
   {% else %}<p>{{ status_text|default:"Обновляем состояние из Директа…" }}</p>{% endif %}
   {% if state.StatusClarification %}<p class="muted">Директ: {{ state.StatusClarification }}</p>{% endif %}
 
-  <ul class="progress-list">
+  {% if groups %}
+  <ul class="progress-list" style="margin-bottom:16px">
     {% for g in groups %}<li><span>{{ g.name|capfirst }}</span>
-      <span class="chip {% if g.state.Status == 'ACCEPTED' %}ok{% elif g.state.Status == 'REJECTED' %}assumption{% endif %}"
+      <span class="chip {% if g.state.Status == 'ACCEPTED' %}ok{% elif g.state.Status == 'REJECTED' %}bad{% elif g.state.Status == 'MODERATION' %}run{% endif %}"
             title="{{ g.state.StatusClarification }}">{{ g.label }}</span></li>{% endfor %}
   </ul>
+  {% endif %}
 
   <div class="actions">
     {% if business.stage == "created" %}
       <form method="post" action="{% url 'business_action' business.pk 'launch' %}">{% csrf_token %}
-        <button {% if busy %}disabled{% endif %}>Запустить рекламу</button></form>
+        <button class="lg" {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-play"/></svg>Запустить рекламу</button></form>
       <span class="muted">Объявления уйдут на проверку Яндекса. Показы начнутся после одобрения, если на счёте Директа есть деньги.</span>
     {% elif paused %}
       <form method="post" action="{% url 'business_action' business.pk 'resume' %}">{% csrf_token %}
-        <button {% if busy %}disabled{% endif %}>Продолжить показ</button></form>
+        <button {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-play"/></svg>Продолжить показ</button></form>
     {% else %}
       <form method="post" action="{% url 'business_action' business.pk 'pause' %}">{% csrf_token %}
-        <button class="secondary" {% if busy %}disabled{% endif %}>Поставить на паузу</button></form>
+        <button class="secondary" {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-pause"/></svg>Поставить на паузу</button></form>
     {% endif %}
-    <a href="https://direct.yandex.ru/dna/grid/campaigns" target="_blank" rel="noopener">Открыть в Директе</a>
   </div>
 </article>

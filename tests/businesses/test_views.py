@@ -356,7 +356,7 @@ def test_profile_warns_when_the_site_was_not_read(client, business):
 
 @pytest.mark.django_db
 def test_home_shows_empty_state_then_cards(client, owner):
-    assert "Начнём с вашего сайта" in client.get(reverse("business_list")).content.decode()
+    assert "Запустим рекламу в Яндексе" in client.get(reverse("business_list")).content.decode()
     Business.objects.create(user=owner, site_url="https://nebo.salon/", name="НЕБО", stage=Business.Stage.PROFILE)
     page = client.get(reverse("business_list")).content.decode()
     assert "НЕБО" in page and "Проверить описание" in page

@@ -1,74 +1,130 @@
 {% extends "base.html" %}
+{% block messages %}{% endblock %}
+{% block stepper %}{% endblock %}
 {% block content %}
-<h1>{{ business }}</h1>
-<p class="lead">Реклама создана в вашем кабинете Яндекс Директа{% if campaign_id %} (кампания № {{ campaign_id }}){% endif %}.</p>
-{% include "campaigns/_status.html" %}
+<nav class="crumbs"><a href="{% url 'business_list' %}">Кампании</a><svg class="i" style="width:14px"><use href="#i-chev"/></svg><span>{{ business }}</span></nav>
+<div class="head">
+  <div>
+    <div class="title-line"><h1>{{ business }}</h1><span class="chip dot {{ card.tone }}">{{ card.status|capfirst }}</span></div>
+    <p class="muted">{{ card.site }}{% if campaign_id %} · кампания № {{ campaign_id }} в Директе{% endif %} · до {{ end_label }}</p>
+  </div>
+  <a href="https://direct.yandex.ru/dna/grid/campaigns" target="_blank" rel="noopener" role="button" class="secondary">
+    Открыть в Директе <svg class="i" style="width:15px"><use href="#i-external"/></svg></a>
+</div>
+<nav class="tabs">
+  <a class="on" href="{% url 'business_campaign' business.pk %}">Обзор</a>
+  <a href="{% url 'business_results' business.pk %}">Результаты</a>
+  <a href="#ads">Объявления{% if rejected %}<span class="cnt">{{ rejected|length }}</span>{% endif %}</a>
+  <a href="#settings">Настройки</a>
+  <a href="#journal">Журнал</a>
+</nav>
+
 {% for ad in rejected %}
-  <article class="rejected">
-    <strong>Яндекс отклонил объявление «{{ ad.name|capfirst }}»</strong>
-    <p>Причина: {{ ad.reason }}</p>
-    <p>{{ ad.hint }}</p>
-    <a href="#ads">Исправить текст ↓</a>
+  <article class="danger">
+    <div class="actions" style="justify-content:space-between">
+      <div><strong>Яндекс отклонил объявление «{{ ad.name|capfirst }}»</strong>
+        <p style="margin:4px 0 0">Причина: {{ ad.reason }}</p>
+        <p class="muted" style="margin:0">{{ ad.hint }}</p></div>
+      <a href="#ads" role="button" class="secondary sm">Исправить текст</a>
+    </div>
   </article>
 {% endfor %}
-<article>
-  <h3>Что сейчас настроено</h3>
-  <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
-  <a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a>
-</article>
 
-<article {% if period_over %}class="rejected"{% endif %}>
-  <h3>Бюджет</h3>
-  {% if period_over %}<p><strong>Срок рекламы закончился {{ end_label }}</strong> — показы остановлены. Чтобы продолжить,
-    укажите бюджет и до какого числа показывать: новый период начнётся сегодня.</p>{% endif %}
-  <p>Сейчас: не больше <strong>{{ business.ad_settings.budget }} ₽</strong> до {{ end_label }}.
-    Больше этой суммы реклама не потратит.</p>
-  <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="grid">
-    {% csrf_token %}
-    <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
-    <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">
-    <button type="submit" class="secondary">{% if period_over %}Продлить рекламу{% else %}Изменить бюджет{% endif %}</button>
-  </form>
-</article>
+<div class="cols">
+  <div>
+    {% include "campaigns/_status.html" %}
 
-<article id="ads">
-  <details {% if rejected %}open{% endif %}>
-    <summary><strong>Объявления</strong> — поправить тексты</summary>
-    <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
-      Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
-    <form method="post" action="{% url 'business_save_ads' business.pk %}">
-      {% csrf_token %}
-      {% for ad in ads %}
-        <h4>{{ ad.name|capfirst }} {% if ad.state.StatusClarification %}<small class="muted">· {{ ad.state.StatusClarification }}</small>{% endif %}</h4>
-        {% for title in ad.titles %}<input type="text" name="ad-{{ ad.ad_id }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">{% endfor %}
-        <input type="text" name="ad-{{ ad.ad_id }}-titles" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
-        {% for text in ad.texts %}<textarea name="ad-{{ ad.ad_id }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>{% endfor %}
-      {% endfor %}
-      <button type="submit" class="secondary">Сохранить тексты</button>
-    </form>
-  </details>
-</article>
+    <article {% if period_over %}class="rejected"{% endif %}>
+      <div class="muted" style="font-size:13px">Бюджет до {{ end_label }}</div>
+      <div class="actions" style="align-items:baseline;gap:10px">
+        <span class="big num">{{ card.spent|default:0|floatformat:"0g" }} ₽</span>
+        <span class="muted num">из {{ card.budget|floatformat:"0g" }} ₽{% if not period_over %} · осталось {{ days_left }} дн.{% endif %}</span>
+      </div>
+      <div class="bar lg {% if card.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ card.spent_share }}%"></i></div>
+      {% if period_over %}
+        <p style="margin-top:16px"><strong>Срок рекламы закончился {{ end_label }}</strong> — показы остановлены. Чтобы продолжить,
+          укажите бюджет и до какого числа показывать: новый период начнётся сегодня.</p>
+      {% else %}
+        <div class="guard"><svg class="i"><use href="#i-shield"/></svg>
+          <div><b>Больше {{ business.ad_settings.budget }} ₽ реклама не потратит.</b> Сервис каждый час сверяет расход
+            и заранее ставит паузу, если до лимита осталось мало.</div></div>
+      {% endif %}
+      <div class="facts">
+        <div><b class="num">{{ card.requests|default:0 }}</b><span>обращений</span></div>
+        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена обращения</span></div>
+        <div><b class="num">{{ card.spent_share }}%</b><span>бюджета потрачено</span></div>
+        <div><b class="num">{{ days_left }}</b><span>дней до конца</span></div>
+      </div>
+      <details {% if period_over %}open{% endif %} style="margin-top:16px">
+        <summary>{% if period_over %}Продлить рекламу{% else %}Изменить бюджет или срок{% endif %}</summary>
+        <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form">
+          {% csrf_token %}
+          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
+          <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">
+          <button type="submit" class="secondary">{% if period_over %}Продлить рекламу{% else %}Изменить бюджет{% endif %}</button>
+        </form>
+        <p class="hint" style="margin-top:8px">Новую сумму передадим в Директ сразу. Уменьшить бюджет можно в любой момент.</p>
+      </details>
+    </article>
 
-<article>
-  <details>
-    <summary><strong>Настройки рекламы</strong> — регион, места и время показа, результат, слова-исключения</summary>
-    <form method="post" action="{% url 'business_save_settings' business.pk %}">
-      {% csrf_token %}
-      {% include "businesses/_settings_fields.html" %}
-      <fieldset>
-        <legend>По каким словам не показывать</legend>
-        <p class="hint">Одно слово или фраза на строку. Мы дописываем сюда слова сами, когда видим нецелевые запросы.</p>
-        <textarea name="negatives" rows="8">{{ negatives }}</textarea>
-      </fieldset>
-      <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
-      <button type="submit" class="secondary">Применить в Директе</button>
-    </form>
-  </details>
-</article>
+    <article id="ads">
+      <header><h3 style="margin:0">Объявления</h3><span class="muted">{{ ads|length }}</span></header>
+      <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
+        Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
+      <form method="post" action="{% url 'business_save_ads' business.pk %}">
+        {% csrf_token %}
+        {% for ad in ads %}
+          <details {% if rejected %}open{% endif %}>
+            <summary>{{ ad.name|capfirst }} {% if ad.state.StatusClarification %}<small class="muted">· {{ ad.state.StatusClarification }}</small>{% endif %}</summary>
+            {% for title in ad.titles %}<input type="text" name="ad-{{ ad.ad_id }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">{% endfor %}
+            <input type="text" name="ad-{{ ad.ad_id }}-titles" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
+            {% for text in ad.texts %}<textarea name="ad-{{ ad.ad_id }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>{% endfor %}
+          </details>
+        {% endfor %}
+        <button type="submit" class="secondary">Сохранить тексты</button>
+      </form>
+    </article>
 
-<article>
-  <h3>Что менялось</h3>
-  <ul>{% for change, text in changes %}<li><span class="muted">{{ change.created_at|date:"d.m H:i" }}</span> — {{ text }}</li>
-  {% empty %}<li class="muted">Пока ничего.</li>{% endfor %}</ul>
-</article>
+    <article id="settings">
+      <details>
+        <summary><strong>Настройки рекламы</strong> <span class="muted">— регион, места и время показа, результат, слова-исключения</span></summary>
+        <form method="post" action="{% url 'business_save_settings' business.pk %}">
+          {% csrf_token %}
+          {% include "businesses/_settings_fields.html" %}
+          <fieldset>
+            <legend>По каким словам не показывать</legend>
+            <p class="hint">Одно слово или фраза на строку. Мы дописываем сюда слова сами, когда видим нецелевые запросы.</p>
+            <textarea name="negatives" rows="8">{{ negatives }}</textarea>
+          </fieldset>
+          <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
+          <button type="submit" class="secondary">Применить в Директе</button>
+        </form>
+      </details>
+    </article>
+  </div>
+
+  <div>
+    <article id="journal">
+      <header><h3 style="margin:0">Что менялось</h3></header>
+      <ul class="feed">
+        {% for change, text in changes|slice:":6" %}
+          <li><span class="ic"><svg class="i" style="width:15px"><use href="{% if change.reason_code == 'budget_guard' %}#i-shield{% elif change.reason_code == 'loop_negatives' %}#i-minus{% elif change.reason_code == 'loop_sites' %}#i-globe{% elif change.reason_code == 'loop_keywords' %}#i-plus{% elif change.reason_code == 'owner_paused' %}#i-pause{% elif change.reason_code == 'owner_launched' or change.reason_code == 'owner_resumed' %}#i-play{% elif change.reason_code == 'owner_budget' or change.reason_code == 'owner_period' %}#i-wallet{% else %}#i-edit{% endif %}"/></svg></span>
+            <div>{{ text }}<small>{{ change.created_at|date:"d.m H:i" }} · {% if change.actor == "system" %}сервис{% else %}вы{% endif %}</small></div></li>
+        {% empty %}<li class="muted">Пока ничего.</li>{% endfor %}
+      </ul>
+      {% if changes|length > 6 %}<details style="margin-top:8px"><summary class="muted">Ещё {{ changes|length|add:"-6" }}</summary>
+      <ul class="feed">
+        {% for change, text in changes|slice:"6:" %}
+          <li><span class="ic"><svg class="i" style="width:15px"><use href="{% if change.reason_code == 'budget_guard' %}#i-shield{% elif change.reason_code == 'loop_negatives' %}#i-minus{% elif change.reason_code == 'loop_sites' %}#i-globe{% elif change.reason_code == 'loop_keywords' %}#i-plus{% elif change.reason_code == 'owner_paused' %}#i-pause{% elif change.reason_code == 'owner_launched' or change.reason_code == 'owner_resumed' %}#i-play{% elif change.reason_code == 'owner_budget' or change.reason_code == 'owner_period' %}#i-wallet{% else %}#i-edit{% endif %}"/></svg></span>
+            <div>{{ text }}<small>{{ change.created_at|date:"d.m H:i" }} · {% if change.actor == "system" %}сервис{% else %}вы{% endif %}</small></div></li>
+        {% endfor %}
+      </ul></details>{% endif %}
+    </article>
+    <article>
+      <header><h3 style="margin:0">Что сейчас настроено</h3></header>
+      <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+      <a href="{% url 'business_results' business.pk %}" role="button" class="secondary">Результаты: расход и обращения →</a>
+    </article>
+  </div>
+</div>
 {% endblock %}

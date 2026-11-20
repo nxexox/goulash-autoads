@@ -55,7 +55,19 @@ RETRY = {
 @login_required
 def business_list(request):
     businesses = request.user.businesses.order_by("-updated_at")
-    return render(request, "businesses/list.html", {"cards": [wizard.card(b) for b in businesses]})
+    view = wizard.overview(businesses)
+    query = request.GET.get("q", "").strip().lower()
+    shown = view.cards
+    if query:
+        shown = [c for c in shown if query in str(c.business).lower() or query in c.business.site_url.lower()]
+    tab = request.GET.get("tab", "all")
+    shown = [c for c in shown if tab == "all" or c.group == tab]
+    tabs = [(key, title, sum(1 for c in view.cards if key == "all" or c.group == key)) for key, title in wizard.GROUPS]
+    return render(
+        request,
+        "businesses/list.html",
+        {"view": view, "cards": shown, "tabs": tabs, "tab": tab, "query": query, "form": SiteForm(user=request.user)},
+    )
 
 
 @login_required

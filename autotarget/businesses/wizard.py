@@ -1,10 +1,13 @@
 """Where each business is in the wizard, in the owner's words: the step, its links and the one next action."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
-from django.db.models import Sum
 from django.urls import reverse
+from django.utils import timezone
+
+from autotarget.pipeline.plan import plural
 
 from .models import Business
 
@@ -53,6 +56,14 @@ def steps(business: Business | None, current: int) -> list[Step]:
     return [Step(i, t, urls.get(i) if i <= reached and i != current else None) for i, t in enumerate(titles, 1)]
 
 
+# Minutes left to a created campaign, by wizard step — shown on draft rows so the owner knows it is quick.
+MINUTES_LEFT = {1: 5, 2: 3, 3: 2}
+RUNNING = (S.COLLECTING, S.SEMANTICS, S.ADS, S.CREATING)
+NO_SHOWS_AFTER = timedelta(hours=24)
+COLORS = ["#6366f1", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"]
+GROUPS = [("all", "Все"), ("running", "Работают"), ("drafts", "Черновики"), ("stopped", "Остановлены")]
+
+
 @dataclass(frozen=True)
 class Card:
     business: Business
@@ -60,36 +71,221 @@ class Card:
     action: str
     url: str
     spent: object
+    tone: str = "idle"  # ok / warn / bad / run / idle — the colour of the status chip
+    budget: Decimal | None = None
+    requests: int | None = None
+    note: str = ""  # one line under the status: steps left, wait time
+    step: int = 0  # wizard step for drafts, 0 once created
+    todo: "Todo | None" = None  # what the owner has to decide here, if anything
+
+    @property
+    def group(self) -> str:
+        """Which tab of the campaign list the card belongs to."""
+        if self.step or self.business.stage == S.CREATED:
+            return "drafts"
+        return "running" if self.tone in ("ok", "run", "bad") and self.status != "не получилось" else "stopped"
+
+    @property
+    def color(self) -> str:
+        return COLORS[self.business.pk % len(COLORS)]
+
+    @property
+    def site(self) -> str:
+        return self.business.site_url.removeprefix("https://").removeprefix("http://").rstrip("/")
+
+    @property
+    def spent_share(self) -> int:
+        if not self.budget or self.spent is None:
+            return 0
+        return min(100, int(self.spent * 100 / self.budget))
+
+    @property
+    def cost_per_request(self) -> Decimal | None:
+        return (self.spent / self.requests).quantize(Decimal(1)) if self.requests and self.spent else None
+
+
+@dataclass(frozen=True)
+class Todo:
+    level: str  # bad: shows stopped or money at risk; warn: needs a decision; ok: a step is waiting
+    title: str
+    text: str
+    action: str
+    url: str
 
 
 def card(business: Business) -> Card:
     detail = reverse("business_detail", args=[business.pk])
+    campaign_url = reverse("business_campaign", args=[business.pk])
     campaign = business.platform_objects.filter(kind="campaign").first()
     state = campaign.last_state if campaign else {}
-    spent = None
-    if business.stage in CREATED and business.ad_settings.get("start"):
-        period = (date.fromisoformat(business.ad_settings["start"]), date.fromisoformat(business.ad_settings["end"]))
-        spent = business.stats.filter(date__range=period).aggregate(total=Sum("cost"))["total"] or 0
+    settings = business.ad_settings
+    if business.stage in CREATED and settings.get("start"):
+        period = (date.fromisoformat(settings["start"]), date.fromisoformat(settings["end"]))
+        rows = list(business.stats.filter(date__range=period))
+        spent = sum((r.cost for r in rows), Decimal(0))
+        money = {
+            "spent": spent,
+            "budget": Decimal(str(settings.get("budget") or 0)) or None,
+            "requests": sum(sum(r.conversions.values()) for r in rows),
+        }
+    else:
+        period, money = None, {"spent": None}
+    name = str(business)
+
     if business.stage == S.LAUNCHED:
+        results = reverse("business_results", args=[business.pk])
+        last_pause = business.changes.filter(action="pause").first()
+        if period and period[1] < date.today():
+            todo = Todo(
+                "warn",
+                f"Срок рекламы «{name}» закончился",
+                "Показы остановлены. Укажите новый срок и бюджет, чтобы продолжить.",
+                "Продлить",
+                campaign_url,
+            )
+            return Card(business, "срок закончился", "Продлить", campaign_url, tone="idle", todo=todo, **money)
         if state.get("State") == "SUSPENDED":
-            status = "на паузе"
-        elif state.get("Status") == "MODERATION":
-            status = "Яндекс проверяет объявления"
-        elif state.get("Status") == "REJECTED":
-            status = "есть отклонённые объявления"
-        else:
-            status = "реклама работает"
-        return Card(business, status, "Результаты", reverse("business_results", args=[business.pk]), spent)
+            if last_pause and last_pause.reason_code == "budget_guard":
+                todo = Todo(
+                    "warn",
+                    f"«{name}» на паузе: бюджет почти израсходован",
+                    "Мы остановили показы, чтобы не потратить больше лимита. Увеличьте бюджет, если хотите продолжить.",
+                    "Изменить бюджет",
+                    campaign_url,
+                )
+                return Card(
+                    business, "пауза: лимит близко", "Изменить бюджет", campaign_url, tone="warn", todo=todo, **money
+                )
+            return Card(business, "на паузе", "Результаты", results, tone="idle", **money)
+        if state.get("Status") == "REJECTED":
+            todo = Todo(
+                "bad",
+                f"Яндекс отклонил объявления «{name}»",
+                "Часть объявлений не показывается. Посмотрите причину и поправьте текст.",
+                "Исправить",
+                campaign_url + "#ads",
+            )
+            return Card(
+                business, "есть отклонённые объявления", "Исправить", campaign_url, tone="bad", todo=todo, **money
+            )
+        if state.get("Status") == "MODERATION":
+            return Card(
+                business,
+                "Яндекс проверяет объявления",
+                "Результаты",
+                results,
+                tone="run",
+                note="обычно до нескольких часов",
+                **money,
+            )
+        if _no_shows(business):
+            todo = Todo(
+                "bad",
+                f"У «{name}» нет показов больше суток",
+                "Реклама включена, но Яндекс её не показывает. Частая причина — ограничение в Директе, "
+                "например не хватает данных для маркировки. Откройте кампанию в Директе: там видна причина.",
+                "Открыть в Директе",
+                "https://direct.yandex.ru/dna/grid/campaigns",
+            )
+            return Card(business, "нет показов", "Результаты", results, tone="bad", todo=todo, **money)
+        return Card(business, "реклама работает", "Результаты", results, tone="ok", **money)
+
     if business.stage == S.CREATED:
-        return Card(business, "создано, ещё не запущено", "Запустить", detail, spent)
+        todo = Todo(
+            "ok",
+            f"Реклама «{name}» создана — осталось запустить",
+            "Кампания лежит в Директе черновиком. Показы начнутся после запуска и проверки Яндекса.",
+            "Запустить",
+            detail,
+        )
+        return Card(business, "создано, ещё не запущено", "Запустить", detail, tone="idle", todo=todo, **money)
+
     texts = {
-        S.COLLECTING: ("изучаем сайт", "Посмотреть"),
-        S.PROFILE: ("ждёт проверки описания", "Проверить описание"),
-        S.SEMANTICS: ("подбираем запросы", "Посмотреть"),
-        S.PARAMETERS: ("ждёт бюджета", "Указать бюджет"),
-        S.ADS: ("готовим объявления", "Посмотреть"),
-        S.PREVIEW: ("готово к созданию", "Проверить и создать"),
-        S.CREATING: ("создаём в Директе", "Посмотреть"),
+        S.COLLECTING: ("изучаем сайт", "Посмотреть", "около минуты, можно закрыть страницу"),
+        S.PROFILE: ("ждёт проверки описания", "Проверить описание", ""),
+        S.SEMANTICS: ("подбираем запросы", "Посмотреть", "2–4 минуты, можно закрыть страницу"),
+        S.PARAMETERS: ("ждёт бюджета", "Указать бюджет", ""),
+        S.ADS: ("готовим объявления", "Посмотреть", "около минуты, можно закрыть страницу"),
+        S.PREVIEW: ("готово к созданию", "Проверить и создать", ""),
+        S.CREATING: ("создаём в Директе", "Посмотреть", "около минуты"),
     }
-    status, action = texts.get(business.stage, ("", "Открыть"))
-    return Card(business, status, action, detail, spent)
+    status, action, note = texts.get(business.stage, ("", "Открыть", ""))
+    step = STEP_OF_STAGE.get(business.stage, 1)
+    todo = None
+    if business.stage in RUNNING:
+        last = business.step_runs.order_by("-started_at").first()
+        if last and last.status == "failed":
+            todo = Todo(
+                "bad",
+                f"Не получилось подготовить «{name}»",
+                "Сервис Яндекса не ответил или сайт не открылся. Обычно помогает повторить через минуту.",
+                "Посмотреть",
+                detail,
+            )
+            return Card(business, "не получилось", "Посмотреть", detail, None, tone="bad", step=step, todo=todo)
+        return Card(business, status, action, detail, None, tone="run", note=note, step=step)
+    minutes = MINUTES_LEFT.get(step)
+    note = f"осталось {plural(4 - step, 'шаг', 'шага', 'шагов')} — около {minutes} минут" if minutes else ""
+    todo_texts = {
+        S.PROFILE: (
+            "Проверьте описание бизнеса «{}»",
+            "Из него получатся объявления и запросы. Пункты с меткой «проверьте» мы предположили.",
+        ),
+        S.PARAMETERS: ("Укажите бюджет для «{}»", "Настройки подготовлены — осталось решить, сколько потратить."),
+        S.PREVIEW: ("Объявления «{}» готовы", "Проверьте тексты и создайте рекламу в Директе."),
+    }
+    if business.stage in todo_texts:
+        title, text = todo_texts[business.stage]
+        todo = Todo("warn" if business.stage == S.PROFILE else "ok", title.format(name), text, action, detail)
+    return Card(business, status, action, detail, None, tone="idle", note=note, step=step, todo=todo)
+
+
+def _no_shows(business: Business) -> bool:
+    """Launched, on, approved — and still no impressions a day after the last start: Yandex limits it somehow."""
+    started = business.changes.filter(action__in=["launch", "resume"]).first()
+    if not started or timezone.now() - started.created_at < NO_SHOWS_AFTER:
+        return False
+    return not business.stats.filter(date__gte=started.created_at.date(), impressions__gt=0).exists()
+
+
+@dataclass(frozen=True)
+class Overview:
+    cards: list[Card]
+    todos: list[Todo]
+    spent: Decimal
+    budget: Decimal
+    requests: int
+    sales: int
+
+    @property
+    def spent_share(self) -> int:
+        return min(100, int(self.spent * 100 / self.budget)) if self.budget else 0
+
+    @property
+    def cost_per_request(self) -> Decimal | None:
+        return (self.spent / self.requests).quantize(Decimal(1)) if self.requests and self.spent else None
+
+    @property
+    def running(self) -> int:
+        return sum(1 for c in self.cards if c.tone == "ok")
+
+
+LEVELS = {"bad": 0, "warn": 1, "ok": 2}
+
+
+def overview(businesses) -> Overview:
+    """The home screen: every campaign in owner's words, totals over current periods, decisions — most urgent first."""
+    cards = [card(b) for b in businesses]
+    created = [c for c in cards if c.spent is not None]
+    sales = 0
+    for c in created:
+        settings = c.business.ad_settings
+        sales += c.business.sales.filter(date__range=(settings["start"], settings["end"])).count()
+    return Overview(
+        cards=cards,
+        todos=sorted((c.todo for c in cards if c.todo), key=lambda t: LEVELS[t.level]),
+        spent=sum((c.spent for c in created), Decimal(0)),
+        budget=sum((c.budget or Decimal(0) for c in created), Decimal(0)),
+        requests=sum(c.requests or 0 for c in created),
+        sales=sales,
+    )

@@ -1,27 +1,100 @@
 {% extends "base.html" %}
+{% load wizard %}
 {% block content %}
-<div class="actions" style="justify-content: space-between">
-  <hgroup><h1>Ваша реклама</h1><p class="lead">Сайт и бюджет — от вас, остальное подготовим мы.</p></hgroup>
-  {% if cards %}<a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>{% endif %}
-</div>
-{% for c in cards %}
-  <article class="card">
-    <div>
-      <strong>{{ c.business }}</strong>
-      <div class="muted">{{ c.business.site_url|cut:"https://"|cut:"http://" }}</div>
+{% if not view.cards %}
+  {# first visit: one question — the site #}
+  <section class="empty">
+    <div class="logo"><span class="mark"><svg class="i" style="width:24px;height:24px"><use href="#i-target"/></svg></span></div>
+    <h1>Запустим рекламу в Яндексе</h1>
+    <p class="lead">Укажите сайт — мы изучим бизнес, подберём запросы и подготовим объявления. Ничего не запустится
+      без вашего подтверждения.</p>
+    {% include "businesses/_site_form.html" %}
+    <div class="how">
+      <div class="card"><div class="n">1</div><b>Изучаем сайт</b><span>Услуги, цены, город — вы проверяете описание.</span></div>
+      <div class="card"><div class="n">2</div><b>Бюджет и запросы</b><span>Сколько готовы потратить и где показывать.</span></div>
+      <div class="card"><div class="n">3</div><b>Проверка и запуск</b><span>Видите объявления как в Яндексе и запускаете сами.</span></div>
     </div>
-    <div class="card-status">
-      <span class="chip {% if c.status == 'реклама работает' %}ok{% elif c.status == 'есть отклонённые объявления' %}assumption{% endif %}">{{ c.status }}</span>
-      {% if c.spent is not None %}<div class="muted">потрачено {{ c.spent|floatformat:"0g" }} из {{ c.business.ad_settings.budget }} ₽</div>{% endif %}
+  </section>
+{% else %}
+  <div class="head">
+    <div><h1>Кампании</h1>
+      <p class="muted">{{ view.cards|length|plural:"кампания,кампании,кампаний" }}{% if view.running %} · работают: {{ view.running }}{% endif %}</p></div>
+    <a href="{% url 'business_new' %}" role="button"><svg class="i"><use href="#i-plus"/></svg>Новая кампания</a>
+  </div>
+
+  {% with main=view.todos.0 %}
+  {% if main %}
+    <article class="hero {{ main.level }}">
+      <div>
+        <span class="chip dot {{ main.level }}">{% if main.level == "bad" %}Требует внимания{% elif main.level == "warn" %}Нужно ваше решение{% else %}Следующий шаг{% endif %}</span>
+        <h2>{{ main.title }}</h2>
+        <p>{{ main.text }}</p>
+      </div>
+      <a href="{{ main.url }}" role="button" class="lg" {% if main.url|slice:":4" == "http" %}target="_blank" rel="noopener"{% endif %}>{{ main.action }}</a>
+    </article>
+  {% endif %}
+  {% endwith %}
+
+  {% if view.budget %}
+  <div class="kpis">
+    <article class="kpi">
+      <div class="l"><svg class="i" style="width:15px"><use href="#i-wallet"/></svg>Потрачено из бюджетов</div>
+      <div class="v num">{{ view.spent|floatformat:"0g" }} ₽ <small>из {{ view.budget|floatformat:"0g" }} ₽</small></div>
+      <div class="bar {% if view.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ view.spent_share }}%"></i></div>
+      <div class="d">Больше лимита каждой кампании не потратится</div>
+    </article>
+    <article class="kpi"><div class="l">Обращения</div><div class="v num">{{ view.requests }}</div><div class="d">звонки, заявки, сообщения</div></article>
+    <article class="kpi"><div class="l">Цена обращения</div><div class="v num">{% if view.cost_per_request %}{{ view.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</div><div class="d">потрачено ÷ обращения</div></article>
+    <article class="kpi"><div class="l">Продажи</div><div class="v num">{{ view.sales }}</div><div class="d">отмечены вами</div></article>
+  </div>
+  {% endif %}
+
+  {% if view.todos|length > 1 %}
+  <article class="todo">
+    <header><h3 style="margin:0">Ещё дела</h3><span class="muted">{{ view.todos|length|add:"-1" }}</span></header>
+    {% for t in view.todos|slice:"1:" %}
+      <div class="it">
+        <div class="ic {{ t.level }}"><svg class="i"><use href="{% if t.level == 'bad' %}#i-alert{% elif t.level == 'warn' %}#i-help{% else %}#i-chev{% endif %}"/></svg></div>
+        <div class="t"><b>{{ t.title }}</b><span>{{ t.text }}</span></div>
+        <a href="{{ t.url }}" role="button" class="secondary sm" {% if t.url|slice:":4" == "http" %}target="_blank" rel="noopener"{% endif %}>{{ t.action }}</a>
+      </div>
+    {% endfor %}
+  </article>
+  {% endif %}
+
+  <article class="list">
+    <div class="toolbar">
+      <nav class="seg" aria-label="Фильтр">
+        {% for key, title, count in tabs %}<a href="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="{% if key == tab %}on{% endif %}">{{ title }} {{ count }}</a>{% endfor %}
+      </nav>
+      {% if query %}<span class="muted">Поиск: «{{ query }}» · <a href="?tab={{ tab }}">сбросить</a></span>{% endif %}
     </div>
-    <a href="{{ c.url }}" role="button" class="secondary">{{ c.action }}</a>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Кампания</th><th>Состояние</th><th class="hide-m">Бюджет на период</th><th class="r hide-m">Обращения</th><th class="r hide-m">Цена обращения</th><th></th></tr></thead>
+      <tbody>
+      {% for c in cards %}
+        <tr>
+          <td><a class="camp" href="{{ c.url }}"><span class="fav" style="background:{{ c.color }}">{{ c.business|stringformat:"s"|slice:":1" }}</span>
+            <span><b>{{ c.business }}</b><small>{{ c.site }}</small></span></a></td>
+          <td><span class="chip dot {{ c.tone }}">{{ c.status|capfirst }}</span>
+            {% if c.step %}<div class="steps-mini">{% for i in "1234" %}<i class="{% if forloop.counter < c.step %}f{% endif %}"></i>{% endfor %}</div>{% endif %}</td>
+          <td class="hide-m">
+            {% if c.spent is not None and c.budget %}
+              <div class="mini"><div class="x num"><span>{{ c.spent|floatformat:"0g" }} ₽</span><span>из {{ c.budget|floatformat:"0g" }}</span></div>
+                <div class="bar sm {% if c.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ c.spent_share }}%"></i></div></div>
+            {% elif c.tone == "run" %}<div class="shim" style="width:140px"></div><small class="muted">{{ c.note }}</small>
+            {% else %}<span class="muted">{{ c.note|capfirst }}</span>{% endif %}</td>
+          <td class="r num hide-m">{% if c.requests is not None %}{{ c.requests }}{% else %}<span class="faint">—</span>{% endif %}</td>
+          <td class="r num hide-m">{% if c.cost_per_request %}{{ c.cost_per_request|floatformat:"0g" }} ₽{% else %}<span class="faint">—</span>{% endif %}</td>
+          <td class="r"><a href="{{ c.url }}" role="button" class="{% if c.action == 'Запустить' or c.action == 'Проверить и создать' %}{% else %}secondary{% endif %} sm">{{ c.action }}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="muted">Ничего не нашли.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
   </article>
-{% empty %}
-  <article>
-    <h3>Начнём с вашего сайта</h3>
-    <p>Мы изучим сайт и отзывы о вас, подберём запросы, по которым вас ищут, напишем объявления и посчитаем
-      бюджет. Вы всё проверите, а реклама запустится только после вашего подтверждения.</p>
-    <a href="{% url 'business_new' %}" role="button">Запустить рекламу</a>
-  </article>
-{% endfor %}
+{% endif %}
 {% endblock %}

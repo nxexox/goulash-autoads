@@ -4,35 +4,87 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}АвтоТаргет{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e8590c'/><path d='M10 21l6-11 6 11' stroke='white' stroke-width='3' fill='none'/></svg>">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.pumpkin.min.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><circle cx='16' cy='16' r='8' stroke='white' stroke-width='2.5' fill='none'/><circle cx='16' cy='16' r='2.5' fill='white'/></svg>">
+  <script>
+    // theme before first paint: saved choice, else the system one
+    try { var t = localStorage.getItem("theme"); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <header class="container">
-    <nav>
-      <ul><li><a href="{% url 'business_list' %}"><strong>АвтоТаргет</strong></a></li></ul>
-      {% if user.is_authenticated %}
-      <ul>
-        <li><a href="{% url 'ad_accounts' %}">Кабинеты</a></li>
-        <li class="muted">{{ user.get_username }}</li>
-        <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="outline secondary">Выйти</button></form></li>
-      </ul>
-      {% endif %}
-    </nav>
-  </header>
-  <main class="container">
-    {% if wizard_step %}{% include "businesses/_stepper.html" %}{% endif %}
+{% include "_icons.html" %}
+{% if user.is_authenticated %}
+{% with url_name=request.resolver_match.url_name %}
+<div class="app">
+  <aside class="side" id="side">
+    <a class="logo" href="{% url 'business_list' %}"><span class="mark"><svg class="i"><use href="#i-target"/></svg></span>АвтоТаргет</a>
+    <div class="sec">МЕНЮ</div>
+    <a class="nav {% if url_name != 'business_new' and url_name != 'ad_accounts' %}on{% endif %}" href="{% url 'business_list' %}">
+      <svg class="i"><use href="#i-mega"/></svg>Кампании</a>
+    <a class="nav {% if url_name == 'business_new' %}on{% endif %}" href="{% url 'business_new' %}">
+      <svg class="i"><use href="#i-plus"/></svg>Новая кампания</a>
+    <div class="sec">НАСТРОЙКИ</div>
+    <a class="nav {% if url_name == 'ad_accounts' %}on{% endif %}" href="{% url 'ad_accounts' %}">
+      <svg class="i"><use href="#i-globe"/></svg>Кабинеты Директа</a>
+    <div class="note"><b>Бюджет под защитой</b>Сервис не тратит больше лимита и не повышает его сам.</div>
+    <div class="who">
+      <span class="ava">{{ user.get_username|slice:":2" }}</span>
+      <span class="name">{{ user.get_username }}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="ib" title="Выйти" aria-label="Выйти"><svg class="i"><use href="#i-logout"/></svg></button></form>
+    </div>
+  </aside>
+
+  <div>
+    <header class="top">
+      <button class="ib menu-btn" aria-label="Меню" onclick="document.getElementById('side').classList.toggle('open')"><svg class="i"><use href="#i-menu"/></svg></button>
+      <a class="logo" href="{% url 'business_list' %}"><span class="mark"><svg class="i"><use href="#i-target"/></svg></span></a>
+      <form class="search" method="get" action="{% url 'business_list' %}" role="search">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input type="search" name="q" id="q" value="{{ request.GET.q }}" placeholder="Найти кампанию по названию или сайту" aria-label="Поиск">
+        <kbd>⌘K</kbd>
+      </form>
+      <div class="sp"></div>
+      <button class="ib" type="button" title="Светлая или тёмная тема" aria-label="Сменить тему" onclick="toggleTheme()"><svg class="i"><use href="#i-moon"/></svg></button>
+    </header>
+
     {% for account in reconnect_accounts %}
-      <article role="alert" class="rejected">
+      <article role="alert" class="rejected banner">
         Доступ к кабинету Директа <strong>{{ account.login }}</strong> пропал — Яндекс больше не принимает наше
         разрешение (например, его отозвали или сменили пароль). Реклама продолжит идти, но мы не можем ею управлять.
-        <a href="{% url 'yandex_start' %}?connect=1" role="button">Подключить заново</a>
+        <a href="{% url 'yandex_start' %}?connect=1">Подключить заново</a>
       </article>
     {% endfor %}
-    {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
-    {% block content %}{% endblock %}
-  </main>
+
+    <main class="{% block main_class %}{% endblock %}">
+      {% block stepper %}{% if wizard_step %}{% include "businesses/_stepper.html" %}{% endif %}{% endblock %}
+      {% block messages %}{% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}{% endblock %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endwith %}
+{% else %}
+<div class="auth">
+  {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
+  {% block auth %}{% endblock %}
+</div>
+{% endif %}
+<script>
+  function toggleTheme() {
+    var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem("theme", t); } catch (e) {}
+  }
+  document.addEventListener("keydown", function (e) {
+    var q = document.getElementById("q");
+    if (q && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); q.focus(); }
+  });
+</script>
 </body>
 </html>

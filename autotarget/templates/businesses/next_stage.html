@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
 <h1>{{ business }}</h1>
-<p class="lead" aria-busy="true">Готовим следующий шаг — обновите страницу через минуту.</p>
-<a href="{% url 'business_list' %}">← К списку</a>
+<article><p aria-busy="true" style="margin:0">Готовим следующий шаг — обновите страницу через минуту.</p></article>
+<a href="{% url 'business_list' %}">← К списку кампаний</a>
 {% endblock %}

@@ -1,20 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Какой у вас сайт?</h1>
-<p class="lead">Мы изучим сайт и отзывы о вас в интернете и составим описание бизнеса. Это займёт около минуты.</p>
-<form method="post">
-  {% csrf_token %}
-  <label for="{{ form.site_url.id_for_label }}">{{ form.site_url.label }}</label>
-  {{ form.site_url }}
-  {% if form.site_url.errors %}<small class="muted">Проверьте адрес: например, salon-nebo.ru</small>{% endif %}
-  <p class="hint">Подойдёт и страница на Tilda, и сайт сети — укажите страницу вашего города.</p>
-  {% if form.ad_account.field.queryset.count > 1 %}
-    <label for="{{ form.ad_account.id_for_label }}">{{ form.ad_account.label }}</label>
-    {{ form.ad_account }}
-  {% else %}{{ form.ad_account.as_hidden }}{% endif %}
-  {% if not form.ad_account.field.queryset.exists %}
-    <article>Сначала подключите кабинет Яндекс Директа: <a href="{% url 'yandex_start' %}?connect=1">подключить</a>.</article>
-  {% endif %}
-  <button type="submit">Изучить сайт</button>
-</form>
+<section class="empty">
+  <h1>Какой у вас сайт?</h1>
+  <p class="lead">Мы изучим сайт и отзывы о вас в интернете и составим описание бизнеса. Это займёт около минуты.
+    Подойдёт и страница на Tilda, и сайт сети — укажите страницу вашего города.</p>
+  {% include "businesses/_site_form.html" %}
+</section>
 {% endblock %}

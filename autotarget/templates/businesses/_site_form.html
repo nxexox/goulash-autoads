@@ -1,0 +1,19 @@
+{# the site question: on the first-visit screen and on «Новая кампания» #}
+<form method="post" action="{% url 'business_new' %}">
+  {% csrf_token %}
+  <div class="site-form">
+    <input type="text" name="site_url" value="{{ form.site_url.value|default:'' }}" placeholder="ваш-сайт.ru" autofocus required
+           aria-label="{{ form.site_url.label }}" {% if not form.ad_account.field.queryset.exists %}disabled{% endif %}>
+    <button type="submit" {% if not form.ad_account.field.queryset.exists %}disabled{% endif %}>Изучить сайт</button>
+  </div>
+  {% if form.site_url.errors %}<p class="hint" style="color:var(--bad)">Проверьте адрес: например, salon-nebo.ru</p>{% endif %}
+  {% if form.ad_account.field.queryset.count > 1 %}
+    <label style="max-width:520px;margin:12px auto 0;text-align:left">{{ form.ad_account.label }} {{ form.ad_account }}</label>
+  {% elif form.ad_account.field.queryset.exists %}
+    {{ form.ad_account.as_hidden }}
+    <p class="faint" style="font-size:13px">Кабинет Директа {{ form.ad_account.field.queryset.first.login }} ·
+      <a href="{% url 'yandex_start' %}?connect=1">подключить другой</a></p>
+  {% else %}
+    <p class="hint">Сначала подключите кабинет Яндекс Директа: <a href="{% url 'yandex_start' %}?connect=1">подключить</a>.</p>
+  {% endif %}
+</form>

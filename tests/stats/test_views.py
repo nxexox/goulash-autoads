@@ -30,7 +30,8 @@ def test_results_show_totals_cost_per_request_and_clients(client, with_params): 
     page = client.get(reverse("business_results", args=[with_params.pk])).content.decode()
     assert "300 ₽" in page and "по 30 ₽" in page  # cost per click
     assert "100 ₽" in page  # cost per request: 300 / 3
-    assert "Клиентов: <strong>1</strong>" in page and "клиент обошёлся в <strong>300 ₽" in page
+    assert ">1</b><span>клиентов на 2" in page  # 2 500 ₽ of sales
+    assert ">300 ₽</b><span>цена клиента" in page
 
 
 def test_demo_command_fills_marked_data(client, with_params):  # noqa: F811

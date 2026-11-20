@@ -52,3 +52,50 @@ def test_card_before_launch_points_to_the_next_screen(business):
     business.stage = Business.Stage.PROFILE
     business.save()
     assert wizard.card(business).action == "Проверить описание"
+
+
+def _launched(business, state, **settings):
+    business.stage = Business.Stage.LAUNCHED
+    business.ad_settings = {"start": "2030-01-01", "end": "2030-01-30", "budget": "3000", **settings}
+    business.save()
+    PlatformObject.objects.create(
+        business=business, kind="campaign", local_key="campaign", platform_id="1", last_state=state
+    )
+
+
+def test_guard_pause_is_a_decision_with_money_and_requests(business):
+    from autotarget.campaigns.models import ChangeLog
+
+    _launched(business, {"State": "SUSPENDED", "Status": "ACCEPTED"})
+    ChangeLog.objects.create(business=business, action="pause", reason_code="budget_guard", actor="system")
+    StatsDaily.objects.create(business=business, date="2030-01-05", campaign_id=1, cost=2900, conversions={"7": 2})
+    card = wizard.card(business)
+    assert card.tone == "warn" and card.todo.level == "warn" and card.todo.action == "Изменить бюджет"
+    assert card.spent_share == 96 and card.requests == 2 and card.cost_per_request == 1450
+
+
+def test_no_impressions_a_day_after_launch_is_flagged(business):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from autotarget.campaigns.models import ChangeLog
+
+    _launched(business, {"State": "ON", "Status": "ACCEPTED"}, end="2099-01-01")
+    launch = ChangeLog.objects.create(business=business, action="launch", reason_code="owner_launched", actor="user")
+    assert wizard.card(business).tone == "ok"  # just launched: give Yandex time
+    ChangeLog.objects.filter(pk=launch.pk).update(created_at=timezone.now() - timedelta(hours=30))
+    card = wizard.card(business)
+    assert card.status == "нет показов" and card.todo.level == "bad"
+
+
+def test_overview_puts_the_most_urgent_first_and_groups_tabs(business):
+    owner = business.user
+    draft = Business.objects.create(user=owner, site_url="https://a.ru/", stage=Business.Stage.PROFILE)
+    created = Business.objects.create(user=owner, site_url="https://b.ru/", stage=Business.Stage.CREATED)
+    _launched(business, {"State": "ON", "Status": "REJECTED"}, end="2099-01-01")
+    view = wizard.overview(Business.objects.filter(user=owner))
+    assert [t.level for t in view.todos] == ["bad", "warn", "ok"]
+    groups = {c.business.pk: c.group for c in view.cards}
+    assert groups == {business.pk: "running", draft.pk: "drafts", created.pk: "drafts"}
+    assert wizard.card(draft).note == "осталось 3 шага — около 5 минут"

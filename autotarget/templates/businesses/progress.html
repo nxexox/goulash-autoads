@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h1>{{ business }}</h1>
-{% if business.stage == "creating" %}
-  <p class="lead">Создаём рекламу в вашем кабинете Директа. Показы пока не начнутся — это черновик.</p>
-{% elif business.stage == "semantics" %}
-  <p class="lead">Подбираем запросы, по которым вас будут находить, и считаем бюджет. Это займёт 2–4 минуты —
-  страница обновится сама.</p>
-{% else %}
-  <p class="lead">Изучаем ваш бизнес. Это займёт около минуты — страница обновится сама.</p>
-{% endif %}
-{% include "businesses/_progress.html" %}
+<div class="head"><div>
+  <h1>{{ business }}</h1>
+  <p class="muted">{% if business.stage == "creating" %}Создаём рекламу в вашем кабинете Директа. Показы пока не начнутся — это черновик.
+  {% elif business.stage == "semantics" %}Подбираем запросы, по которым вас будут находить, и считаем бюджет. Это займёт 2–4 минуты.
+  {% else %}Изучаем ваш бизнес. Это займёт около минуты.{% endif %}</p>
+</div></div>
+<article>
+  {% include "businesses/_progress.html" %}
+</article>
+<p class="hint">Страница обновится сама. Можно закрыть её и вернуться позже — работа продолжится.</p>
 {% endblock %}

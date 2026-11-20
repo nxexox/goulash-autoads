@@ -12,7 +12,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from autotarget.businesses import ad_settings
+from autotarget.businesses import ad_settings, wizard
 from autotarget.businesses.models import Business
 from autotarget.pipeline import ads as ad_rules
 from autotarget.pipeline import plan as plans
@@ -101,6 +101,8 @@ def campaign(request, pk: int):
         "busy": busy,
         "failed": failed,
         "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
+        "card": wizard.card(business),
+        "days_left": max(0, (date.fromisoformat(business.ad_settings["end"]) - date.today()).days + 1),
         "period_over": period_over(business),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
     }

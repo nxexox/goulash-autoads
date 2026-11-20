@@ -4,19 +4,19 @@
       <li>
         <span>{{ title }}</span>
         {% if run is None %}<span class="chip">ждёт</span>
-        {% elif run.status == "running" %}<span class="chip" aria-busy="true">идёт</span>
-        {% elif run.status == "done" %}<span class="chip ok">готово</span>
-        {% else %}<span class="chip assumption">не получилось</span>{% endif %}
+        {% elif run.status == "running" %}<span class="chip dot run">идёт</span>
+        {% elif run.status == "done" %}<span class="chip ok"><svg class="i" style="width:14px;stroke-width:2.5"><use href="#i-check"/></svg>готово</span>
+        {% else %}<span class="chip bad">не получилось</span>{% endif %}
       </li>
     {% endfor %}
   </ul>
   {% if failed %}
-    <article>
+    <div class="danger" style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">
       <p>{% if business.stage == "creating" %}Директ не принял часть кампании: {{ error }}
         Нажмите «Попробовать снова» — уже созданное не продублируется. Если ошибка повторится, откройте кабинет
         Директа: там видно, что именно Яндекс не принял.{% elif business.stage == "semantics" %}Не удалось подобрать запросы — скорее всего, сервис Яндекса временно не ответил.
         Попробуйте через минуту.{% else %}Не удалось изучить сайт. Проверьте, что он открывается в браузере, или попробуйте через минуту.{% endif %}</p>
       <form method="post" action="{% url 'business_retry' business.pk %}">{% csrf_token %}<button>Попробовать снова</button></form>
-    </article>
+    </div>
   {% endif %}
 </div>

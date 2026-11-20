@@ -43,6 +43,11 @@ def results(request, pk: int):
     sales = business.sales.order_by("-date")
     sales_count = sales.count()
     sales_amount = sales.aggregate(total=Sum("amount"))["total"] or Decimal(0)
+    top = max((d["cost"] for d in days.values()), default=0)
+    chart = [
+        {**d, "height": int(d["cost"] * 100 / top) if top else 0}
+        for d in sorted(days.values(), key=lambda d: d["date"])
+    ]
     verdict = guard.check(business) if business.ad_settings.get("budget") else None
     return render(
         request,
@@ -51,6 +56,7 @@ def results(request, pk: int):
             "business": business,
             "goal": goal,
             "days": list(days.values()),
+            "chart": chart,
             "totals": totals,
             "cpc": _ratio(totals["cost"], totals["clicks"]),
             "cost_per_request": _ratio(totals["cost"], totals["requests"]),
