@@ -122,3 +122,12 @@ def test_save_ads_checks_rules_and_queues_only_changes(client, created):
     assert job.args["params"]["ads"] == {
         "9001": {"titles": ["Маникюр от 900 ₽", "Маникюр у метро"], "texts": ["Запишитесь"]}
     }
+
+
+def test_rejected_ad_is_explained_and_texts_open(client, created):
+    PlatformObject.objects.filter(kind="ad").update(
+        last_state={"Status": "REJECTED", "StatusClarification": "Сайт недоступен для проверки"}
+    )
+    page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
+    assert "Яндекс отклонил объявление «Маникюр»" in page and "Проверьте, что сайт открывается" in page
+    assert "<details open>" in page

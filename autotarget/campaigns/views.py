@@ -19,6 +19,7 @@ from autotarget.pipeline import plan as plans
 from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics import services as negative_words
 
+from . import moderation
 from .journal import explain
 from .models import AdDraft, Plan
 from .tasks import queue_action, queue_create
@@ -109,7 +110,8 @@ def campaign(request, pk: int):
         goal_choices=ad_settings.goal_choices(metrika, business.site_url),
         goal_key=f"{settings_['goal']['counter_id']}:{settings_['goal']['goal_id']}" if settings_.get("goal") else "",
         negatives=negative_words.negatives_text(business),
-        ads=_ads(business),
+        ads=(ads := _ads(business)),
+        rejected=moderation.rejected(ads),
         limits={"title": ad_rules.TITLE_MAX, "text": ad_rules.TEXT_MAX},
     )
     last_pause = business.changes.filter(action="pause").first()

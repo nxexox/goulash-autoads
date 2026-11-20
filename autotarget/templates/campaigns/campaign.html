@@ -3,6 +3,14 @@
 <h1>{{ business }}</h1>
 <p class="lead">Реклама создана в вашем кабинете Яндекс Директа{% if campaign_id %} (кампания № {{ campaign_id }}){% endif %}.</p>
 {% include "campaigns/_status.html" %}
+{% for ad in rejected %}
+  <article class="rejected">
+    <strong>Яндекс отклонил объявление «{{ ad.name|capfirst }}»</strong>
+    <p>Причина: {{ ad.reason }}</p>
+    <p>{{ ad.hint }}</p>
+    <a href="#ads">Исправить текст ↓</a>
+  </article>
+{% endfor %}
 <p><a href="{% url 'business_results' business.pk %}" role="button" class="outline">Результаты: расход и обращения →</a></p>
 
 <article>
@@ -17,8 +25,8 @@
   </form>
 </article>
 
-<article>
-  <details>
+<article id="ads">
+  <details {% if rejected %}open{% endif %}>
     <summary><strong>Объявления</strong> — поправить тексты</summary>
     <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
       Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
