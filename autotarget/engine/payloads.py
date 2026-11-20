@@ -133,6 +133,11 @@ def budget_update(campaign_id: int, strategy: dict, budget, start: str, end: str
     }
 
 
+def merge_negatives(current: list[str], new: list[str]) -> list[str]:
+    """Existing first (the owner's and earlier decisions are never pushed out), then new, within Direct's limit."""
+    return _negatives(list(dict.fromkeys(current + new)))
+
+
 def _negatives(words: list[str]) -> list[str]:
     """Direct limit: 20 000 characters in total for campaign negative keywords."""
     result, size = [], 0

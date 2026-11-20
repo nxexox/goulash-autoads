@@ -80,3 +80,48 @@ def _money(value) -> Decimal:
         return Decimal(value)
     except (TypeError, InvalidOperation):
         return Decimal(0)
+
+
+def search_queries_definition(campaign_id: int, goal_id: int | None) -> dict:
+    """Queries Direct actually showed ads for, last 7 days."""
+    fields = ["AdGroupId", "Query", "Impressions", "Clicks", "Cost"]
+    definition = {
+        "SelectionCriteria": {"Filter": [{"Field": "CampaignId", "Operator": "EQUALS", "Values": [str(campaign_id)]}]},
+        "ReportType": "SEARCH_QUERY_PERFORMANCE_REPORT",
+        "DateRangeType": "LAST_7_DAYS",
+        "FieldNames": fields,
+    }
+    if goal_id:
+        definition.update(FieldNames=[*fields, "Conversions"], Goals=[goal_id], AttributionModels=[ATTRIBUTION])
+    return definition
+
+
+def placements_definition(campaign_id: int, goal_id: int | None) -> dict:
+    """Sites and apps of the ad network, last 14 days."""
+    fields = ["Placement", "Impressions", "Clicks", "Cost"]
+    definition = {
+        "SelectionCriteria": {
+            "Filter": [
+                {"Field": "CampaignId", "Operator": "EQUALS", "Values": [str(campaign_id)]},
+                {"Field": "AdNetworkType", "Operator": "EQUALS", "Values": ["AD_NETWORK"]},
+            ]
+        },
+        "ReportType": "CUSTOM_REPORT",
+        "DateRangeType": "LAST_14_DAYS",
+        "FieldNames": fields,
+    }
+    if goal_id:
+        definition.update(FieldNames=[*fields, "Conversions"], Goals=[goal_id], AttributionModels=[ATTRIBUTION])
+    return definition
+
+
+def conversions(row: dict, goal_id: int | None) -> int:
+    return _int(row.get(f"Conversions_{goal_id}_{ATTRIBUTION}")) if goal_id else 0
+
+
+def money(value) -> Decimal:
+    return _money(value)
+
+
+def integer(value) -> int:
+    return _int(value)

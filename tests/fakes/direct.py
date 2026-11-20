@@ -91,8 +91,13 @@ class FakeDirect:
 
     def _campaigns_update(self, p):
         for item in p["Campaigns"]:
-            strategy = item["UnifiedCampaign"]["BiddingStrategy"]["Search"]
-            self.store["campaigns"][item["Id"]]["UnifiedCampaign"]["BiddingStrategy"]["Search"] = strategy
+            campaign = self.store["campaigns"][item["Id"]]
+            if "UnifiedCampaign" in item:
+                strategy = item["UnifiedCampaign"]["BiddingStrategy"]["Search"]
+                campaign["UnifiedCampaign"]["BiddingStrategy"]["Search"] = strategy
+            for field in ("NegativeKeywords", "ExcludedSites"):
+                if field in item:
+                    campaign[field] = item[field]
         return {"UpdateResults": [{"Id": i["Id"]} for i in p["Campaigns"]]}
 
     # --- reads ------------------------------------------------------------------------------------------------

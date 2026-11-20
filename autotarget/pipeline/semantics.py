@@ -228,7 +228,7 @@ def judge(candidates: list[Candidate], profile: dict, llm: LlmClient, model: str
     return judged, _sum(usages)
 
 
-def negative_words(judged: list[Judged], *, limit: int = 100) -> list[str]:
+def negative_words(judged: list[Judged], *, limit: int = 100, min_count: int = MIN_COUNT) -> list[str]:
     """Words seen only in rejected phrases, by the traffic they would waste. Direct excludes every form of a
     negative word, so a word is skipped if any form of it (same stem) appears in a phrase we keep."""
     good_stems = {_stem(w) for j in judged if j.label != "irrelevant" for w in words_of(j.phrase)}
@@ -238,7 +238,7 @@ def negative_words(judged: list[Judged], *, limit: int = 100) -> list[str]:
             for w in words_of(j.phrase):
                 if _stem(w) not in good_stems:
                     waste[w] += j.count
-    return [w for w, count in waste.most_common() if len(w) > 2 and not w.isdigit() and count >= MIN_COUNT][:limit]
+    return [w for w, count in waste.most_common() if len(w) > 2 and not w.isdigit() and count >= min_count][:limit]
 
 
 def groups(judged: list[Judged], negatives: list[str]) -> dict[str, list[Judged]]:

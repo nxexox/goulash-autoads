@@ -222,6 +222,66 @@ class Executor:
             after={"budget": str(budget), "end": end},
         )
 
+    def add_negatives(self, words: list[str], *, reason_params: dict) -> None:
+        """Merges new negative words into the campaign's list (Direct replaces the whole list on update)."""
+        current = self._campaign_field("NegativeKeywords")
+        merged = payloads.merge_negatives(current, words)
+        self._update_campaign({"NegativeKeywords": {"Items": merged}}, "Минус-слова")
+        log_change(
+            self.business,
+            "negatives",
+            reason_code="loop_negatives",
+            actor="system",
+            before={"count": len(current)},
+            after={"count": len(merged), "words": words},
+            reason_params=reason_params,
+        )
+
+    def exclude_sites(self, sites: list[str], *, reason_params: dict) -> None:
+        current = self._campaign_field("ExcludedSites")
+        merged = list(dict.fromkeys(current + sites))[:1000]
+        self._update_campaign({"ExcludedSites": {"Items": merged}}, "Исключение площадок")
+        log_change(
+            self.business,
+            "exclude_sites",
+            reason_code="loop_sites",
+            actor="system",
+            before={"count": len(current)},
+            after={"count": len(merged), "sites": sites},
+            reason_params=reason_params,
+        )
+
+    def add_keywords(self, ad_group_id: int, phrases: list[str], *, reason_params: dict) -> int:
+        result = self.direct.call(
+            "keywords", "add", {"Keywords": [{"AdGroupId": ad_group_id, "Keyword": p} for p in phrases]}, version="v501"
+        ).result
+        added = [p for p, r in zip(phrases, result.get("AddResults", []), strict=False) if r.get("Id")]
+        if added:
+            log_change(
+                self.business,
+                "keywords",
+                reason_code="loop_keywords",
+                actor="system",
+                after={"ad_group_id": ad_group_id, "phrases": added},
+                reason_params={**reason_params, "count": len(added), "examples": ", ".join(added[:3])},
+            )
+        return len(added)
+
+    def excluded_sites(self) -> list[str]:
+        return self._campaign_field("ExcludedSites")
+
+    def _campaign_field(self, name: str) -> list[str]:
+        found = self._read(
+            "campaigns", {"SelectionCriteria": {"Ids": [self.campaign_id()]}, "FieldNames": [name]}, "Campaigns"
+        )
+        return ((found[0].get(name) or {}).get("Items") or []) if found else []
+
+    def _update_campaign(self, fields: dict, label: str) -> None:
+        result = self.direct.call(
+            "campaigns", "update", {"Campaigns": [{"Id": self.campaign_id(), **fields}]}, version="v501"
+        ).result
+        _raise_item_errors(result, label, key="UpdateResults")
+
     def campaign_id(self) -> int:
         return int(self.business.platform_objects.get(kind=Kind.CAMPAIGN).platform_id)
 
