@@ -145,8 +145,9 @@ def network_strategy(placements: dict) -> dict:
 ALL_DAY = (0, 24)
 
 
-def budget_update(campaign_id: int, strategy: dict, budget, start: str, end: str) -> dict:
-    """Changes only the period budget; the strategy type and its goal stay as they are in Direct."""
+def budget_update(campaign_id: int, strategy: dict, budget, start: str, end: str, *, move_start: bool = False) -> dict:
+    """Changes only the period budget; the strategy type and its goal stay as they are in Direct. `move_start`
+    also moves the campaign start — only for a campaign that has not started yet."""
     kind = strategy["BiddingStrategyType"]
     key = "WbMaximumConversionRate" if kind == "WB_MAXIMUM_CONVERSION_RATE" else "WbMaximumClicks"
     params = {k: v for k, v in strategy.get(key, {}).items() if k in ("GoalId",)}
@@ -156,10 +157,13 @@ def budget_update(campaign_id: int, strategy: dict, budget, start: str, end: str
         "EndDate": end,
         "AutoContinue": "NO",
     }
-    return {
+    item = {
         "Id": campaign_id,
         "UnifiedCampaign": {"BiddingStrategy": {"Search": {"BiddingStrategyType": kind, key: params}}},
     }
+    if move_start:
+        item["StartDate"] = start
+    return item
 
 
 def merge_negatives(current: list[str], new: list[str]) -> list[str]:

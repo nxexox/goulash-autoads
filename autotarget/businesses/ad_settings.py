@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 MIN_PERIOD_BUDGET = Decimal(300)  # Direct: custom period budget is at least 300 ₽ and 50 ₽ per day
 MIN_DAILY_BUDGET = Decimal(50)
+MIN_DAYS = 2  # Direct: a period budget lasts at least a day, so the end must be after the start
 MAX_DAYS = 90
 DEFAULT_DAYS = 30
 MIN_PHOTOS_FOR_NETWORK = 3
@@ -108,8 +109,8 @@ def parse(post, current: dict, metrika: list[dict], groups: dict[int, str], toda
         end = date.fromisoformat(current["end"])
     start = max(date.fromisoformat(current["start"]), today + timedelta(days=1))
     period = (end - start).days + 1
-    if not 1 <= period <= MAX_DAYS:
-        errors.append(f"Срок рекламы — от 1 до {MAX_DAYS} дней, начиная с {start:%d.%m}.")
+    if not MIN_DAYS <= period <= MAX_DAYS:
+        errors.append(f"Срок рекламы — от {MIN_DAYS} до {MAX_DAYS} дней, начиная с {start:%d.%m}.")
     elif budget < max(MIN_PERIOD_BUDGET, MIN_DAILY_BUDGET * period):
         errors.append(
             f"Минимальный бюджет на этот срок — {max(MIN_PERIOD_BUDGET, MIN_DAILY_BUDGET * period):.0f} ₽ "

@@ -135,7 +135,7 @@ def action(request, pk: int, name: str):
             return redirect("business_campaign", pk=pk)
         days = (end - date.fromisoformat(business.ad_settings["start"])).days + 1
         minimum = max(ad_settings.MIN_PERIOD_BUDGET, ad_settings.MIN_DAILY_BUDGET * days)
-        if budget < minimum or not 1 <= days <= ad_settings.MAX_DAYS:
+        if budget < minimum or not ad_settings.MIN_DAYS <= days <= ad_settings.MAX_DAYS:
             messages.error(
                 request, f"Минимальный бюджет на этот срок — {minimum:.0f} ₽, срок — до {ad_settings.MAX_DAYS} дней."
             )

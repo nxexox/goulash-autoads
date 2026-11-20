@@ -194,7 +194,7 @@ class Executor:
     def resume(self) -> None:
         self._campaign_state("resume", "resume", "user", "owner_resumed", None)
 
-    def set_budget(self, budget, start: str, end: str, *, before) -> None:
+    def set_budget(self, budget, start: str, end: str, *, before, move_start: bool = False) -> None:
         campaign_id = self.campaign_id()
         current = self._read(
             "campaigns",
@@ -206,12 +206,8 @@ class Executor:
             "Campaigns",
         )[0]
         strategy = current["UnifiedCampaign"]["BiddingStrategy"]["Search"]
-        result = self.direct.call(
-            "campaigns",
-            "update",
-            {"Campaigns": [payloads.budget_update(campaign_id, strategy, budget, start, end)]},
-            version="v501",
-        ).result
+        item = payloads.budget_update(campaign_id, strategy, budget, start, end, move_start=move_start)
+        result = self.direct.call("campaigns", "update", {"Campaigns": [item]}, version="v501").result
         _raise_item_errors(result, "Изменение бюджета", key="UpdateResults")
         log_change(
             self.business,
@@ -219,7 +215,7 @@ class Executor:
             reason_code="owner_budget",
             actor="user",
             before={"budget": str(before)},
-            after={"budget": str(budget), "end": end},
+            after={"budget": str(budget), "start": start, "end": end},
         )
 
     def advertiser(self) -> dict:

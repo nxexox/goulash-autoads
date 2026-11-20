@@ -82,3 +82,8 @@ def test_parse_rejects_budget_below_direct_minimum_and_too_long_period():
     assert "1500 ₽" in errors[0]  # 30 days × 50 ₽
     _, errors = ad_settings.parse(form(budget="100000", end="2027-06-01"), settings(), METRIKA, {}, TODAY)
     assert "90 дней" in errors[0]
+
+
+def test_period_must_end_after_it_starts():
+    _, errors = ad_settings.parse(form(budget="1000", end="2026-11-20"), settings(), METRIKA, {}, TODAY)
+    assert "от 2 до 90 дней" in errors[0]  # start 20.11 = end 20.11 is a zero-length period for Direct
