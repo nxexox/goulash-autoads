@@ -7,4 +7,5 @@ urlpatterns = [
     path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
     path("", include("autotarget.accounts.urls")),
     path("", include("autotarget.businesses.urls")),
+    path("", include("autotarget.campaigns.urls")),
 ]

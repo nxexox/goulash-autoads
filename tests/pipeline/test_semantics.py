@@ -190,3 +190,25 @@ def test_final_keywords_map_dedup_result_back_to_groups():
         {"Маникюр": ["маникюр", "маникюр с покрытием", "маникюр"], "Педикюр": ["педикюр цена"]}, DedupDirect()
     )
     assert final == {"Маникюр": ["маникюр -покрытием", "маникюр с покрытием"], "Педикюр": ["педикюр цена"]}
+
+
+def test_broader_drops_words_from_the_end_down_to_two():
+    assert sm.broader("прием донатов на стрим telegram") == [
+        "прием донатов на стрим telegram",
+        "прием донатов на стрим",
+        "прием донатов на",
+        "прием донатов",
+    ]
+    assert sm.broader("маникюр") == ["маникюр"]
+
+
+class NicheWordstat:
+    def top_requests(self, phrase, regions):
+        hits = [PhraseCount("донаты на стрим", 7000)] if phrase == "донаты на стрим" else []
+        return TopRequests(phrase, len(hits), hits, [])
+
+
+@pytest.mark.django_db
+def test_expand_shortens_a_seed_nobody_searches():
+    found = sm.expand([("донаты на стрим через telegram", "Донаты")], [225], NicheWordstat())
+    assert [(c.phrase, c.seed) for c in found] == [("донаты на стрим", "донаты на стрим")]

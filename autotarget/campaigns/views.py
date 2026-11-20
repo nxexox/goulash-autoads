@@ -1,0 +1,134 @@
+"""Campaign screen: create from the preview, launch, pause, resume, change the budget, see moderation and the log.
+
+Buttons only queue executor tasks; the screen polls until the task finishes.
+"""
+
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from autotarget.businesses import ad_settings
+from autotarget.businesses.models import Business
+from autotarget.pipeline import plan as plans
+from autotarget.pipeline.runner import latest_runs
+
+from .journal import explain
+from .models import Plan
+from .tasks import queue_action, queue_create
+
+ACTIONS = ["create", "launch", "pause", "resume", "budget"]
+CAMPAIGN_STATUS = {
+    "DRAFT": "Черновик — реклама не показывается, пока вы её не запустите.",
+    "MODERATION": "Яндекс проверяет объявления. Обычно это занимает до нескольких часов.",
+    "ACCEPTED": "Объявления одобрены.",
+    "REJECTED": "Яндекс отклонил объявления — посмотрите причину ниже.",
+}
+AD_STATUS = {
+    "DRAFT": "черновик",
+    "MODERATION": "на проверке",
+    "PREACCEPTED": "предварительно одобрено",
+    "ACCEPTED": "одобрено",
+    "REJECTED": "отклонено",
+}
+
+
+@login_required
+@require_POST
+def create(request, pk: int):
+    """Freezes the current plan and asks the executor to build it in Direct (as drafts)."""
+    business = _own(request, pk, stages=[Business.Stage.PREVIEW, Business.Stage.CREATING])
+    with transaction.atomic():
+        snapshot = plans.build(business)
+        version = (business.plans.order_by("-version").values_list("version", flat=True).first() or 0) + 1
+        business.plans.filter(status=Plan.Status.DRAFT).update(status=Plan.Status.SUPERSEDED)
+        plan = Plan.objects.create(
+            business=business,
+            version=version,
+            snapshot=snapshot,
+            summary="\n".join(plans.summary(snapshot)),
+            budget_limit=Decimal(snapshot["campaign"]["budget"]),
+            period_start=date.fromisoformat(snapshot["campaign"]["start"]),
+            period_end=date.fromisoformat(snapshot["campaign"]["end"]),
+        )
+        business.stage = Business.Stage.CREATING
+        business.save(update_fields=["stage", "updated_at"])
+    queue_create(business, plan.pk)
+    return redirect("business_detail", pk=pk)
+
+
+@login_required
+def campaign(request, pk: int):
+    business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    objects = {o.local_key: o for o in business.platform_objects.filter(kind__in=["campaign", "ad"])}
+    state = objects["campaign"].last_state if "campaign" in objects else {}
+    runs = latest_runs(business, ACTIONS)
+    busy = any(r and r.status == "running" for r in runs.values())
+    failed = next(
+        (
+            r
+            for r in runs.values()
+            if r and r.status == "failed" and r.finished_at and r.finished_at >= business.updated_at
+        ),
+        None,
+    )
+    groups = (
+        [
+            {
+                "name": g["name"],
+                "state": objects.get(f"{g['key']}:ad").last_state if objects.get(f"{g['key']}:ad") else {},
+            }
+            for g in business.plans.filter(status__in=["created", "launched"]).first().snapshot["groups"]
+        ]
+        if business.plans.filter(status__in=["created", "launched"]).exists()
+        else []
+    )
+    context = {
+        "business": business,
+        "state": state,
+        "campaign_id": objects["campaign"].platform_id if "campaign" in objects else "",
+        "status_text": CAMPAIGN_STATUS.get(state.get("Status"), ""),
+        "paused": state.get("State") == "SUSPENDED",
+        "groups": [{**g, "label": AD_STATUS.get(g["state"].get("Status"), "—")} for g in groups],
+        "changes": [(c, explain(c)) for c in business.changes.all()[:20]],
+        "busy": busy,
+        "failed": failed,
+        "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
+        "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
+    }
+    template = "campaigns/_status.html" if request.htmx else "campaigns/campaign.html"
+    return render(request, template, context)
+
+
+@login_required
+@require_POST
+def action(request, pk: int, name: str):
+    business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    if name not in ("launch", "pause", "resume", "budget"):
+        return redirect("business_campaign", pk=pk)
+    params = {}
+    if name == "budget":
+        try:
+            budget = Decimal(request.POST.get("budget", "").replace(" ", ""))
+            end = date.fromisoformat(request.POST.get("end", business.ad_settings["end"]))
+        except (InvalidOperation, ValueError):
+            messages.error(request, "Проверьте сумму и дату.")
+            return redirect("business_campaign", pk=pk)
+        days = (end - date.fromisoformat(business.ad_settings["start"])).days + 1
+        minimum = max(ad_settings.MIN_PERIOD_BUDGET, ad_settings.MIN_DAILY_BUDGET * days)
+        if budget < minimum or not 1 <= days <= ad_settings.MAX_DAYS:
+            messages.error(
+                request, f"Минимальный бюджет на этот срок — {minimum:.0f} ₽, срок — до {ad_settings.MAX_DAYS} дней."
+            )
+            return redirect("business_campaign", pk=pk)
+        params = {"budget": str(budget.quantize(Decimal(1))), "end": end.isoformat()}
+    queue_action(business, name, **params)
+    return redirect("business_campaign", pk=pk)
+
+
+def _own(request, pk: int, *, stages) -> Business:
+    return get_object_or_404(Business, pk=pk, user=request.user, stage__in=stages)

@@ -10,6 +10,7 @@ class Business(models.Model):
         PARAMETERS = "parameters", "Параметры рекламы"
         ADS = "ads", "Готовим объявления"
         PREVIEW = "preview", "Предпросмотр"
+        CREATING = "creating", "Создаём в Директе"
         CREATED = "created", "Создано в Директе"
         LAUNCHED = "launched", "Запущено"
 

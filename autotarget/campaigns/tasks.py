@@ -1,3 +1,4 @@
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 
@@ -8,12 +9,14 @@ from procrastinate.contrib.django import app
 from autotarget import clients
 from autotarget.accounts import services as accounts
 from autotarget.businesses.models import Business
+from autotarget.engine.executor import Executor
 from autotarget.pipeline import ads, photos, semantics
 from autotarget.pipeline.research import usage_cost
 from autotarget.pipeline.runner import step
 
 from .models import AdDraft
 
+log = logging.getLogger(__name__)
 ADS_STEPS = ["ads", "photos", "keywords"]
 PARALLEL_ADS = 4
 
@@ -90,3 +93,102 @@ def _landing(service: dict | None, site_url: str) -> str:
     """The service's own page when the profile cites one, otherwise the home page."""
     source = (service or {}).get("source") or ""
     return source if source.startswith("http") else site_url
+
+
+# --- executor tasks: everything that writes to Direct runs here, never in a view ---------------------------------
+
+CREATE_STEPS = ["create"]
+
+
+def queue_create(business: Business, plan_id: int) -> None:
+    create_campaign.configure(queueing_lock=f"direct-{business.pk}").defer(business_id=business.pk, plan_id=plan_id)
+
+
+def queue_action(business: Business, action: str, **params) -> None:
+    campaign_action.configure(queueing_lock=f"direct-{business.pk}").defer(
+        business_id=business.pk, action=action, params=params
+    )
+
+
+@app.task(queue="direct")
+def create_campaign(business_id: int, plan_id: int) -> None:
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    plan = business.plans.get(pk=plan_id)
+    with step(business, "create", {"plan": plan.version}) as run:
+        campaign_id = _executor(business).create(plan)
+        run.result = {"campaign_id": campaign_id}
+    business.stage = Business.Stage.CREATED
+    business.save(update_fields=["stage", "updated_at"])
+    sync_status(business)
+
+
+@app.task(queue="direct")
+def campaign_action(business_id: int, action: str, params: dict) -> None:
+    """launch / pause / resume / budget — the owner's buttons on the campaign screen."""
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    executor = _executor(business)
+    with step(business, action, params):
+        if action == "launch":
+            executor.launch()
+            business.stage = Business.Stage.LAUNCHED
+            business.save(update_fields=["stage", "updated_at"])
+        elif action == "pause":
+            executor.pause()
+        elif action == "resume":
+            executor.resume()
+        elif action == "budget":
+            settings_ = business.ad_settings
+            executor.set_budget(params["budget"], settings_["start"], params["end"], before=settings_["budget"])
+            business.ad_settings = {**settings_, "budget": params["budget"], "end": params["end"]}
+            business.save(update_fields=["ad_settings", "updated_at"])
+    sync_status(business)
+
+
+@app.periodic(cron="*/10 * * * *")
+@app.task(queue="sync")
+def sync_all_statuses(timestamp: int) -> None:
+    """Moderation results and campaign state for every campaign in Direct, every 10 minutes."""
+    for business in Business.objects.filter(stage__in=[Business.Stage.CREATED, Business.Stage.LAUNCHED]):
+        try:
+            sync_status(business)
+        except Exception:  # one broken account must not stop the others
+            log.exception("status sync failed for business %s", business.pk)
+
+
+def sync_status(business: Business) -> None:
+    executor = _executor(business)
+    campaign = business.platform_objects.filter(kind="campaign").first()
+    if campaign is None:
+        return
+    direct = executor.direct
+    found = direct.call(
+        "campaigns",
+        "get",
+        {
+            "SelectionCriteria": {"Ids": [int(campaign.platform_id)]},
+            "FieldNames": ["Id", "State", "Status", "StatusClarification"],
+        },
+        version="v501",
+    ).result.get("Campaigns", [])
+    if found:
+        campaign.last_state = {k: found[0].get(k) for k in ("State", "Status", "StatusClarification")}
+        campaign.save(update_fields=["last_state", "updated_at"])
+    ads_ = business.platform_objects.filter(kind="ad")
+    by_id = {int(a.platform_id): a for a in ads_}
+    if by_id:
+        result = direct.call(
+            "ads",
+            "get",
+            {"SelectionCriteria": {"Ids": list(by_id)}, "FieldNames": ["Id", "State", "Status", "StatusClarification"]},
+            version="v501",
+        ).result.get("Ads", [])
+        for item in result:
+            obj = by_id.get(item["Id"])
+            if obj:
+                obj.last_state = {k: item.get(k) for k in ("State", "Status", "StatusClarification")}
+                obj.save(update_fields=["last_state", "updated_at"])
+
+
+def _executor(business: Business) -> Executor:
+    token = accounts.access_token(business.ad_account, clients.oauth_client())
+    return Executor(business, clients.direct_client(token), clients.site_crawler().fetch_bytes)

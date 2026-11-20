@@ -1,0 +1,30 @@
+<article id="status" {% if busy or not state or state.Status == "MODERATION" %}hx-get="{% url 'business_campaign' business.pk %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
+  <h3>Состояние</h3>
+  {% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}
+  {% if busy %}<p aria-busy="true">Передаём команду в Директ…</p>{% endif %}
+  {% if failed %}<p class="chip assumption">Не получилось: {{ failed.error }}</p>{% endif %}
+  {% if paused %}<p><strong>На паузе.</strong> Реклама не показывается, деньги не тратятся.</p>
+  {% else %}<p>{{ status_text|default:"Обновляем состояние из Директа…" }}</p>{% endif %}
+  {% if state.StatusClarification %}<p class="muted">Директ: {{ state.StatusClarification }}</p>{% endif %}
+
+  <ul class="progress-list">
+    {% for g in groups %}<li><span>{{ g.name|capfirst }}</span>
+      <span class="chip {% if g.state.Status == 'ACCEPTED' %}ok{% elif g.state.Status == 'REJECTED' %}assumption{% endif %}"
+            title="{{ g.state.StatusClarification }}">{{ g.label }}</span></li>{% endfor %}
+  </ul>
+
+  <div class="actions">
+    {% if business.stage == "created" %}
+      <form method="post" action="{% url 'business_action' business.pk 'launch' %}">{% csrf_token %}
+        <button {% if busy %}disabled{% endif %}>Запустить рекламу</button></form>
+      <span class="muted">Объявления уйдут на проверку Яндекса. Показы начнутся после одобрения, если на счёте Директа есть деньги.</span>
+    {% elif paused %}
+      <form method="post" action="{% url 'business_action' business.pk 'resume' %}">{% csrf_token %}
+        <button {% if busy %}disabled{% endif %}>Продолжить показ</button></form>
+    {% else %}
+      <form method="post" action="{% url 'business_action' business.pk 'pause' %}">{% csrf_token %}
+        <button class="secondary" {% if busy %}disabled{% endif %}>Поставить на паузу</button></form>
+    {% endif %}
+    <a href="https://direct.yandex.ru/dna/grid/campaigns" target="_blank" rel="noopener">Открыть в Директе</a>
+  </div>
+</article>

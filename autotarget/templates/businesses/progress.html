@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ business }}</h1>
-{% if business.stage == "semantics" %}
+{% if business.stage == "creating" %}
+  <p class="lead">Создаём рекламу в вашем кабинете Директа. Показы пока не начнутся — это черновик.</p>
+{% elif business.stage == "semantics" %}
   <p class="lead">Подбираем запросы, по которым вас будут находить, и считаем бюджет. Это займёт 2–4 минуты —
   страница обновится сама.</p>
 {% else %}

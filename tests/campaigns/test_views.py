@@ -1,0 +1,49 @@
+import pytest
+from django.urls import reverse
+from procrastinate.contrib.django.models import ProcrastinateJob
+
+from autotarget.businesses.models import Business
+from autotarget.campaigns.models import Plan, PlatformObject
+from tests.businesses.test_views import business, owner, with_params  # noqa: F401 — fixtures
+
+pytestmark = pytest.mark.django_db
+
+
+def test_create_freezes_plan_and_queues_executor(client, with_params):  # noqa: F811
+    with_params.stage = Business.Stage.PREVIEW
+    with_params.save()
+    response = client.post(reverse("business_create", args=[with_params.pk]))
+    assert response.url == reverse("business_detail", args=[with_params.pk])
+    with_params.refresh_from_db()
+    assert with_params.stage == Business.Stage.CREATING
+    plan = Plan.objects.get()
+    assert plan.version == 1 and plan.snapshot["campaign"]["budget"] == "30000" and "Покажем" in plan.summary
+    assert ProcrastinateJob.objects.filter(task_name__endswith="create_campaign").exists()
+
+
+def test_campaign_screen_and_actions(client, with_params):  # noqa: F811
+    with_params.stage = Business.Stage.CREATED
+    with_params.save()
+    PlatformObject.objects.create(
+        business=with_params,
+        kind="campaign",
+        local_key="campaign",
+        platform_id="716",
+        last_state={"Status": "DRAFT", "State": "OFF"},
+    )
+    page = client.get(reverse("business_campaign", args=[with_params.pk])).content.decode()
+    assert "кампания № 716" in page and "Запустить рекламу" in page and "Черновик" in page
+
+    client.post(reverse("business_action", args=[with_params.pk, "launch"]))
+    assert ProcrastinateJob.objects.filter(task_name__endswith="campaign_action", args__action="launch").exists()
+
+
+def test_budget_below_direct_minimum_is_refused(client, with_params):  # noqa: F811
+    with_params.stage = Business.Stage.LAUNCHED
+    with_params.save()
+    client.post(reverse("business_action", args=[with_params.pk, "budget"]), {"budget": "100", "end": "2030-01-30"})
+    assert not ProcrastinateJob.objects.filter(task_name__endswith="campaign_action").exists()
+
+
+def test_campaign_screen_is_closed_before_creation(client, with_params):  # noqa: F811
+    assert client.get(reverse("business_campaign", args=[with_params.pk])).status_code == 404

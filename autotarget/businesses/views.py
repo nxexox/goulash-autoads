@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from autotarget.campaigns.models import AdDraft
-from autotarget.campaigns.tasks import ADS_STEPS, queue_ads
+from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads
 from autotarget.pipeline import ads, plan, semantics
 from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics.models import NegativeKeyword
@@ -34,11 +34,13 @@ STEP_TITLES = {
     "ads": "Пишем объявления и проверяем их",
     "photos": "Подбираем фото с вашего сайта",
     "keywords": "Убираем повторы в запросах",
+    "create": "Создаём кампанию, группы, запросы и объявления в Директе",
 }
 RUNNING_STAGES = {
     Business.Stage.COLLECTING: RESEARCH_STEPS,
     Business.Stage.SEMANTICS: SEMANTICS_STEPS,
     Business.Stage.ADS: ADS_STEPS,
+    Business.Stage.CREATING: CREATE_STEPS,
 }
 RETRY = {
     Business.Stage.COLLECTING: queue_research,
@@ -77,6 +79,8 @@ def business_detail(request, pk: int):
         return redirect("business_params", pk=pk)
     if business.stage == Business.Stage.PREVIEW:
         return redirect("business_preview", pk=pk)
+    if business.stage in (Business.Stage.CREATED, Business.Stage.LAUNCHED):
+        return redirect("business_campaign", pk=pk)
     return render(request, "businesses/next_stage.html", {"business": business, "wizard_step": 3})
 
 
@@ -313,10 +317,14 @@ def _own(request, pk: int) -> Business:
 
 def _progress_context(business: Business) -> dict:
     runs = latest_runs(business, RUNNING_STAGES.get(business.stage, RESEARCH_STEPS))
-    failed = any(run and run.status == StepRun.Status.FAILED for run in runs.values())
+    failed_run = next((run for run in runs.values() if run and run.status == StepRun.Status.FAILED), None)
+    failed = failed_run is not None
     return {
         "business": business,
         "steps": [(STEP_TITLES[name], run) for name, run in runs.items()],
         "failed": failed,
-        "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3}.get(business.stage, 1),
+        "error": failed_run.error if failed_run else "",
+        "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3, Business.Stage.CREATING: 3}.get(
+            business.stage, 1
+        ),
     }

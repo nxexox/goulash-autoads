@@ -151,10 +151,13 @@ def expand(seeds: list[tuple[str, str]], regions: list[int], wordstat: WordstatC
     Wordstat "associations" drift off topic (а seed «укладки» brings «понятно»), so only those sharing a word
     with the seed are kept."""
     found: dict[str, Candidate] = {}
-    for seed, _service in seeds:
-        top = cached(
-            "wordstat", [seed, sorted(regions)], WORDSTAT_TTL, lambda seed=seed: _top_requests(wordstat, seed, regions)
-        )
+    for original, _service in seeds:
+        for seed in broader(original):  # a niche seed nobody types gets shortened until people search it
+            top = cached(
+                "wordstat", [seed, sorted(regions)], WORDSTAT_TTL, lambda s=seed: _top_requests(wordstat, s, regions)
+            )
+            if top["results"]:
+                break
         seed_words = words_of(seed)
         related = [a for a in top["associations"] if words_of(a["phrase"]) & seed_words]
         for item in top["results"] + related:
@@ -162,6 +165,12 @@ def expand(seeds: list[tuple[str, str]], regions: list[int], wordstat: WordstatC
             if phrase and phrase not in found:
                 found[phrase] = Candidate(phrase, int(item["count"]), seed)
     return sorted(found.values(), key=lambda c: -c.count)
+
+
+def broader(seed: str) -> list[str]:
+    """«прием донатов на стрим telegram» → … → «прием донатов»: drop words from the end, keep at least two."""
+    words = seed.split()
+    return [" ".join(words[:n]) for n in range(len(words), 1, -1)] or [seed]
 
 
 def prefilter(candidates: list[Candidate]) -> tuple[list[Candidate], list[Judged]]:

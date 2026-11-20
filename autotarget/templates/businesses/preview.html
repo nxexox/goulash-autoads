@@ -63,10 +63,15 @@
   </fieldset>
   {% endif %}
 
-  <div class="actions">
-    <button type="submit" class="secondary">Сохранить правки</button>
-    <button type="button" disabled title="Подключается на следующем этапе">Создать рекламу в Директе</button>
-  </div>
-  <p class="hint">Создание не запускает показы: сначала вы увидите кампанию в Директе, а запуск — отдельной кнопкой.</p>
+  <button type="submit" class="secondary outline">Сохранить правки</button>
 </form>
+
+<article>
+  <form method="post" action="{% url 'business_create' business.pk %}">
+    {% csrf_token %}
+    <button type="submit">Создать рекламу в Директе</button>
+  </form>
+  <p class="hint">Создание не запускает показы: кампания появится в вашем кабинете как черновик, а запуск —
+    отдельной кнопкой на следующем экране. Сохраните правки перед созданием.</p>
+</article>
 {% endblock %}
