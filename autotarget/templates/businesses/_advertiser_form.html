@@ -1,0 +1,13 @@
+<form method="post" action="{% url 'business_advertiser' business.pk %}">
+  {% csrf_token %}
+  <fieldset>
+    {% for key, item in advertiser_types.items %}
+      <label><input type="radio" name="kind" value="{{ key }}" {% if advertiser.kind == key %}checked{% endif %} required> {{ item.1 }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="grid">
+    <label>ИНН <input type="text" name="inn" inputmode="numeric" maxlength="12" value="{{ advertiser.inn|default:'' }}" required></label>
+    <label>Название организации или ФИО <input type="text" name="name" value="{{ advertiser.name|default:'' }}" required></label>
+  </div>
+  <button type="submit" class="secondary">Сохранить и передать в Директ</button>
+</form>

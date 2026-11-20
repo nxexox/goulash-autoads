@@ -66,10 +66,24 @@
   <button type="submit" class="secondary outline">Сохранить правки</button>
 </form>
 
+<article id="advertiser">
+  <h3>Данные для маркировки рекламы</h3>
+  <p class="hint">По закону реклама в интернете маркируется: Яндекс сам добавит пометку «Реклама» и передаст сведения
+    в реестр. Для этого нужно указать, кто рекламодатель. Деньги и договоры здесь ни при чём.</p>
+  {% if advertiser %}
+    <p class="chip ok">Указано: {{ advertiser.name }}, ИНН {{ advertiser.inn }}</p>
+    {% if advertiser.kind == "physical" %}<p class="hint">Для физического лица Яндекс просит ещё телефон — добавьте его в
+      Директе: меню слева → ваш логин → «Данные рекламодателя».</p>{% endif %}
+    <details><summary>Изменить</summary>{% include "businesses/_advertiser_form.html" %}</details>
+  {% else %}
+    {% include "businesses/_advertiser_form.html" %}
+  {% endif %}
+</article>
+
 <article>
   <form method="post" action="{% url 'business_create' business.pk %}">
     {% csrf_token %}
-    <button type="submit">Создать рекламу в Директе</button>
+    <button type="submit" {% if not advertiser %}disabled title="Сначала укажите данные для маркировки"{% endif %}>Создать рекламу в Директе</button>
   </form>
   <p class="hint">Создание не запускает показы: кампания появится в вашем кабинете как черновик, а запуск —
     отдельной кнопкой на следующем экране. Сохраните правки перед созданием.</p>

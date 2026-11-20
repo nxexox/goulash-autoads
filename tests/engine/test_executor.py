@@ -220,3 +220,12 @@ def test_update_ads_resends_edited_ads_to_moderation_when_launched(business, pla
     ex.update_ads({ad_id: {"titles": ["Маникюр от 1000 ₽"], "texts": ["Запишитесь сегодня"]}})
     ad = direct.store["ads"][ad_id]
     assert ad["ResponsiveAd"]["Titles"] == ["Маникюр от 1000 ₽"] and ad["Status"] == "MODERATION"
+
+
+def test_advertiser_data_round_trip(business, plan):
+    direct = FakeDirect()
+    ex = executor(business, direct)
+    ex.set_advertiser("INDIVIDUAL", "500100732259", "ИП Иванов")
+    client = ex.advertiser()
+    assert client["TinInfo"] == {"TinType": "INDIVIDUAL", "Tin": "500100732259"}
+    assert ChangeLog.objects.get().reason_code == "owner_advertiser"

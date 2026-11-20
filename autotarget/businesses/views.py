@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import HttpResponse
@@ -13,8 +14,8 @@ from django.views.decorators.http import require_POST
 
 from autotarget.accounts.tasks import setup_tracking
 from autotarget.campaigns.models import AdDraft
-from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads
-from autotarget.pipeline import ads, plan, semantics
+from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads, queue_create, set_advertiser
+from autotarget.pipeline import ads, marking, plan, semantics
 from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics import services as negative_words
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
@@ -47,6 +48,7 @@ RETRY = {
     Business.Stage.COLLECTING: queue_research,
     Business.Stage.SEMANTICS: queue_semantics,
     Business.Stage.ADS: queue_ads,
+    Business.Stage.CREATING: lambda business: queue_create(business, business.plans.order_by("-version").first().pk),
 }
 
 
@@ -100,7 +102,9 @@ def business_progress(request, pk: int):
 @require_POST
 def business_retry(request, pk: int):
     business = _own(request, pk)
-    RETRY.get(business.stage, queue_research)(business)
+    retry = RETRY.get(business.stage)
+    if retry:
+        retry(business)
     return redirect("business_detail", pk=pk)
 
 
@@ -227,6 +231,8 @@ def business_preview(request, pk: int):
             "drafts": drafts,
             "errors": errors,
             "limits": {"title": ads.TITLE_MAX, "text": ads.TEXT_MAX, "callout": ads.CALLOUT_MAX},
+            "advertiser": business.ad_settings.get("advertiser"),
+            "advertiser_types": marking.TYPES,
             "wizard_step": 3,
         },
     )
@@ -294,6 +300,23 @@ def _groups_context(business, clusters, settings) -> dict:
         "recommended": semantics.round_budget(selection.recommended),
         "days": ad_settings.days(settings),
     }
+
+
+@login_required
+@require_POST
+def business_advertiser(request, pk: int):
+    """Advertiser data for marking; validated here, sent to Direct by the worker."""
+    business = _own(request, pk)
+    advertiser, errors = marking.validate(
+        request.POST.get("kind", ""), request.POST.get("inn", ""), request.POST.get("name", "")
+    )
+    if errors:
+        for error in errors:
+            messages.error(request, error)
+    else:
+        set_advertiser.defer(business_id=business.pk, kind=advertiser.kind, inn=advertiser.inn, name=advertiser.name)
+        messages.info(request, "Передаём данные в Директ.")
+    return redirect("business_preview", pk=pk)
 
 
 @login_required

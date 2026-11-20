@@ -222,6 +222,37 @@ class Executor:
             after={"budget": str(budget), "end": end},
         )
 
+    def advertiser(self) -> dict:
+        """The account's advertiser data as Direct has it (for marking)."""
+        found = self.direct.call(
+            "clients",
+            "get",
+            {
+                "FieldNames": ["Login"],
+                "TinInfoFieldNames": ["TinType", "Tin"],
+                "OrganizationFieldNames": ["Name"],
+            },
+        ).result.get("Clients", [])
+        return found[0] if found else {}
+
+    def set_advertiser(self, tin_type: str, inn: str, name: str) -> None:
+        result = self.direct.call(
+            "clients",
+            "update",
+            {
+                "Clients": [
+                    {
+                        "TinInfo": {"TinType": tin_type, "Tin": inn},
+                        "ErirAttributes": {"Organization": {"Name": name}},
+                    }
+                ]
+            },
+        ).result
+        _raise_item_errors(result, "Данные рекламодателя", key="UpdateResults")
+        log_change(
+            self.business, "advertiser", reason_code="owner_advertiser", actor="user", reason_params={"name": name}
+        )
+
     def update_settings(self, old: dict, new: dict, negatives: list[str]) -> list[str]:
         """Applies the owner's changes; returns what changed in plain words (for the log)."""
         changed = []

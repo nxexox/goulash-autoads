@@ -31,6 +31,8 @@ class FakeLlm:
 
 class FakeDirect:
     def call(self, service, method, params, version="v5"):
+        if service == "clients":
+            return DirectResponse({"Clients": [{"Login": "o"}]}, None, None)
         return DirectResponse({"Add": [{"Keyword": k["Keyword"]} for k in params["Keywords"]]}, None, None)
 
 

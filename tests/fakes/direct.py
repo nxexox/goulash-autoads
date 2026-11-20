@@ -114,6 +114,13 @@ class FakeDirect:
             ad["Status"] = "DRAFT"  # an edited ad needs moderation again
         return {"UpdateResults": [{"Id": i["Id"]} for i in p["Ads"]]}
 
+    def _clients_update(self, p):
+        self.store["client"][0] = {**self.store["client"].get(0, {}), **p["Clients"][0]}
+        return {"UpdateResults": [{"ClientId": 1}]}
+
+    def _clients_get(self, p):
+        return {"Clients": [{"Login": "o", **self.store["client"].get(0, {})}]}
+
     # --- reads ------------------------------------------------------------------------------------------------
 
     def _campaigns_get(self, p):

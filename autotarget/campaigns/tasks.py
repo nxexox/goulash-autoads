@@ -10,7 +10,7 @@ from autotarget import clients
 from autotarget.accounts import services as accounts
 from autotarget.businesses.models import Business
 from autotarget.engine.executor import Executor
-from autotarget.pipeline import ads, photos, semantics
+from autotarget.pipeline import ads, marking, photos, semantics
 from autotarget.pipeline.research import usage_cost
 from autotarget.pipeline.runner import step
 from autotarget.semantics.services import replace_negatives
@@ -88,6 +88,7 @@ def ads_business(business_id: int) -> None:
         }
         business.stage = Business.Stage.PREVIEW
         business.save(update_fields=["ad_settings", "stage", "updated_at"])
+    sync_advertiser(business_id=business.pk)  # marking data Direct already has — not asked twice
 
 
 def _landing(service: dict | None, site_url: str) -> str:
@@ -97,6 +98,30 @@ def _landing(service: dict | None, site_url: str) -> str:
 
 
 # --- executor tasks: everything that writes to Direct runs here, never in a view ---------------------------------
+
+
+@app.task(queue="direct")
+def sync_advertiser(business_id: int) -> None:
+    """Reads advertiser data from Direct into settings, so the preview knows whether to ask for it."""
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    found = marking.from_direct(executor_for(business).advertiser())
+    business.ad_settings = {
+        **business.ad_settings,
+        "advertiser": asdict(found) if found else None,
+        "advertiser_checked": True,
+    }
+    business.save(update_fields=["ad_settings", "updated_at"])
+
+
+@app.task(queue="direct")
+def set_advertiser(business_id: int, kind: str, inn: str, name: str) -> None:
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    advertiser = marking.Advertiser(kind, inn, name)
+    with step(business, "advertiser", {"inn": inn}):
+        executor_for(business).set_advertiser(advertiser.tin_type, inn, name)
+    business.ad_settings = {**business.ad_settings, "advertiser": asdict(advertiser), "advertiser_checked": True}
+    business.save(update_fields=["ad_settings", "updated_at"])
+
 
 CREATE_STEPS = ["create"]
 

@@ -258,3 +258,67 @@ def test_tracking_page_shows_code_until_metrika_sees_it(client, business):
     business.save()
     page = client.get(reverse("business_tracking", args=[business.pk])).content.decode()
     assert "код пока не найден" in page and "ym(5)" in page and "Tilda" in page
+
+
+@pytest.mark.django_db
+def test_create_is_disabled_until_advertiser_data_and_form_queues_update(client, with_params):
+    with_params.stage = Business.Stage.PREVIEW
+    with_params.save()
+    url = reverse("business_preview", args=[with_params.pk])
+    assert 'title="Сначала укажите данные для маркировки"' in client.get(url).content.decode()
+
+    client.post(reverse("business_advertiser", args=[with_params.pk]), {"kind": "legal", "inn": "123", "name": "ООО"})
+    assert not ProcrastinateJob.objects.filter(task_name__endswith="set_advertiser").exists()
+    client.post(
+        reverse("business_advertiser", args=[with_params.pk]),
+        {"kind": "legal", "inn": "7707083893", "name": "ООО Ромашка"},
+    )
+    job = ProcrastinateJob.objects.get(task_name__endswith="set_advertiser")
+    assert job.args == {"business_id": with_params.pk, "kind": "legal", "inn": "7707083893", "name": "ООО Ромашка"}
+
+    with_params.ad_settings = {
+        **with_params.ad_settings,
+        "advertiser": {"kind": "legal", "inn": "7707083893", "name": "ООО Ромашка"},
+    }
+    with_params.save()
+    page = client.get(url).content.decode()
+    assert "ООО Ромашка, ИНН 7707083893" in page and "Сначала укажите" not in page
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "stage,task",
+    [
+        ("collecting", "research_business"),
+        ("semantics", "semantics_business"),
+        ("ads", "ads_business"),
+        ("creating", "create_campaign"),
+    ],
+)
+def test_retry_repeats_the_step_that_failed(client, business, stage, task):
+    from datetime import date
+
+    from autotarget.campaigns.models import Plan
+
+    business.stage = stage
+    business.save()
+    Plan.objects.create(
+        business=business,
+        version=1,
+        snapshot={},
+        summary="",
+        budget_limit=1,
+        period_start=date(2030, 1, 1),
+        period_end=date(2030, 1, 2),
+    )
+    client.post(reverse("business_retry", args=[business.pk]))
+    assert list(ProcrastinateJob.objects.values_list("task_name", flat=True)) == [f"autotarget.{_module(task)}.{task}"]
+
+
+def _module(task):
+    return {
+        "research_business": "businesses.tasks",
+        "semantics_business": "semantics.tasks",
+        "ads_business": "campaigns.tasks",
+        "create_campaign": "campaigns.tasks",
+    }[task]
