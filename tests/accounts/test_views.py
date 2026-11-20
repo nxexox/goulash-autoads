@@ -77,3 +77,11 @@ def test_logout_requires_post(client):
     client.force_login(User.objects.create(username="owner"))
     assert client.get(reverse("logout")).status_code == 405
     assert client.post(reverse("logout")).url == reverse("login")
+
+
+def test_reconnect_banner_on_every_screen(client):
+    user = User.objects.create(username="owner")
+    AdAccount.objects.create(user=user, login="salon-owner", access_token="t", needs_reconnect=True)
+    client.force_login(user)
+    page = client.get(reverse("business_list")).content.decode()
+    assert "Доступ к кабинету Директа <strong>salon-owner</strong> пропал" in page and "connect=1" in page

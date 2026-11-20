@@ -22,6 +22,7 @@ class AdAccount(models.Model):
     scopes = models.JSONField(default=list, blank=True)
     metrika = models.JSONField(default=list, blank=True, help_text="Counters with goals, synced in background")
     metrika_synced_at = models.DateTimeField(null=True, blank=True)
+    needs_reconnect = models.BooleanField(default=False, help_text="Yandex refused the token: owner must sign in again")
     connected_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -24,6 +24,13 @@
   </header>
   <main class="container">
     {% if wizard_step %}{% include "businesses/_stepper.html" %}{% endif %}
+    {% for account in reconnect_accounts %}
+      <article role="alert" class="rejected">
+        Доступ к кабинету Директа <strong>{{ account.login }}</strong> пропал — Яндекс больше не принимает наше
+        разрешение (например, его отозвали или сменили пароль). Реклама продолжит идти, но мы не можем ею управлять.
+        <a href="{% url 'yandex_start' %}?connect=1" role="button">Подключить заново</a>
+      </article>
+    {% endfor %}
     {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
     {% block content %}{% endblock %}
   </main>

@@ -59,3 +59,31 @@ def test_access_token_refreshes_only_near_expiry():
     assert services.access_token(account, oauth) == "fresh" and oauth.refreshed == ["r1"]
     account.refresh_from_db()
     assert account.access_token == "fresh" and account.refresh_token == "r1"  # kept when Yandex sends none
+
+
+def test_auth_errors_are_recognized():
+    from autotarget.core.http import ApiError
+    from autotarget.integrations.direct import DirectError
+
+    assert services.is_auth_error(DirectError("direct", "token", code=53))
+    assert services.is_auth_error(ApiError("metrika", "HTTP 403", status=403))
+    assert services.is_auth_error(ApiError("yandex-oauth", "bad", code="invalid_grant"))
+    assert not services.is_auth_error(DirectError("direct", "busy", code=506))
+    assert not services.is_auth_error(ValueError("x"))
+
+
+def test_failed_step_marks_account_and_new_sign_in_clears_it():
+    from autotarget.businesses.models import Business
+    from autotarget.integrations.direct import DirectError
+    from autotarget.pipeline.runner import step
+
+    user, account = services.sign_in(OWNER, tokens())
+    business = Business.objects.create(user=user, ad_account=account, site_url="https://x.ru/")
+    with pytest.raises(DirectError), step(business, "create", {}):
+        raise DirectError("direct", "Неверный OAuth-токен", code=53)
+    account.refresh_from_db()
+    assert account.needs_reconnect
+
+    services.sign_in(OWNER, tokens("new"))
+    account.refresh_from_db()
+    assert not account.needs_reconnect

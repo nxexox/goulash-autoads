@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 from django.utils import timezone
 
+from autotarget.accounts import services as accounts
 from autotarget.businesses.models import Business, StepRun
 
 log = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ def step(business: Business, name: str, inputs: dict):
         yield run
     except Exception as exc:
         log.exception("step %s failed for business %s", name, business.pk)
+        accounts.mark_if_unauthorized(business.ad_account_id, exc)
         run.status, run.error = StepRun.Status.FAILED, str(exc)[:2000]
         raise
     else:
