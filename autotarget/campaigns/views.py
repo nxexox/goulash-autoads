@@ -100,6 +100,9 @@ def campaign(request, pk: int):
         "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
     }
+    last_pause = business.changes.filter(action="pause").first()
+    if context["paused"] and last_pause and last_pause.reason_code == "budget_guard":
+        context["guard_reason"] = explain(last_pause)
     template = "campaigns/_status.html" if request.htmx else "campaigns/campaign.html"
     return render(request, template, context)
 

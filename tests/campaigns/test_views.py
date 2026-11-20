@@ -47,3 +47,22 @@ def test_budget_below_direct_minimum_is_refused(client, with_params):  # noqa: F
 
 def test_campaign_screen_is_closed_before_creation(client, with_params):  # noqa: F811
     assert client.get(reverse("business_campaign", args=[with_params.pk])).status_code == 404
+
+
+def test_guard_pause_is_explained_on_the_status(client, with_params):  # noqa: F811
+    from autotarget.campaigns.journal import log_change
+
+    with_params.stage = Business.Stage.LAUNCHED
+    with_params.save()
+    PlatformObject.objects.create(
+        business=with_params,
+        kind="campaign",
+        local_key="campaign",
+        platform_id="716",
+        last_state={"Status": "ACCEPTED", "State": "SUSPENDED"},
+    )
+    log_change(
+        with_params, "pause", reason_code="budget_guard", actor="system", reason_params={"spent": "280", "limit": "300"}
+    )
+    page = client.get(reverse("business_campaign", args=[with_params.pk])).content.decode()
+    assert "потрачено 280 ₽ из 300 ₽" in page and "увеличьте бюджет" in page

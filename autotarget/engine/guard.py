@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from django.conf import settings as django_settings
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -19,7 +20,6 @@ from autotarget.businesses.models import Business
 
 DIRECT_DAILY_OVERSPEND = Decimal("1.3")
 SAFETY = Decimal(2)
-FLOOR = Decimal(30)  # rubles
 
 
 @dataclass(frozen=True)
@@ -45,4 +45,5 @@ def check(business: Business, now=None) -> Verdict:
     days = Decimal((end - start).days + 1)
     by_today = today / hours_today * SAFETY
     by_share = limit / days * DIRECT_DAILY_OVERSPEND / 24 * SAFETY
-    return Verdict(spent, limit, max(by_today, by_share, FLOOR))
+    floor = Decimal(django_settings.GUARD_FLOOR_RUB)  # rubles; raised temporarily to rehearse a stop live
+    return Verdict(spent, limit, max(by_today, by_share, floor))

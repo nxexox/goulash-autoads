@@ -4,6 +4,8 @@
   {% if busy %}<p aria-busy="true">Передаём команду в Директ…</p>{% endif %}
   {% if failed %}<p class="chip assumption">Не получилось: {{ failed.error }}</p>{% endif %}
   {% if paused %}<p><strong>На паузе.</strong> Реклама не показывается, деньги не тратятся.</p>
+    {% if guard_reason %}<p class="chip assumption">{{ guard_reason }}</p>
+    <p class="hint">Чтобы продолжить, увеличьте бюджет или срок ниже — иначе сервис снова остановит рекламу у лимита.</p>{% endif %}
   {% else %}<p>{{ status_text|default:"Обновляем состояние из Директа…" }}</p>{% endif %}
   {% if state.StatusClarification %}<p class="muted">Директ: {{ state.StatusClarification }}</p>{% endif %}
 
