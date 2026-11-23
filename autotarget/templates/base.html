@@ -227,6 +227,40 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target.matches("[data-neg-input]")) { e.preventDefault(); negAdd(e.target.closest("[data-neg-editor]")); }
   });
+  // «why» hints: the service's reason while a setting is as suggested, «you changed it» + undo otherwise
+  function whyValue(form, field) {
+    var el = form.elements[field];
+    if (!el) return "";
+    if (el.type === "checkbox") return el.checked ? "on" : "";
+    return el.value || "";
+  }
+  function whyUpdate(scope) {
+    (scope || document).querySelectorAll("[data-why-field]").forEach(function (w) {
+      var form = w.closest("form");
+      if (!form) return;
+      var changed = whyValue(form, w.dataset.whyField) !== w.dataset.whyDefault;
+      w.querySelector(".why-auto").hidden = changed;
+      w.querySelector(".why-changed").hidden = !changed;
+      w.classList.toggle("is-changed", changed);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () { whyUpdate(); });
+  ["input", "change"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.form) whyUpdate(e.target.form); }); });
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-why-reset]");
+    if (!btn) return;
+    var w = btn.closest("[data-why-field]"), form = w.closest("form"), field = w.dataset.whyField, value = w.dataset.whyDefault;
+    var el = form.elements[field];
+    if (el.type === "checkbox") el.checked = value === "on";
+    else if (el instanceof RadioNodeList || el.length && el[0] && el[0].type === "radio") [].forEach.call(el, function (r) { r.checked = r.value === value; });
+    else el.value = value;
+    if (field === "region" && w.dataset.whyLabel) {  // the picker shows a label next to the hidden id
+      var combo = form.querySelector(".combo");
+      combo.querySelector("[name=region_name]").value = w.dataset.whyLabel;
+      combo.querySelector(".combo-input").value = w.dataset.whyLabel;
+    }
+    (el.length && el[0] ? el[0] : el).dispatchEvent(new Event("change", { bubbles: true }));
+  });
   // region picker: choose an option, close the list on outside click
   document.addEventListener("click", function (e) {
     var opt = e.target.closest(".combo-opt");

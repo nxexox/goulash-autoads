@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "pytest>=8", "pytest-django>=4.8"]
+eval = ["pymorphy3>=2", "pymorphy3-dicts-ru"]  # scripts/eval only
 probes = []
 
 [build-system]

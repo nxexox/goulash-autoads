@@ -71,7 +71,7 @@ def patient(llm, tries: int = 8):
                 FAILURES["schema"] = FAILURES.get("schema", 0) + 1
                 raise
             except ApiError as exc:
-                if "429" not in str(exc) or i == tries - 1:
+                if ("429" not in str(exc) and "transport error" not in str(exc)) or i == tries - 1:
                     raise
                 time.sleep(2 * (i + 1))
         return original(*a, **kw)

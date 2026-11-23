@@ -13,9 +13,10 @@ ap = argparse.ArgumentParser()
 ap.add_argument("runs", nargs="+")
 ap.add_argument("--out", required=True)
 ap.add_argument("--chunks", type=int, default=2)
+ap.add_argument("--tasks", default="ads_tasks.json")
 args = ap.parse_args()
 
-tasks = {t["task"]: t for t in load(DATA / "ads_tasks.json")}
+tasks = {t["task"]: t for t in load(DATA / args.tasks)}
 profiles = {b["id"]: b["profile"] for b in businesses()}
 
 

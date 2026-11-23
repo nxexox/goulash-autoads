@@ -33,7 +33,7 @@ def defaults(
     profile: dict, region_options: list[dict], metrika: list[dict], site_url: str, recommended: Decimal, today: date
 ) -> dict:
     start = today + timedelta(days=1)
-    return {
+    settings = {
         "regions": region_options[:1],
         "region_options": region_options,
         "placements": {
@@ -47,6 +47,21 @@ def defaults(
         "end": (start + timedelta(days=DEFAULT_DAYS - 1)).isoformat(),
         "excluded_groups": [],
     }
+    return remember_suggestion(settings)
+
+
+def remember_suggestion(settings: dict) -> dict:
+    """What the service suggested, so the page can tell «as we suggest» from «you changed it» later."""
+    goal = settings.get("goal")
+    settings["suggested"] = {
+        "region": str(settings["regions"][0]["id"]) if settings.get("regions") else "",
+        "network": "on" if settings["placements"].get("network") else "",
+        "maps": "on" if settings["placements"].get("maps") else "",
+        "schedule": settings["schedule"]["mode"],
+        "goal": f"{goal['counter_id']}:{goal['goal_id']}" if goal else "",
+        "goal_name": goal["name"] if goal else "",
+    }
+    return settings
 
 
 def pick_goal(metrika: list[dict], site_url: str, suggested: list[str]) -> dict | None:
@@ -147,46 +162,76 @@ GOAL_WORDS = {
 }
 
 
-def why(settings: dict, profile: dict) -> dict[str, str]:
-    """Why the service chose what is still at its default — one plain sentence per block (owner's changes: none)."""
-    reasons = {}
+def why(settings: dict, profile: dict) -> dict[str, dict]:
+    """Per setting the service chose: the value it suggests and two plain sentences — while the setting is as
+    suggested («Реклама на Картах выключена: …») and after the owner changed it («Вы включили … Мы советовали …»).
+    The page shows one of them and switches as the owner edits the form."""
+    reasons: dict[str, dict] = {}
+    suggested_values = settings.get("suggested") or {}
     city = (profile.get("city") or {}).get("text", "")
-    options, region = settings.get("region_options", []), (settings.get("regions") or [{}])[0]
-    if options and region.get("id") == options[0]["id"]:
-        if city and region.get("name", "").lower().startswith(city.lower()[:4]):
-            reasons["region"] = f"На сайте указан город {city} — показываем там, где вас могут найти и прийти."
+    area = (profile.get("service_area") or {}).get("text", "")
+    options = settings.get("region_options", [])
+    if options:
+        first = options[0]
+        if city and first["name"].lower().startswith(city.lower()[:4]):
+            because = f"на сайте указан город {city}, а клиенты ищут рядом с собой"
         elif city:
-            reasons["region"] = f"Город «{city}» не нашли в справочнике Яндекса — показываем шире."
+            because = f"город «{city}» не нашёлся в справочнике Яндекса, поэтому берём шире"
         else:
-            area = (profile.get("service_area") or {}).get("text", "")
-            reasons["region"] = (
-                "Город на сайте не указан"
-                + (f", а работаете вы так: {area}" if area else "")
-                + (" — показываем по всей России.")
-            )
+            because = "город на сайте не указан" + (f", а работаете вы так: {area}" if area else "")
+        reasons["region"] = {
+            "field": "region",
+            "default": suggested_values.get("region") or str(first["id"]),
+            "label": first["name"],
+            "auto": f"Показываем рекламу в регионе «{first['name']}»: {because}.",
+            "changed": f"Вы выбрали другой регион. Мы советовали «{first['name']}»: {because}.",
+        }
     photos = len(profile.get("photos") or [])
-    if settings.get("placements", {}).get("network") == (photos >= MIN_PHOTOS_FOR_NETWORK):
-        reasons["network"] = (
-            f"Включили: на сайте нашли {photos} фото, а на сайтах и в приложениях объявления показываются с картинкой."
-            if photos >= MIN_PHOTOS_FOR_NETWORK
-            else f"Выключили: на сайте нашли {photos} фото, а нужно хотя бы {MIN_PHOTOS_FOR_NETWORK} — "
-            "без картинок там не показывают."
-        )
-    has_address = bool(profile.get("address"))
-    if settings.get("placements", {}).get("maps") == has_address:
-        reasons["maps"] = (
-            "Включили: на сайте есть адрес — Карты приводят людей, которые рядом."
-            if has_address
-            else "Выключили: адреса на сайте нет, на Картах вас не найти."
-        )
-    if settings.get("schedule", {}).get("mode") != "hours":
-        reasons["schedule"] = (
-            "Круглосуточно по умолчанию: ночью клики дешевле. Если звонки берёте только днём — поставьте часы."
-        )
+    enough = photos >= MIN_PHOTOS_FOR_NETWORK
+    reasons["network"] = {
+        "field": "network",
+        "default": "on" if enough else "",
+        "auto": f"Реклама на сайтах и в приложениях включена: на сайте нашли {photos} фото, а там объявление "
+        "показывается с картинкой."
+        if enough
+        else f"Реклама на сайтах и в приложениях выключена: на сайте нашли {photos} фото, а без картинок там "
+        "не показывают.",
+        "changed": "Вы выключили рекламу на сайтах и в приложениях — она будет только в поиске. Мы советовали "
+        f"включить: на сайте есть {photos} фото."
+        if enough
+        else "Вы включили рекламу на сайтах и в приложениях. Мы советовали выключить: на сайте мало фото "
+        f"({photos}, нужно от {MIN_PHOTOS_FOR_NETWORK}) — добавьте их, иначе показов там не будет.",
+    }
+    address = (profile.get("address") or {}).get("text", "")
+    reasons["maps"] = {
+        "field": "maps",
+        "default": "on" if address else "",
+        "auto": f"Реклама на Яндекс Картах включена: на сайте есть адрес ({address}) — Карты приведут тех, кто рядом."
+        if address
+        else "Реклама на Яндекс Картах выключена: на сайте не нашли адрес, а на Картах реклама привязана к "
+        "точке на карте.",
+        "changed": "Вы выключили рекламу на Картах — люди рядом её не увидят. Мы советовали включить: на сайте "
+        "есть адрес."
+        if address
+        else "Вы включили рекламу на Картах. Мы советовали выключить: на сайте нет адреса — для показа нужна "
+        "организация с адресом в Яндекс Бизнесе.",
+    }
+    reasons["schedule"] = {
+        "field": "schedule",
+        "default": "always",
+        "auto": "Реклама показывается круглосуточно: так советуем по умолчанию — ночью клики дешевле. Если "
+        "звонки принимаете только днём, выберите часы.",
+        "changed": "Вы выбрали часы показа: ночью реклама показываться не будет. Это правильно, если ночью "
+        "клиентам некому ответить.",
+    }
     goal, suggested = settings.get("goal"), profile.get("suggested_goals") or []
     if goal and suggested:
-        reasons["goal"] = (
-            f"По описанию бизнеса клиенты обычно {GOAL_WORDS.get(suggested[0], 'обращаются')} — "
-            f"поэтому взяли цель «{goal_label(goal['name'])}»."
-        )
+        action = GOAL_WORDS.get(suggested[0], "обращаются")
+        label = goal_label(suggested_values.get("goal_name") or goal["name"])
+        reasons["goal"] = {
+            "field": "goal",
+            "default": suggested_values.get("goal") or f"{goal['counter_id']}:{goal['goal_id']}",
+            "auto": f"Результатом считаем «{label}»: по описанию бизнеса клиенты обычно {action}.",
+            "changed": f"Вы выбрали другую цель. Мы советовали «{label}»: по описанию бизнеса клиенты обычно {action}.",
+        }
     return reasons

@@ -98,7 +98,7 @@ def test_campaign_overview_summarizes_and_each_block_has_its_page(client, create
     ads = client.get(reverse("business_ads", args=[created.pk])).content.decode()
     assert 'name="ad-' in ads and "data-confirm" in ads
     settings = client.get(reverse("business_settings", args=[created.pk])).content.decode()
-    assert "плитки" in settings and "Почему так" in settings and "data-confirm" in settings
+    assert "плитки" in settings and "Вернуть как советовали" in settings and "data-confirm" in settings
 
 
 def test_journal_filters_by_who_and_text(client, created):

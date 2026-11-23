@@ -92,3 +92,22 @@ def test_period_must_end_after_it_starts():
 def test_goal_label_hides_metrika_prefix():
     assert ad_settings.goal_label("Автоцель: переход в мессенджер") == "Переход в мессенджер"
     assert ad_settings.goal_label("Отправка формы") == "Отправка формы"
+
+
+def test_why_says_what_is_set_and_why_and_what_it_was_after_a_change():
+    from autotarget.businesses import ad_settings as s
+
+    profile = {"photos": [], "address": None, "city": {"text": "Казань"}, "suggested_goals": []}
+    settings = s.remember_suggestion(
+        {
+            "regions": [{"id": 43, "name": "Казань"}],
+            "region_options": [{"id": 43, "name": "Казань"}, {"id": 225, "name": "Вся Россия"}],
+            "placements": {"network": False, "maps": False},
+            "schedule": {"mode": "always"},
+            "goal": None,
+        }
+    )
+    why = s.why(settings, profile)
+    assert why["maps"]["default"] == "" and why["maps"]["auto"].startswith("Реклама на Яндекс Картах выключена")
+    assert why["maps"]["changed"].startswith("Вы включили рекламу на Картах")
+    assert why["region"]["default"] == "43" and "Казань" in why["region"]["auto"]

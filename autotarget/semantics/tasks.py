@@ -133,7 +133,7 @@ def quick_settings(business: Business, profile: dict, metrika: list[dict]) -> di
         if actions
         else None  # «переходы на сайт»: clicks, no goal
     )
-    return settings_
+    return ad_settings.remember_suggestion(settings_)
 
 
 def _json(data: dict) -> dict:

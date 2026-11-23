@@ -1,0 +1,6 @@
+{# why the service suggests this setting; switches to «you changed it» as the owner edits (see base.html) #}
+{% if w %}<div class="why" data-why-field="{{ w.field }}" data-why-default="{{ w.default }}"{% if w.label %} data-why-label="{{ w.label }}"{% endif %}>
+  <svg class="i"><use href="#i-help"/></svg>
+  <span class="why-auto">{{ w.auto }}</span>
+  <span class="why-changed" hidden>{{ w.changed }} <button type="button" class="why-reset" data-why-reset>Вернуть как советовали</button></span>
+</div>{% endif %}

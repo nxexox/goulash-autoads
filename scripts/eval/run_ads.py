@@ -21,13 +21,14 @@ parser.add_argument("--name", required=True)
 parser.add_argument("--writer", default="yandexgpt-5.1")
 parser.add_argument("--judge", default="aliceai-llm-flash")
 parser.add_argument("--variant", default="")
+parser.add_argument("--tasks", default="ads_tasks.json", help="task file in eval/data")
 args = parser.parse_args()
 llm = patient(clients.llm_client())
 variant = importlib.import_module(f"variants.{args.variant}") if args.variant else None
 
 
 def tasks() -> list[dict]:
-    path = DATA / "ads_tasks.json"
+    path = DATA / args.tasks
     found = load(path)
     if found:
         return found

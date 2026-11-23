@@ -2,8 +2,8 @@
   <fieldset>
     {% include "_legend.html" with icon="target" title="Кому показывать" tip="Регион — где находится человек, когда ищет. Чем шире регион, тем больше показов, но дороже клик и меньше ваших клиентов. Местному бизнесу обычно хватает своего города." %}
     {% include "_region_picker.html" with current=settings.regions.0 options=settings.region_options %}
+    {% include "_why.html" with w=why.region %}
     <p class="hint">Рекламу увидят люди, которые находятся в этом месте. Для салона или студии обычно хватает своего города.</p>
-    {% if why.region %}<p class="why"><svg class="i"><use href="#i-help"/></svg><span><b>Почему так:</b> {{ why.region }}</span></p>{% endif %}
   </fieldset>
 
   <fieldset>
@@ -11,11 +11,11 @@
     <label><input type="checkbox" checked disabled> В поиске Яндекса — тем, кто прямо сейчас ищет ваши услуги</label>
     <label><input type="checkbox" name="network" {% if settings.placements.network %}checked{% endif %}>
       На сайтах и в приложениях — с фото, чтобы о вас вспомнили</label>
+    {% include "_why.html" with w=why.network %}
     <label><input type="checkbox" name="maps" {% if settings.placements.maps %}checked{% endif %}>
       На Яндекс Картах — людям рядом с вами</label>
+    {% include "_why.html" with w=why.maps %}
     <p class="hint">Яндекс сам распределит деньги между этими местами туда, где обращения дешевле.</p>
-    {% if why.network %}<p class="why"><svg class="i"><use href="#i-help"/></svg><span><b>Почему так:</b> {{ why.network }}</span></p>{% endif %}
-    {% if why.maps %}<p class="why"><svg class="i"><use href="#i-help"/></svg><span><b>Почему так:</b> {{ why.maps }}</span></p>{% endif %}
   </fieldset>
 
   <fieldset>
@@ -24,7 +24,7 @@
     <label><input type="radio" name="schedule" value="hours" {% if settings.schedule.mode == "hours" %}checked{% endif %}>
       Только с <input type="number" name="hour_from" min="0" max="23" value="{{ settings.schedule.from }}" style="width:5rem;display:inline-block">
       до <input type="number" name="hour_to" min="1" max="24" value="{{ settings.schedule.to }}" style="width:5rem;display:inline-block"></label>
-    {% if why.schedule %}<p class="why"><svg class="i"><use href="#i-help"/></svg><span><b>Почему так:</b> {{ why.schedule }}</span></p>{% endif %}
+    {% include "_why.html" with w=why.schedule %}
   </fieldset>
 
   <fieldset>
@@ -33,9 +33,9 @@
       <select name="goal">
         {% for key, label in goal_choices %}<option value="{{ key }}" {% if key == goal_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
+      {% include "_why.html" with w=why.goal %}
       <p class="hint">Яндекс будет приводить людей, которые совершают это действие на вашем сайте. Его же мы покажем в статистике.
         <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}">Счётчик и цели</a></p>
-      {% if why.goal %}<p class="why"><svg class="i"><use href="#i-help"/></svg><span><b>Почему так:</b> {{ why.goal }}</span></p>{% endif %}
     {% else %}
       <article>
         <p>В Яндекс Метрике нет счётчика или целей для вашего сайта. Без них реклама приведёт посетителей, но мы не
