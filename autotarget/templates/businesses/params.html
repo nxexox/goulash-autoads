@@ -8,15 +8,17 @@
 
 {% for error in errors %}<article role="alert">{{ error }}</article>{% endfor %}
 
-<form method="post" id="params">
+{% include "businesses/_next.html" with now="Выбираете, где, когда и на какие услуги тратить бюджет" next="Напишем объявления — 1–3 минуты, потом проверите тексты" %}
+
+<form method="post" id="params" class="blocks">
   {% csrf_token %}
   {% include "businesses/_settings_fields.html" %}
 
-  <fieldset>
-    <legend>Сколько потратить</legend>
+  <fieldset class="money">
+    {% include "_legend.html" with icon="wallet" title="Сколько потратить" tip="Жёсткий потолок на весь срок. Сервис каждый час сверяет расход и заранее ставит паузу, если до лимита осталось мало. Сам сервис бюджет не повышает." %}
     <div class="grid">
       <label>Бюджет, ₽
-        <input type="number" name="budget" min="300" step="100" value="{{ settings.budget }}"
+        <input type="number" name="budget" min="300" step="100" value="{{ settings.budget }}" data-budget data-start="{{ settings.start }}"
                hx-post="{% url 'business_params_groups' business.pk %}" hx-trigger="input changed delay:400ms"
                hx-target="#groups" hx-include="#params" hx-swap="outerHTML">
       </label>
@@ -26,6 +28,7 @@
                hx-target="#groups" hx-include="#params" hx-swap="outerHTML">
       </label>
     </div>
+    <p class="hint" data-min-hint style="color:var(--text)"></p>
     <p class="hint">Реклама начнётся с {{ start_label }} и остановится, когда закончится бюджет или срок. Сумму
       можно уменьшить в любой момент. Деньги остаются на вашем счёте в Директе.</p>
   </fieldset>
@@ -33,7 +36,7 @@
   {% include "businesses/_groups.html" %}
 
   <fieldset>
-    <legend>По каким словам не показывать</legend>
+    {% include "_legend.html" with icon="minus" title="По каким словам не показывать" tip="Мы убрали запросы не по теме, например «обучение» или «бесплатно», чтобы не платить за случайные клики. После запуска каждый день добавляем новые по реальным запросам людей." %}
     <details>
       <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — посмотреть и поправить</summary>
       <p class="hint">Если запрос содержит такое слово (в любой форме), реклама не покажется. Одно слово на строку.</p>
@@ -42,7 +45,7 @@
   </fieldset>
 
   <div class="actions">
-    <button type="submit">Дальше — посмотреть объявления</button>
+    <button type="submit">Дальше: написать объявления <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
     <a href="{% url 'business_profile' business.pk %}" class="secondary">Вернуться к описанию</a>
   </div>
 </form>

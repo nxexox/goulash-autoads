@@ -80,3 +80,34 @@ def test_rerun_keeps_owner_negative_words(monkeypatch):
     NegativeKeyword.objects.create(business=business, phrase="бесплатно", source=NegativeKeyword.Source.USER)
     tasks.semantics_business(business_id=business.pk)
     assert business.negative_keywords.filter(phrase="бесплатно").exists()
+
+
+def test_quick_mode_takes_owner_budget_and_result_and_goes_on_to_ads(monkeypatch):
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    for name, fake in [
+        ("llm_client", FakeLlm),
+        ("wordstat_client", FakeWordstat),
+        ("direct_client", lambda token: FakeDirect()),
+        ("live4_client", lambda token: FakeLive4()),
+    ]:
+        monkeypatch.setattr(clients, name, fake)
+    user = User.objects.create(username="o")
+    metrika = [{"id": 1, "site": "nebo.salon", "goals": [{"id": 7, "type": "phone", "name": "Звонок"}]}]
+    AdAccount.objects.create(user=user, login="o", access_token="t", metrika=metrika)
+    business = Business.objects.create(
+        user=user,
+        site_url="https://nebo.salon/",
+        stage=Business.Stage.SEMANTICS,
+        mode=Business.Mode.AUTO,
+        brief={"city": "", "budget": "1500", "result": "visit"},
+    )
+    Profile.objects.create(business=business, version=1, data=PROFILE)
+
+    tasks.semantics_business(business_id=business.pk)
+
+    business.refresh_from_db()
+    assert business.stage == Business.Stage.ADS
+    assert business.ad_settings["budget"] == "1500" and business.ad_settings["goal"] is None  # visits: no goal
+    assert business.clusters.get().is_selected  # even a small budget keeps the best group
+    assert ProcrastinateJob.objects.filter(task_name__endswith="ads_business").exists()

@@ -1,6 +1,5 @@
 <article id="status" {% if busy or not state or state.Status == "MODERATION" %}hx-get="{% url 'business_campaign' business.pk %}" hx-trigger="every 4s" hx-swap="outerHTML"{% endif %}>
   <header><h3 style="margin:0">Состояние</h3></header>
-  {% for message in messages %}<p role="alert" class="card" style="margin-bottom:12px">{{ message }}</p>{% endfor %}
   {% if busy %}<p aria-busy="true">Передаём команду в Директ…</p>{% endif %}
   {% if failed %}<p class="chip bad" style="height:auto;padding:6px 12px;white-space:normal">Не получилось: {{ failed.error }}</p>{% endif %}
   {% if paused %}<p><strong>На паузе.</strong> Реклама не показывается, деньги не тратятся.</p>
@@ -19,14 +18,14 @@
 
   <div class="actions">
     {% if business.stage == "created" %}
-      <form method="post" action="{% url 'business_action' business.pk 'launch' %}">{% csrf_token %}
+      <form method="post" action="{% url 'business_action' business.pk 'launch' %}" data-confirm-title="Запустить рекламу?" data-confirm="Объявления уйдут на проверку Яндекса, после одобрения начнутся показы и списания со счёта Директа — не больше {{ business.ad_settings.budget }} ₽ до {{ end_label }}.">{% csrf_token %}
         <button class="lg" {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-play"/></svg>Запустить рекламу</button></form>
       <span class="muted">Объявления уйдут на проверку Яндекса. Показы начнутся после одобрения, если на счёте Директа есть деньги.</span>
     {% elif paused %}
-      <form method="post" action="{% url 'business_action' business.pk 'resume' %}">{% csrf_token %}
+      <form method="post" action="{% url 'business_action' business.pk 'resume' %}" data-confirm-title="Продолжить показ?" data-confirm="Реклама снова начнёт показываться и тратить деньги — не больше {{ business.ad_settings.budget }} ₽ до {{ end_label }}.">{% csrf_token %}
         <button {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-play"/></svg>Продолжить показ</button></form>
     {% else %}
-      <form method="post" action="{% url 'business_action' business.pk 'pause' %}">{% csrf_token %}
+      <form method="post" action="{% url 'business_action' business.pk 'pause' %}" data-confirm-title="Поставить на паузу?" data-confirm="Показы остановятся в течение нескольких минут, деньги перестанут тратиться. Продолжить можно в любой момент — настройки и статистика сохранятся.">{% csrf_token %}
         <button class="secondary" {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-pause"/></svg>Поставить на паузу</button></form>
     {% endif %}
   </div>

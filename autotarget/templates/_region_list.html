@@ -1,0 +1,2 @@
+{% for r in found %}<button type="button" role="option" class="combo-opt" data-id="{{ r.id }}" data-name="{{ r.name }}">{{ r.name }}</button>
+{% empty %}{% if query %}<div class="combo-empty">Ничего не нашли. Попробуйте название города целиком.</div>{% endif %}{% endfor %}

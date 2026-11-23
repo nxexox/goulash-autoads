@@ -1,0 +1,20 @@
+{# the last command sent to Direct: queued → what Direct accepted and reports now, or what went wrong #}
+<div id="action-result" {% if action.state == "run" %}hx-get="{% url 'business_action_status' business.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% for message in messages %}<div class="toast {% if message.level_tag == 'error' %}bad{% endif %}"><svg class="i"><use href="#i-alert"/></svg><div>{{ message }}</div></div>{% endfor %}
+  {% if action %}
+    <div class="toast {{ action.state }}" data-key="{{ action.key }}">
+      {% if action.state == "run" %}<span class="spin" style="width:16px;height:16px"></span>
+        <div><b>Отправляем в Директ: {{ action.label }}…</b><span>Обычно это занимает несколько секунд. Страницу можно не обновлять.</span></div>
+      {% elif action.state == "ok" %}<svg class="i"><use href="#i-check"/></svg>
+        <div><b>Директ принял: {{ action.label }}</b>
+          {% for text in action.changes %}<span>{{ text }}</span>{% endfor %}
+          {% if action.direct %}<span class="muted">Сейчас в Директе: {{ action.direct }}</span>{% endif %}
+          <small class="faint">{{ action.at|date:"H:i" }}</small></div>
+      {% else %}<svg class="i"><use href="#i-alert"/></svg>
+        <div><b>Директ не принял: {{ action.label }}</b><span>{{ action.error }}</span>
+          <span class="muted">В кампании ничего не изменилось. Попробуйте ещё раз или откройте кабинет Директа — там видно, что именно не принято.</span></div>
+      {% endif %}
+      {% if action.state != "run" %}<button type="button" class="ib" aria-label="Скрыть" onclick="this.parentNode.remove()">×</button>{% endif %}
+    </div>
+  {% endif %}
+</div>

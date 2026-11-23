@@ -2,38 +2,14 @@
 {% block messages %}{% endblock %}
 {% block stepper %}{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{% url 'business_list' %}">Кампании</a><svg class="i" style="width:14px"><use href="#i-chev"/></svg><span>{{ business }}</span></nav>
-<div class="head">
-  <div>
-    <div class="title-line"><h1>{{ business }}</h1><span class="chip dot {{ card.tone }}">{{ card.status|capfirst }}</span></div>
-    <p class="muted">{{ card.site }}{% if campaign_id %} · кампания № {{ campaign_id }} в Директе{% endif %} · до {{ end_label }}</p>
-  </div>
-  <a href="https://direct.yandex.ru/dna/grid/campaigns" target="_blank" rel="noopener" role="button" class="secondary">
-    Открыть в Директе <svg class="i" style="width:15px"><use href="#i-external"/></svg></a>
-</div>
-<nav class="tabs">
-  <a class="on" href="{% url 'business_campaign' business.pk %}">Обзор</a>
-  <a href="{% url 'business_results' business.pk %}">Результаты</a>
-  <a href="#ads">Объявления{% if rejected %}<span class="cnt">{{ rejected|length }}</span>{% endif %}</a>
-  <a href="#settings">Настройки</a>
-  <a href="#journal">Журнал</a>
-</nav>
-
-{% for ad in rejected %}
-  <article class="danger">
-    <div class="actions" style="justify-content:space-between">
-      <div><strong>Яндекс отклонил объявление «{{ ad.name|capfirst }}»</strong>
-        <p style="margin:4px 0 0">Причина: {{ ad.reason }}</p>
-        <p class="muted" style="margin:0">{{ ad.hint }}</p></div>
-      <a href="#ads" role="button" class="secondary sm">Исправить текст</a>
-    </div>
-  </article>
-{% endfor %}
+{% include "campaigns/_head.html" %}
+{% include "campaigns/_tabs.html" %}
+{% include "campaigns/_action.html" %}
+{% include "campaigns/_rejected.html" %}
 
 <div class="cols">
   <div>
     {% include "campaigns/_status.html" %}
-
     <article {% if period_over %}class="rejected"{% endif %}>
       <div class="muted" style="font-size:13px">Бюджет до {{ end_label }}</div>
       <div class="actions" style="align-items:baseline;gap:10px">
@@ -57,74 +33,49 @@
       </div>
       <details {% if period_over %}open{% endif %} style="margin-top:16px">
         <summary>{% if period_over %}Продлить рекламу{% else %}Изменить бюджет или срок{% endif %}</summary>
-        <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form">
+        <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form" data-confirm-title="Изменить бюджет в Директе?" data-confirm="Новая сумма и срок сразу уйдут в кампанию. Сторож будет следить уже за новым лимитом. Если новый бюджет меньше уже потраченного, реклама остановится.">
           {% csrf_token %}
-          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
+          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" data-budget data-start="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}">
           <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">
           <button type="submit" class="secondary">{% if period_over %}Продлить рекламу{% else %}Изменить бюджет{% endif %}</button>
         </form>
-        <p class="hint" style="margin-top:8px">Новую сумму передадим в Директ сразу. Уменьшить бюджет можно в любой момент.</p>
-      </details>
-    </article>
-
-    <article id="ads">
-      <header><h3 style="margin:0">Объявления</h3><span class="muted">{{ ads|length }}</span></header>
-      <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
-        Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
-      <form method="post" action="{% url 'business_save_ads' business.pk %}">
-        {% csrf_token %}
-        {% for ad in ads %}
-          <details {% if rejected %}open{% endif %}>
-            <summary>{{ ad.name|capfirst }} {% if ad.state.StatusClarification %}<small class="muted">· {{ ad.state.StatusClarification }}</small>{% endif %}</summary>
-            {% for title in ad.titles %}<input type="text" name="ad-{{ ad.ad_id }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">{% endfor %}
-            <input type="text" name="ad-{{ ad.ad_id }}-titles" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
-            {% for text in ad.texts %}<textarea name="ad-{{ ad.ad_id }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>{% endfor %}
-          </details>
-        {% endfor %}
-        <button type="submit" class="secondary">Сохранить тексты</button>
-      </form>
-    </article>
-
-    <article id="settings">
-      <details>
-        <summary><strong>Настройки рекламы</strong> <span class="muted">— регион, места и время показа, результат, слова-исключения</span></summary>
-        <form method="post" action="{% url 'business_save_settings' business.pk %}">
-          {% csrf_token %}
-          {% include "businesses/_settings_fields.html" %}
-          <fieldset>
-            <legend>По каким словам не показывать</legend>
-            <p class="hint">Одно слово или фраза на строку. Мы дописываем сюда слова сами, когда видим нецелевые запросы.</p>
-            <textarea name="negatives" rows="8">{{ negatives }}</textarea>
-          </fieldset>
-          <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
-          <button type="submit" class="secondary">Применить в Директе</button>
-        </form>
+        <p class="hint" data-min-hint style="margin-top:8px;color:var(--text)"></p>
+        <p class="hint" style="margin-top:4px">Новую сумму передадим в Директ сразу. Уменьшить бюджет можно в любой момент.</p>
       </details>
     </article>
   </div>
 
   <div>
-    <article id="journal">
-      <header><h3 style="margin:0">Что менялось</h3></header>
+    <article class="sum-card">
+      <header><h3>Объявления <span class="muted num">{{ ads|length }}</span></h3>
+        <a href="{% url 'business_ads' business.pk %}" class="more">Все <svg class="i"><use href="#i-chev"/></svg></a></header>
+      {% for ad in ads|slice:":2" %}
+        <div class="mini-ad">
+          <div class="serp-title">{{ ad.titles.0 }}</div>
+          <p>{{ ad.texts.0 }}</p>
+          <span class="chip {% if ad.state.Status == 'ACCEPTED' %}ok{% elif ad.state.Status == 'REJECTED' %}bad{% elif ad.state.Status == 'MODERATION' %}run{% endif %}">{{ ad.label }}</span>
+        </div>
+      {% empty %}<p class="muted">Объявлений пока нет.</p>{% endfor %}
+      {% if ads|length > 2 %}<p class="muted" style="margin:0">и ещё {{ ads|length|add:"-2" }}</p>{% endif %}
+      <a href="{% url 'business_ads' business.pk %}" role="button" class="secondary sm">Посмотреть и поправить тексты</a>
+    </article>
+
+    <article class="sum-card">
+      <header><h3>Настройки</h3>
+        <a href="{% url 'business_settings' business.pk %}" class="more">Изменить <svg class="i"><use href="#i-chev"/></svg></a></header>
+      <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+    </article>
+
+    <article class="sum-card">
+      <header><h3>Что менялось</h3>
+        <a href="{% url 'business_journal' business.pk %}" class="more">Вся история <svg class="i"><use href="#i-chev"/></svg></a></header>
       <ul class="feed">
-        {% for change, text in changes|slice:":6" %}
-          <li><span class="ic"><svg class="i" style="width:15px"><use href="{% if change.reason_code == 'budget_guard' %}#i-shield{% elif change.reason_code == 'loop_negatives' %}#i-minus{% elif change.reason_code == 'loop_sites' %}#i-globe{% elif change.reason_code == 'loop_keywords' %}#i-plus{% elif change.reason_code == 'owner_paused' %}#i-pause{% elif change.reason_code == 'owner_launched' or change.reason_code == 'owner_resumed' %}#i-play{% elif change.reason_code == 'owner_budget' or change.reason_code == 'owner_period' %}#i-wallet{% else %}#i-edit{% endif %}"/></svg></span>
-            <div>{{ text }}<small>{{ change.created_at|date:"d.m H:i" }} · {% if change.actor == "system" %}сервис{% else %}вы{% endif %}</small></div></li>
+        {% for change, text in changes|slice:":4" %}{% include "campaigns/_feed_item.html" %}
         {% empty %}<li class="muted">Пока ничего.</li>{% endfor %}
       </ul>
-      {% if changes|length > 6 %}<details style="margin-top:8px"><summary class="muted">Ещё {{ changes|length|add:"-6" }}</summary>
-      <ul class="feed">
-        {% for change, text in changes|slice:"6:" %}
-          <li><span class="ic"><svg class="i" style="width:15px"><use href="{% if change.reason_code == 'budget_guard' %}#i-shield{% elif change.reason_code == 'loop_negatives' %}#i-minus{% elif change.reason_code == 'loop_sites' %}#i-globe{% elif change.reason_code == 'loop_keywords' %}#i-plus{% elif change.reason_code == 'owner_paused' %}#i-pause{% elif change.reason_code == 'owner_launched' or change.reason_code == 'owner_resumed' %}#i-play{% elif change.reason_code == 'owner_budget' or change.reason_code == 'owner_period' %}#i-wallet{% else %}#i-edit{% endif %}"/></svg></span>
-            <div>{{ text }}<small>{{ change.created_at|date:"d.m H:i" }} · {% if change.actor == "system" %}сервис{% else %}вы{% endif %}</small></div></li>
-        {% endfor %}
-      </ul></details>{% endif %}
     </article>
-    <article>
-      <header><h3 style="margin:0">Что сейчас настроено</h3></header>
-      <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
-      <a href="{% url 'business_results' business.pk %}" role="button" class="secondary">Результаты: расход и обращения →</a>
-    </article>
+
+    <a href="{% url 'business_results' business.pk %}" role="button" class="secondary" style="width:100%">Результаты: расход и обращения по дням</a>
   </div>
 </div>
 {% endblock %}

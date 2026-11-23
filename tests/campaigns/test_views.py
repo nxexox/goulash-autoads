@@ -87,9 +87,44 @@ def created(with_params):  # noqa: F811
     return with_params
 
 
-def test_campaign_screen_offers_settings_and_ad_texts(client, created):
+def test_campaign_overview_summarizes_and_each_block_has_its_page(client, created):
     page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
-    assert "Настройки рекламы" in page and "Маникюр от 900 ₽" in page and "плитки" in page
+    assert "Маникюр от 900 ₽" in page and reverse("business_ads", args=[created.pk]) in page
+    assert (
+        reverse("business_settings", args=[created.pk]) in page
+        and reverse("business_journal", args=[created.pk]) in page
+    )
+    assert 'name="ad-' not in page  # editing lives on its own page
+    ads = client.get(reverse("business_ads", args=[created.pk])).content.decode()
+    assert 'name="ad-' in ads and "data-confirm" in ads
+    settings = client.get(reverse("business_settings", args=[created.pk])).content.decode()
+    assert "плитки" in settings and "Почему так" in settings and "data-confirm" in settings
+
+
+def test_journal_filters_by_who_and_text(client, created):
+    from autotarget.campaigns.models import ChangeLog
+
+    ChangeLog.objects.create(
+        business=created, action="pause", reason_code="owner_paused", actor="user", before={}, after={}
+    )
+    ChangeLog.objects.create(
+        business=created,
+        action="pause",
+        reason_code="budget_guard",
+        actor="system",
+        before={},
+        after={},
+        reason_params={"spent": "290", "limit": "300"},
+    )
+    url = reverse("business_journal", args=[created.pk])
+    assert client.get(url, {"who": "user"}).content.decode().count('class="ic"') == 1
+    assert "Ничего не нашли" in client.get(url, {"q": "нет такого текста"}).content.decode()
+
+
+def test_action_result_shows_queue_then_what_direct_accepted(client, created):
+    client.post(reverse("business_action", args=[created.pk, "pause"]))
+    status = client.get(reverse("business_action_status", args=[created.pk])).content.decode()
+    assert "Отправляем в Директ: пауза" in status
 
 
 def test_save_settings_queues_worker_with_new_settings(client, created):
@@ -128,7 +163,7 @@ def test_rejected_ad_is_explained_and_texts_open(client, created):
     PlatformObject.objects.filter(kind="ad").update(
         last_state={"Status": "REJECTED", "StatusClarification": "Сайт недоступен для проверки"}
     )
-    page = client.get(reverse("business_campaign", args=[created.pk])).content.decode()
+    page = client.get(reverse("business_ads", args=[created.pk])).content.decode()
     assert "Яндекс отклонил объявление «Маникюр»" in page and "Проверьте, что сайт открывается" in page
     assert "<details open>" in page
 

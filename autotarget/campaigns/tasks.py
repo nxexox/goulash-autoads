@@ -1,5 +1,5 @@
 import logging
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
 
 from django.conf import settings
@@ -20,6 +20,7 @@ from .models import AdDraft
 log = logging.getLogger(__name__)
 ADS_STEPS = ["ads", "photos", "keywords"]
 PARALLEL_ADS = 4
+QUICK_GROUPS = 8
 
 
 def queue_ads(business: Business) -> None:
@@ -32,6 +33,13 @@ def ads_business(business_id: int) -> None:
     business = Business.objects.select_related("ad_account").get(pk=business_id)
     profile = business.profiles.first().data
     clusters = list(business.clusters.filter(is_selected=True))
+    if business.mode == Business.Mode.AUTO:  # spare groups too: the budget can change on the last screen at once
+        spare = [
+            c
+            for c in business.clusters.filter(is_selected=False).order_by("-priority")
+            if int(c.forecast.get("clicks", 0)) >= semantics.MIN_GROUP_CLICKS
+        ]
+        clusters += spare[: max(0, QUICK_GROUPS - len(clusters))]
     services = {s["name"]: s for s in profile.get("services", [])}
     llm = clients.llm_client()
 
@@ -46,20 +54,22 @@ def ads_business(business_id: int) -> None:
                 settings.LLM_MODEL_FAST,
             )
 
+        # each draft is saved as soon as it is written, so the waiting screen fills its ad cards one by one
+        AdDraft.objects.filter(cluster__business=business).delete()
+        written = {}
         with ThreadPoolExecutor(PARALLEL_ADS) as pool:
-            results = list(pool.map(write, clusters))
+            futures = {pool.submit(write, c): c for c in clusters}
+            for future in as_completed(futures):
+                cluster, result = futures[future], future.result()
+                written[cluster.pk] = result
+                AdDraft.objects.create(
+                    cluster=cluster, titles=result.titles, texts=result.texts, judge_score=result.score
+                )
+        results = [written[c.pk] for c in clusters]
         pages = [(s.url, s.meta.get("title", "")) for s in business.sources.filter(kind="page")]
         extras, extras_usage = ads.write_extras(
             profile, pages, llm, settings.LLM_MODEL_FAST
         )  # 5.1 leaves callouts empty
-        with transaction.atomic():
-            AdDraft.objects.filter(cluster__business=business).delete()
-            AdDraft.objects.bulk_create(
-                [
-                    AdDraft(cluster=c, titles=r.titles, texts=r.texts, judge_score=r.score)
-                    for c, r in zip(clusters, results, strict=True)
-                ]
-            )
         run.result = {"scores": {c.name: r.score for c, r in zip(clusters, results, strict=True)}}
         run.cost = usage_cost(*[u for r in results for u in r.usage], extras_usage)
 

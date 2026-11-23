@@ -1,11 +1,12 @@
 """Wizard screens. Work happens in the worker; views only read state and enqueue steps (no external calls here)."""
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,13 +17,14 @@ from autotarget.accounts.services import current_account
 from autotarget.accounts.tasks import setup_tracking
 from autotarget.campaigns.models import AdDraft
 from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads, queue_create, set_advertiser
-from autotarget.pipeline import ads, marking, plan, semantics
+from autotarget.pipeline import ads, geo, marking, plan, semantics
 from autotarget.pipeline.runner import latest_runs, progress
 from autotarget.semantics import services as negative_words
+from autotarget.semantics.services import selection as group_selection
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
 
 from . import ad_settings, wizard
-from .forms import SiteForm
+from .forms import RESULTS, SiteForm
 from .models import Business, Profile, StepRun
 from .profile_form import ProfileEditor
 from .tasks import RESEARCH_STEPS, queue_research
@@ -180,7 +182,11 @@ def business_params(request, pk: int):
     settings, errors = business.ad_settings, []
     if request.method == "POST":
         settings, errors = ad_settings.parse(
-            request.POST, business.ad_settings, metrika, {c.pk: c.name for c in clusters}, timezone.localdate()
+            request.POST,
+            with_region(request.POST, business.ad_settings),
+            metrika,
+            {c.pk: c.name for c in clusters},
+            timezone.localdate(),
         )
         negatives = negative_words.parse_lines(request.POST.get("negatives", ""))
         if not errors:
@@ -189,7 +195,7 @@ def business_params(request, pk: int):
                 business.stage = Business.Stage.ADS
                 business.save(update_fields=["ad_settings", "stage", "updated_at"])
                 negative_words.replace_negatives(business, negatives)
-                selection = _selection(clusters, settings)
+                selection = group_selection(clusters, settings)
                 for c in clusters:
                     c.is_selected = c.name in selection.selected
                 business.clusters.bulk_update(clusters, ["is_selected"])
@@ -209,6 +215,7 @@ def business_params(request, pk: int):
             if settings.get("goal")
             else "",
             "negatives": negative_words.negatives_text(business),
+            "why": ad_settings.why(settings, _profile_data(business)),
             **_groups_context(business, clusters, settings),
         },
     )
@@ -222,7 +229,11 @@ def business_params_groups(request, pk: int):
     metrika = business.ad_account.metrika if business.ad_account else []
     clusters = list(business.clusters.order_by("-priority"))
     settings, _ = ad_settings.parse(
-        request.POST, business.ad_settings, metrika, {c.pk: c.name for c in clusters}, timezone.localdate()
+        request.POST,
+        with_region(request.POST, business.ad_settings),
+        metrika,
+        {c.pk: c.name for c in clusters},
+        timezone.localdate(),
     )
     return render(
         request, "businesses/_groups.html", {"business": business, **_groups_context(business, clusters, settings)}
@@ -259,8 +270,51 @@ def business_preview(request, pk: int):
             "advertiser": business.ad_settings.get("advertiser"),
             "advertiser_types": marking.TYPES,
             "wizard_step": 3,
+            "quick": business.mode == Business.Mode.AUTO,
+            "site": wizard.Card(business, "", "", "", None).site,
+            "results": [(k, title) for k, (title, _) in RESULTS.items()],
         },
     )
+
+
+@login_required
+@require_POST
+def business_quick(request, pk: int):
+    """Quick mode, last screen: region, budget, period and result; groups are re-picked among the written ads."""
+    business = _own(request, pk)
+    if business.stage != Business.Stage.PREVIEW:
+        return redirect("business_detail", pk=pk)
+    settings = dict(with_region(request.POST, business.ad_settings))
+    options = {str(r["id"]): r for r in settings.get("region_options", [])}
+    if request.POST.get("region") in options:
+        settings["regions"] = [options[request.POST["region"]]]
+    try:
+        budget = Decimal(request.POST.get("budget", "").replace(" ", ""))
+        end = date.fromisoformat(request.POST.get("end", ""))
+    except (InvalidOperation, ValueError):
+        messages.error(request, "Проверьте сумму и дату.")
+        return redirect("business_preview", pk=pk)
+    start = date.fromisoformat(settings["start"])
+    period = (end - start).days + 1
+    minimum = max(ad_settings.MIN_PERIOD_BUDGET, ad_settings.MIN_DAILY_BUDGET * period)
+    if not ad_settings.MIN_DAYS <= period <= ad_settings.MAX_DAYS or budget < minimum:
+        messages.error(
+            request, f"Минимальный бюджет на этот срок — {minimum:.0f} ₽, срок — до {ad_settings.MAX_DAYS} дней."
+        )
+        return redirect("business_preview", pk=pk)
+    settings.update(budget=str(budget.quantize(Decimal(1))), end=end.isoformat())
+    result = request.POST.get("result")
+    if result in RESULTS and result != business.brief.get("result"):
+        actions = RESULTS[result][1]
+        metrika = business.ad_account.metrika if business.ad_account else []
+        settings["goal"] = ad_settings.pick_goal(metrika, business.site_url, actions) if actions else None
+        business.brief = {**business.brief, "result": result}
+    written = business.clusters.filter(ad_drafts__is_enabled=True).exclude(keywords=[]).distinct()
+    with transaction.atomic():
+        business.ad_settings = settings
+        business.save(update_fields=["ad_settings", "brief", "updated_at"])
+        negative_words.select_groups(business, settings, at_least_one=True, among=written.order_by("-priority"))
+    return redirect("business_preview", pk=pk)
 
 
 def _save_preview(post, business: Business, drafts: list[AdDraft]) -> dict[str, str]:
@@ -288,23 +342,8 @@ def _save_preview(post, business: Business, drafts: list[AdDraft]) -> dict[str, 
     return {}
 
 
-def _selection(clusters, settings) -> semantics.Selection:
-    forecasts = [
-        semantics.GroupForecast(
-            **{**c.forecast, "budget": Decimal(c.forecast["budget"]), "budget_max": Decimal(c.forecast["budget_max"])}
-        )
-        for c in clusters
-    ]
-    return semantics.select(
-        forecasts,
-        Decimal(settings["budget"] or 0),
-        ad_settings.days(settings),
-        set(settings.get("excluded_groups", [])),
-    )
-
-
 def _groups_context(business, clusters, settings) -> dict:
-    selection = _selection(clusters, settings)
+    selection = group_selection(clusters, settings)
     scale = Decimal(ad_settings.days(settings)) / Decimal(30)
     rows = []
     for c in clusters:
@@ -368,6 +407,41 @@ def business_tracking(request, pk: int):
     return render(request, template, context)
 
 
+@login_required
+def region_search(request):
+    """HTMX: cities and regions of Russia by name; with an empty query — the suggestions for this business."""
+    query = request.GET.get("region_q", "").strip()
+    options = [
+        {"id": int(i), "name": n}
+        for i, _, n in (o.partition(":") for o in request.GET.get("options", "").split("|"))
+        if i.isdigit()
+    ]
+    dictionary = geo.dictionary()
+    found = geo.search(query, dictionary) if query and dictionary else []
+    if not query or (query and not dictionary):
+        found = [r for r in options if query.lower() in r["name"].lower()] if query else options
+    return render(request, "_region_list.html", {"found": found, "query": query})
+
+
+def with_region(post, settings: dict) -> dict:
+    """Settings whose options include the region picked by search, so the form parser accepts it."""
+    region_id = post.get("region", "")
+    known = {str(r["id"]) for r in settings.get("region_options", [])}
+    if not region_id.isdigit() or region_id in known:
+        return settings
+    dictionary = geo.dictionary() or []
+    region = geo.find(int(region_id), dictionary)
+    if region is None:
+        return settings
+    name = post.get("region_name") or region.name  # the label with its region, as the owner saw it
+    return {**settings, "region_options": [*settings.get("region_options", []), {"id": region.id, "name": name}]}
+
+
+def _profile_data(business: Business) -> dict:
+    profile = business.profiles.first()
+    return profile.data if profile else {}
+
+
 def _account_initial(request) -> dict:
     account = current_account(request)
     return {"ad_account": account} if account else {}
@@ -392,4 +466,41 @@ def _progress_context(business: Business) -> dict:
         "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3, Business.Stage.CREATING: 3}.get(
             business.stage, 1
         ),
+        **_ad_cards(business),
+    }
+
+
+AD_CARDS = 6
+
+
+def _ad_cards(business: Business) -> dict:
+    """What the waiting screen already knows about the future ads: blanks, then the services, then written ads."""
+    blanks = [{"key": f"blank-{i}", "state": "blank"} for i in range(3)]
+    if business.stage == Business.Stage.COLLECTING:
+        return {"cards": blanks, "cards_more": 0, "cards_ready": 0}
+    if business.stage == Business.Stage.SEMANTICS:
+        profile = business.profiles.first()
+        names = [s["name"] for s in (profile.data.get("services") or [])] if profile else []
+        cards = [{"key": f"s-{i}", "state": "named", "name": n} for i, n in enumerate(names[:AD_CARDS])]
+        return {"site": "", "cards": cards or blanks, "cards_more": max(0, len(names) - AD_CARDS), "cards_ready": 0}
+    clusters = (
+        business.clusters.filter(is_selected=True)
+        .annotate(n_queries=Count("queries"))
+        .order_by("-priority")
+        .prefetch_related("ad_drafts")
+    )
+    cards = []
+    for cluster in clusters:
+        draft = next((d for d in cluster.ad_drafts.all() if d.is_enabled), None)
+        card = {"key": f"c-{cluster.pk}", "state": "ready" if draft else "named", "name": cluster.name}
+        card["queries"] = cluster.n_queries
+        if draft:
+            card["title"], card["text"] = (draft.titles or [""])[0], (draft.texts or [""])[0]
+        cards.append(card)
+    return {
+        "site": business.site_url.removeprefix("https://").removeprefix("http://").removeprefix("www.").rstrip("/"),
+        "cards": cards[:AD_CARDS] or blanks,
+        "cards_more": max(0, len(cards) - AD_CARDS),
+        "cards_ready": sum(c["state"] == "ready" for c in cards),
+        "cards_total": len(cards),
     }

@@ -10,6 +10,7 @@
       </li>
     {% endfor %}
   </ul>
+  {% if not failed %}{% include "businesses/_ad_cards.html" %}{% endif %}
   {% if failed %}
     <div style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">
       <p>{% if business.stage == "creating" %}Директ не принял часть кампании: {{ error }}

@@ -1,0 +1,7 @@
+<nav class="tabs">
+  <a {% if tab == "overview" %}class="on"{% endif %} href="{% url 'business_campaign' business.pk %}">Обзор</a>
+  <a {% if tab == "results" %}class="on"{% endif %} href="{% url 'business_results' business.pk %}">Результаты</a>
+  <a {% if tab == "ads" %}class="on"{% endif %} href="{% url 'business_ads' business.pk %}">Объявления{% if rejected %}<span class="cnt">{{ rejected|length }}</span>{% endif %}</a>
+  <a {% if tab == "settings" %}class="on"{% endif %} href="{% url 'business_settings' business.pk %}">Настройки</a>
+  <a {% if tab == "journal" %}class="on"{% endif %} href="{% url 'business_journal' business.pk %}">Журнал</a>
+</nav>

@@ -18,8 +18,17 @@ class Business(models.Model):
     ad_account = models.ForeignKey(
         "accounts.AdAccount", on_delete=models.SET_NULL, null=True, blank=True, related_name="businesses"
     )
+
+    class Mode(models.TextChoices):
+        AUTO = "auto", "Быстрый"
+        EXPERT = "expert", "Эксперт"
+
     site_url = models.URLField()
     name = models.CharField(max_length=255, blank=True)
+    mode = models.CharField(max_length=8, choices=Mode, default=Mode.EXPERT)
+    brief = models.JSONField(
+        default=dict, blank=True, help_text="Quick mode answers: city, budget, result; the service chooses the rest"
+    )
     stage = models.CharField(max_length=16, choices=Stage, default=Stage.COLLECTING)
     is_demo = models.BooleanField(default=False, help_text="Statistics are demo data and marked so in the UI")
     ad_settings = models.JSONField(

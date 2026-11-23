@@ -1,0 +1,31 @@
+{% load wizard %}
+<section class="ad-cards" aria-label="Будущие объявления">
+  <div class="ad-cards-head">
+    <h3>{% if business.stage == "collecting" %}Здесь появятся ваши объявления
+      {% elif business.stage == "semantics" %}Подбираем запросы под ваши услуги
+      {% elif business.stage == "ads" %}Пишем объявления{% else %}Отправляем объявления в Директ{% endif %}</h3>
+    {% if cards_total %}<span class="muted num">готово {{ cards_ready }} из {{ cards_total }}</span>{% endif %}
+  </div>
+  {% for c in cards %}
+    <div class="ad-card" id="ad-{{ c.key }}" data-state="{{ c.state }}">
+      <div class="grp">
+        {% if c.state == "blank" %}<span class="sk" style="width:120px;height:10px;margin:0"></span>
+        {% else %}<span>{{ c.name|capfirst }}</span>{% if c.queries %}<span>· {{ c.queries|plural:"запрос,запроса,запросов" }}</span>{% endif %}{% endif %}
+        <span class="serp-label">Реклама</span>
+      </div>
+      {% if c.state == "ready" %}
+        <div class="body">
+          <div class="serp-title">{{ c.title }}</div>
+          <div class="serp-url">{{ site }}</div>
+          <p class="serp-text">{{ c.text }}</p>
+        </div>
+      {% else %}
+        <span class="sk t"></span>
+        <span class="sk u"></span>
+        <span class="sk x1"></span>
+        <span class="sk x2"></span>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if cards_more %}<p class="muted" style="margin:0">и ещё {{ cards_more|plural:"группа,группы,групп" }}</p>{% endif %}
+</section>

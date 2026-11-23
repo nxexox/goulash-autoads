@@ -95,12 +95,73 @@
   {% block auth %}{% endblock %}
 </div>
 {% endif %}
+<dialog id="confirm" class="confirm">
+  <form method="dialog">
+    <h3 id="confirm-title"></h3>
+    <p id="confirm-text"></p>
+    <div class="actions" style="justify-content:flex-end">
+      <button value="cancel" class="secondary">Отмена</button>
+      <button value="ok" id="confirm-ok">Да, отправить</button>
+    </div>
+  </form>
+</dialog>
 <script>
+  // forms that change something in Direct ask first and say what will happen
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.dataset || !form.dataset.confirm || form.dataset.confirmed) return;
+    e.preventDefault();
+    var dialog = document.getElementById("confirm");
+    document.getElementById("confirm-title").textContent = form.dataset.confirmTitle || "Отправить в Директ?";
+    document.getElementById("confirm-text").textContent = form.dataset.confirm;
+    var submitter = e.submitter;
+    dialog.onclose = function () {
+      if (dialog.returnValue !== "ok") return;
+      form.dataset.confirmed = "1";
+      form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+    };
+    dialog.showModal();
+  });
   function toggleTheme() {
     var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("theme", t); } catch (e) {}
   }
+  // budget fields: Direct wants at least 300 ₽ per period and 50 ₽ per day — say so before the server does
+  function budgetMin(input) {
+    var form = input.form, end = form && form.elements.end;
+    if (!end || !end.value || !input.dataset.start) return;
+    var days = Math.round((new Date(end.value) - new Date(input.dataset.start)) / 864e5) + 1;
+    if (!(days > 0)) return;
+    var min = Math.max(300, 50 * days);
+    input.min = min;
+    var hint = form.querySelector("[data-min-hint]");
+    if (hint) hint.textContent = "Минимум " + min.toLocaleString("ru-RU") + " ₽ на " + days + " дн.: Яндекс требует от 300 ₽ на срок и от 50 ₽ в день.";
+    input.setCustomValidity(input.value && +input.value < min ? "Минимум " + min.toLocaleString("ru-RU") + " ₽ на этот срок" : "");
+  }
+  function budgetFor(el) { return el.form && el.form.querySelector("[data-budget]"); }
+  ["input", "change"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var b = e.target.matches("[data-budget]") ? e.target : (e.target.name === "end" ? budgetFor(e.target) : null);
+      if (b) budgetMin(b);
+    });
+  });
+  document.addEventListener("DOMContentLoaded", function () { document.querySelectorAll("[data-budget]").forEach(budgetMin); });
+  // region picker: choose an option, close the list on outside click
+  document.addEventListener("click", function (e) {
+    var opt = e.target.closest(".combo-opt");
+    if (opt) {
+      var combo = opt.closest(".combo");
+      combo.querySelector("[name=region]").value = opt.dataset.id;
+      combo.querySelector("[name=region_name]").value = opt.dataset.name;
+      var input = combo.querySelector(".combo-input");
+      input.value = opt.dataset.name;
+      combo.querySelector(".combo-list").innerHTML = "";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    document.querySelectorAll(".combo-list").forEach(function (l) { if (!l.parentNode.contains(e.target)) l.innerHTML = ""; });
+  });
   // dropdowns: one open at a time, close on outside click or Esc
   document.addEventListener("click", function (e) {
     document.querySelectorAll("details.menu[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; });

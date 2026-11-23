@@ -1,0 +1,9 @@
+<nav class="crumbs"><a href="{% url 'business_list' %}">Кампании</a><svg class="i" style="width:14px"><use href="#i-chev"/></svg><span>{{ business }}</span></nav>
+<div class="head">
+  <div>
+    <div class="title-line"><h1>{{ business }}</h1><span class="chip dot {{ card.tone }}">{{ card.status|capfirst }}</span></div>
+    <p class="muted">{{ card.site }}{% if campaign_id %} · кампания № {{ campaign_id }} в Директе{% endif %} · до {{ end_label }}</p>
+  </div>
+  <a href="https://direct.yandex.ru/dna/grid/campaigns" target="_blank" rel="noopener" role="button" class="secondary">
+    Открыть в Директе <svg class="i" style="width:15px"><use href="#i-external"/></svg></a>
+</div>

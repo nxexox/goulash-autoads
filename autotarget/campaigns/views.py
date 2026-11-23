@@ -10,10 +10,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from autotarget.businesses import ad_settings, wizard
 from autotarget.businesses.models import Business
+from autotarget.businesses.views import with_region
 from autotarget.pipeline import ads as ad_rules
 from autotarget.pipeline import plan as plans
 from autotarget.pipeline.runner import latest_runs
@@ -64,9 +66,21 @@ def create(request, pk: int):
     return redirect("business_detail", pk=pk)
 
 
-@login_required
-def campaign(request, pk: int):
-    business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+ACTION_LABELS = {
+    "create": "создание кампании",
+    "launch": "запуск рекламы",
+    "pause": "пауза",
+    "resume": "продолжение показов",
+    "budget": "новый бюджет и срок",
+    "settings": "новые настройки",
+    "ads": "новые тексты объявлений",
+}
+FRESH_RESULT = timedelta(minutes=30)
+WHO = [("all", "Все"), ("system", "Сервис"), ("user", "Вы")]
+CAMPAIGN_STAGES = [Business.Stage.CREATED, Business.Stage.LAUNCHED]
+
+
+def _context(request, business: Business, tab: str) -> dict:
     objects = {o.local_key: o for o in business.platform_objects.filter(kind__in=["campaign", "ad"])}
     state = objects["campaign"].last_state if "campaign" in objects else {}
     runs = latest_runs(business, ACTIONS)
@@ -79,19 +93,23 @@ def campaign(request, pk: int):
         ),
         None,
     )
-    groups = (
-        [
-            {
-                "name": g["name"],
-                "state": objects.get(f"{g['key']}:ad").last_state if objects.get(f"{g['key']}:ad") else {},
-            }
-            for g in business.plans.filter(status__in=["created", "launched"]).first().snapshot["groups"]
-        ]
-        if business.plans.filter(status__in=["created", "launched"]).exists()
-        else []
-    )
+    current_plan = business.plans.filter(status__in=["created", "launched"]).first()
+    groups = [
+        {
+            "name": g["name"],
+            "state": objects.get(f"{g['key']}:ad").last_state if objects.get(f"{g['key']}:ad") else {},
+        }
+        for g in (current_plan.snapshot["groups"] if current_plan else [])
+    ]
+    settings_ = business.ad_settings
+    photos = [p["url"] for p in settings_.get("photos", [])] if settings_.get("placements", {}).get("network") else []
+    ads = _ads(business)
+    for i, ad in enumerate(ads):
+        ad["label"] = AD_STATUS.get(ad["state"].get("Status"), "—")
+        ad["photo"] = photos[i % len(photos)] if photos else ""
     context = {
         "business": business,
+        "tab": tab,
         "state": state,
         "campaign_id": objects["campaign"].platform_id if "campaign" in objects else "",
         "status_text": status_text(state),
@@ -100,29 +118,110 @@ def campaign(request, pk: int):
         "changes": [(c, explain(c)) for c in business.changes.all()[:20]],
         "busy": busy,
         "failed": failed,
-        "end_label": date.fromisoformat(business.ad_settings["end"]).strftime("%d.%m.%Y"),
+        "end_label": date.fromisoformat(settings_["end"]).strftime("%d.%m.%Y"),
         "card": wizard.card(business),
-        "days_left": max(0, (date.fromisoformat(business.ad_settings["end"]) - date.today()).days + 1),
+        "days_left": max(0, (date.fromisoformat(settings_["end"]) - date.today()).days + 1),
         "period_over": period_over(business),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
+        "ads": ads,
+        "network_photos": photos,
+        "rejected": moderation.rejected(ads),
+        "action": action_result(business),
     }
+    last_pause = business.changes.filter(action="pause").first()
+    if context["paused"] and last_pause and last_pause.reason_code == "budget_guard":
+        context["guard_reason"] = explain(last_pause)
+    return context
+
+
+@login_required
+def campaign(request, pk: int):
+    business = _own(request, pk, stages=CAMPAIGN_STAGES)
+    context = _context(request, business, "overview")
+    context["summary"] = plans.summary(plans.build(business))
+    template = "campaigns/_status.html" if request.htmx else "campaigns/campaign.html"
+    return render(request, template, context)
+
+
+@login_required
+def ads_page(request, pk: int):
+    business = _own(request, pk, stages=CAMPAIGN_STAGES)
+    context = _context(request, business, "ads")
+    context["limits"] = {"title": ad_rules.TITLE_MAX, "text": ad_rules.TEXT_MAX}
+    return render(request, "campaigns/ads.html", context)
+
+
+@login_required
+def settings_page(request, pk: int):
+    business = _own(request, pk, stages=CAMPAIGN_STAGES)
+    context = _context(request, business, "settings")
     metrika = business.ad_account.metrika if business.ad_account else []
     settings_ = business.ad_settings
+    profile = business.profiles.first()
     context.update(
         settings=settings_,
         goal_choices=ad_settings.goal_choices(metrika, business.site_url),
         goal_key=f"{settings_['goal']['counter_id']}:{settings_['goal']['goal_id']}" if settings_.get("goal") else "",
         negatives=negative_words.negatives_text(business),
-        ads=(ads := _ads(business)),
-        rejected=moderation.rejected(ads),
-        summary=plans.summary(plans.build(business)),
-        limits={"title": ad_rules.TITLE_MAX, "text": ad_rules.TEXT_MAX},
+        why=ad_settings.why(settings_, profile.data if profile else {}),
     )
-    last_pause = business.changes.filter(action="pause").first()
-    if context["paused"] and last_pause and last_pause.reason_code == "budget_guard":
-        context["guard_reason"] = explain(last_pause)
-    template = "campaigns/_status.html" if request.htmx else "campaigns/campaign.html"
-    return render(request, template, context)
+    return render(request, "campaigns/settings.html", context)
+
+
+@login_required
+def journal_page(request, pk: int):
+    """Everything that changed in the campaign, by the owner or by the service; searchable."""
+    business = _own(request, pk, stages=CAMPAIGN_STAGES)
+    context = _context(request, business, "journal")
+    who = request.GET.get("who", "all")
+    query = request.GET.get("q", "").strip()
+    entries = business.changes.all()
+    if who in ("system", "user"):
+        entries = entries.filter(actor=who)
+    changes = [(c, explain(c)) for c in entries[:500]]
+    if query:
+        changes = [(c, text) for c, text in changes if query.lower() in text.lower()]
+    context.update(changes=changes, who=who, who_choices=WHO, query=query)
+    return render(request, "campaigns/journal.html", context)
+
+
+@login_required
+def action_status(request, pk: int):
+    """HTMX: what happened to the last command sent to Direct."""
+    business = _own(request, pk, stages=CAMPAIGN_STAGES)
+    return render(request, "campaigns/_action.html", {"business": business, "action": action_result(business)})
+
+
+def action_result(business: Business) -> dict | None:
+    """Queued → «отправляем», then what Direct accepted (our log entries) and what it reports now; or the error."""
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    pending = (
+        ProcrastinateJob.objects.filter(
+            task_name__endswith="campaign_action", status__in=["todo", "doing"], args__business_id=business.pk
+        )
+        .order_by("-id")
+        .first()
+    )
+    if pending:
+        return {"state": "run", "label": ACTION_LABELS.get(pending.args.get("action"), "команда")}
+    run = business.step_runs.filter(step__in=ACTIONS).exclude(finished_at=None).order_by("-finished_at").first()
+    if run is None or timezone.now() - run.finished_at > FRESH_RESULT:
+        return None
+    result = {"label": ACTION_LABELS.get(run.step, "команда"), "at": run.finished_at, "key": run.pk}
+    if run.status == "failed":
+        return {**result, "state": "bad", "error": run.error}
+    campaign = business.platform_objects.filter(kind="campaign").first()
+    result.update(
+        state="ok",
+        changes=[explain(c) for c in business.changes.filter(created_at__gte=run.started_at, actor="user")[:5]],
+        direct=(campaign.last_state.get("StatusClarification", "") if campaign else ""),
+    )
+    if run.step == "ads":
+        result["direct"] = (
+            "Объявления отправлены на проверку Яндекса — статус обновится здесь, обычно в течение нескольких часов."
+        )
+    return result
 
 
 @login_required
@@ -165,15 +264,14 @@ def save_settings(request, pk: int):
         {"budget": business.ad_settings["budget"], "end": business.ad_settings["end"]}
     )  # budget has its own form
     keep_start = date.fromisoformat(business.ad_settings["start"]) - timedelta(days=1)  # parse never moves it back
-    new, errors = ad_settings.parse(post, business.ad_settings, metrika, {}, keep_start)
+    new, errors = ad_settings.parse(post, with_region(post, business.ad_settings), metrika, {}, keep_start)
     new["excluded_groups"] = business.ad_settings.get("excluded_groups", [])
     if errors:
         for error in errors:
             messages.error(request, error)
-        return redirect("business_campaign", pk=pk)
+        return redirect("business_settings", pk=pk)
     queue_action(business, "settings", new=new, negatives=negative_words.parse_lines(request.POST.get("negatives", "")))
-    messages.info(request, "Применяем изменения в Директе.")
-    return redirect("business_campaign", pk=pk)
+    return redirect("business_settings", pk=pk)
 
 
 @login_required
@@ -195,8 +293,7 @@ def save_ads(request, pk: int):
             messages.error(request, problem)
     elif changes:
         queue_action(business, "ads", ads=changes)
-        messages.info(request, "Отправляем новые тексты в Директ — после этого Яндекс проверит их заново.")
-    return redirect("business_campaign", pk=pk)
+    return redirect("business_ads", pk=pk)
 
 
 def status_text(state: dict) -> str:

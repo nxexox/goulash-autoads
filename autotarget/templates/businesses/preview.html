@@ -4,11 +4,45 @@
 <h1>Проверка и запуск</h1>
 <p class="lead">Так будет выглядеть ваша реклама. Если что-то не так, поправьте тексты ниже и нажмите
 «Сохранить правки».</p>
+{% include "businesses/_next.html" with now="Проверяете объявления и данные для маркировки" next="Создадим кампанию в вашем Директе черновиком. Показы начнутся, только когда нажмёте «Запустить»" %}
 
+{% if quick %}
+<article class="quick-box">
+  <header><h3 style="margin:0">Где и сколько</h3>
+    <a href="{% url 'business_params' business.pk %}" class="muted" style="font-size:13px">Все настройки</a></header>
+  <form method="post" action="{% url 'business_quick' business.pk %}">
+    {% csrf_token %}
+    <div class="quick-row three">
+      <label>Где показывать
+        {% include "_region_picker.html" with current=business.ad_settings.regions.0 options=business.ad_settings.region_options %}</label>
+      <label>Бюджет, ₽
+        <input type="number" name="budget" value="{{ business.ad_settings.budget }}" min="300" step="100" inputmode="numeric" data-budget data-start="{{ business.ad_settings.start }}"></label>
+      <label>Показывать до
+        <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{{ business.ad_settings.start }}"></label>
+    </div>
+    <div class="tiles-label">Что считать результатом</div>
+    <div class="tiles">{% for value, title in results %}
+      <label><input type="radio" name="result" value="{{ value }}" {% if business.brief.result == value %}checked{% endif %}><b>{{ title }}</b></label>{% endfor %}
+    </div>
+    <div class="actions" style="margin-top:14px;justify-content:space-between;align-items:center">
+      <span class="hint" style="margin:0"><span data-min-hint></span> Под новый бюджет заново выберем, какие услуги рекламировать.</span>
+      <button type="submit" class="secondary sm">Применить</button>
+    </div>
+  </form>
+  {% if business.brief.result != "visit" and not business.ad_settings.goal %}
+    <div class="note-warn"><svg class="i"><use href="#i-alert"/></svg>
+      <div><b>{% if business.brief.result == "call" %}Звонки{% else %}Заявки{% endif %} пока не считаются.</b>
+        На сайте нет счётчика Яндекс Метрики с такой целью, поэтому Яндекс будет приводить просто посетителей сайта.
+        <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}">Подключить Метрику — 2 минуты</a></div></div>
+  {% endif %}
+  <ul class="summary" style="margin-top:14px">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+</article>
+{% else %}
 <article>
   <ul class="summary">{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
   <a href="{% url 'business_params' business.pk %}" class="secondary">Изменить бюджет, срок или места показа</a>
 </article>
+{% endif %}
 
 {% for message in errors.values %}<article role="alert">{{ message }}</article>{% endfor %}
 
@@ -18,6 +52,8 @@
     {% with group=draft.cluster %}
     <section class="ad-group">
       <h3>{{ group.name|capfirst }}</h3>
+      <div class="ad-previews">
+      <div><div class="k">В поиске Яндекса</div>
       <div class="serp">
         <span class="serp-label">Реклама</span>
         <a class="serp-title">{{ draft.titles.0 }}</a>
@@ -25,9 +61,16 @@
         <p class="serp-text">{{ draft.texts.0 }}</p>
         {% if plan.sitelinks %}<div class="serp-links">{% for s in plan.sitelinks %}<a>{{ s.title }}</a>{% endfor %}</div>{% endif %}
         {% if plan.callouts %}<div class="serp-callouts">{{ plan.callouts|join:" · " }}</div>{% endif %}
+      </div></div>
+      {% if business.ad_settings.placements.network and business.ad_settings.photos %}
+        {% with photo=business.ad_settings.photos|random %}
+        <div><div class="k">На сайтах и в приложениях · фото меняются</div>
+          {% include "campaigns/_network_card.html" with photo=photo.url title=draft.titles.0 text=draft.texts.0 site=site %}</div>
+        {% endwith %}
+      {% endif %}
       </div>
       <details>
-        <summary>Все заголовки и тексты — Яндекс покажет лучшие сочетания</summary>
+        <summary><svg class="i" style="width:14px;vertical-align:-2px"><use href="#i-edit"/></svg> Изменить текст · все варианты заголовков — Яндекс покажет лучшие сочетания</summary>
         <p class="hint">Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}. Без телефонов и слов «лучший», «самый».</p>
         {% for title in draft.titles %}
           <input type="text" name="ad-{{ draft.pk }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">
@@ -54,7 +97,8 @@
   {% if business.ad_settings.photos %}
   <fieldset>
     <legend>Фото для сайтов и приложений</legend>
-    <p class="hint">Взяли с вашего сайта. Снимите галочку с баннеров и случайных картинок — лучше всего работают фото работ и зала.</p>
+    <p class="hint">В поиске объявления текстовые — фото нужны для показов на сайтах и в приложениях партнёров Яндекса
+      (карточка справа от каждого объявления выше). Взяли с вашего сайта. Снимите галочку с баннеров и случайных картинок — лучше всего работают фото работ и зала.</p>
     <div class="photos">
       {% for p in business.ad_settings.photos %}
         <label class="photo"><input type="checkbox" name="photo" value="{{ p.url }}" checked>
@@ -82,7 +126,7 @@
 </article>
 
 <article>
-  <form method="post" action="{% url 'business_create' business.pk %}">
+  <form method="post" action="{% url 'business_create' business.pk %}" data-confirm-title="Создать кампанию в Директе?" data-confirm="В вашем кабинете появится кампания с этими объявлениями. Показов и списаний не будет, пока вы не нажмёте «Запустить рекламу» на следующем экране.">
     {% csrf_token %}
     <button type="submit" {% if not advertiser %}disabled title="Сначала укажите данные для маркировки"{% endif %}>Создать рекламу в Директе</button>
   </form>

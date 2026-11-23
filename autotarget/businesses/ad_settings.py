@@ -135,3 +135,58 @@ def _int(value, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+GOAL_WORDS = {
+    "call": "звонят",
+    "form": "оставляют заявку",
+    "booking": "записываются онлайн",
+    "messenger": "пишут в мессенджер",
+    "purchase": "покупают на сайте",
+    "visit": "заходят на сайт",
+}
+
+
+def why(settings: dict, profile: dict) -> dict[str, str]:
+    """Why the service chose what is still at its default — one plain sentence per block (owner's changes: none)."""
+    reasons = {}
+    city = (profile.get("city") or {}).get("text", "")
+    options, region = settings.get("region_options", []), (settings.get("regions") or [{}])[0]
+    if options and region.get("id") == options[0]["id"]:
+        if city and region.get("name", "").lower().startswith(city.lower()[:4]):
+            reasons["region"] = f"На сайте указан город {city} — показываем там, где вас могут найти и прийти."
+        elif city:
+            reasons["region"] = f"Город «{city}» не нашли в справочнике Яндекса — показываем шире."
+        else:
+            area = (profile.get("service_area") or {}).get("text", "")
+            reasons["region"] = (
+                "Город на сайте не указан"
+                + (f", а работаете вы так: {area}" if area else "")
+                + (" — показываем по всей России.")
+            )
+    photos = len(profile.get("photos") or [])
+    if settings.get("placements", {}).get("network") == (photos >= MIN_PHOTOS_FOR_NETWORK):
+        reasons["network"] = (
+            f"Включили: на сайте нашли {photos} фото, а на сайтах и в приложениях объявления показываются с картинкой."
+            if photos >= MIN_PHOTOS_FOR_NETWORK
+            else f"Выключили: на сайте нашли {photos} фото, а нужно хотя бы {MIN_PHOTOS_FOR_NETWORK} — "
+            "без картинок там не показывают."
+        )
+    has_address = bool(profile.get("address"))
+    if settings.get("placements", {}).get("maps") == has_address:
+        reasons["maps"] = (
+            "Включили: на сайте есть адрес — Карты приводят людей, которые рядом."
+            if has_address
+            else "Выключили: адреса на сайте нет, на Картах вас не найти."
+        )
+    if settings.get("schedule", {}).get("mode") != "hours":
+        reasons["schedule"] = (
+            "Круглосуточно по умолчанию: ночью клики дешевле. Если звонки берёте только днём — поставьте часы."
+        )
+    goal, suggested = settings.get("goal"), profile.get("suggested_goals") or []
+    if goal and suggested:
+        reasons["goal"] = (
+            f"По описанию бизнеса клиенты обычно {GOAL_WORDS.get(suggested[0], 'обращаются')} — "
+            f"поэтому взяли цель «{goal_label(goal['name'])}»."
+        )
+    return reasons

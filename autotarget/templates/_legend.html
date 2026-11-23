@@ -1,0 +1,3 @@
+{# a settings block title: icon, name and an optional «?» with why it matters #}
+<legend><span class="lg-ic"><svg class="i"><use href="#i-{{ icon }}"/></svg></span><span>{{ title }}</span>{% if tip %}
+  <span class="tip" tabindex="0" aria-label="Подсказка: {{ tip }}"><svg class="i"><use href="#i-help"/></svg><span class="tip-body" role="tooltip">{{ tip }}</span></span>{% endif %}</legend>

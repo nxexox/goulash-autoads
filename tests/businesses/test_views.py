@@ -71,6 +71,31 @@ def test_progress_shows_steps_then_redirects_when_profile_is_ready(client, busin
 
 
 @pytest.mark.django_db
+def test_waiting_screen_fills_ad_cards_as_the_pipeline_learns(client, business, with_params):
+    from autotarget.campaigns.models import AdDraft
+
+    url = reverse("business_progress", args=[business.pk])
+    business.stage = Business.Stage.COLLECTING
+    business.save()
+    assert client.get(url).content.decode().count('data-state="blank"') == 3  # nothing known yet
+
+    Profile.objects.create(business=business, version=1, data={"services": [{"name": "Маникюр"}, {"name": "Педикюр"}]})
+    business.stage = Business.Stage.SEMANTICS
+    business.save()
+    page = client.get(url).content.decode()
+    assert page.count('data-state="named"') == 2 and "Педикюр" in page
+
+    business.clusters.update(is_selected=True)
+    nails = business.clusters.get(name="Маникюр")
+    AdDraft.objects.create(cluster=nails, titles=["Маникюр от 900 ₽"], texts=["Запишитесь онлайн"])
+    business.stage = Business.Stage.ADS
+    business.save()
+    page = client.get(url).content.decode()
+    assert 'data-state="ready"' in page and "Маникюр от 900 ₽" in page and "nebo.salon" in page
+    assert "готово 1 из 2" in page
+
+
+@pytest.mark.django_db
 def test_failed_step_offers_retry(client, business):
     StepRun.objects.create(business=business, step="collect", inputs_hash="h", status=StepRun.Status.FAILED)
     page = client.get(reverse("business_detail", args=[business.pk])).content.decode()
@@ -360,3 +385,43 @@ def test_home_shows_empty_state_then_cards(client, owner):
     Business.objects.create(user=owner, site_url="https://nebo.salon/", name="НЕБО", stage=Business.Stage.PROFILE)
     page = client.get(reverse("business_list")).content.decode()
     assert "НЕБО" in page and "Проверить описание" in page
+
+
+@pytest.mark.django_db
+def test_quick_mode_asks_budget_and_keeps_the_answers(client, owner):
+    from autotarget.accounts.models import AdAccount
+
+    account = AdAccount.objects.create(user=owner, login="owner", access_token="t")
+    form = {"site_url": "salon.ru", "ad_account": account.pk, "mode": "auto", "city": "Казань", "result": "call"}
+    page = client.post(reverse("business_new"), {**form, "budget": "500"}).content.decode()
+    assert "от 1500 ₽ в месяц" in page and not Business.objects.exists()
+
+    client.post(reverse("business_new"), {**form, "budget": "40000"})
+    business = Business.objects.get()
+    assert business.mode == Business.Mode.AUTO
+    assert business.brief == {"city": "Казань", "budget": "40000", "result": "call"}
+
+
+@pytest.mark.django_db
+def test_quick_preview_changes_budget_and_repicks_written_groups(client, with_params):
+    from autotarget.campaigns.models import AdDraft
+
+    for cluster in with_params.clusters.all():
+        cluster.keywords = ["фраза"]
+        cluster.save()
+        AdDraft.objects.create(cluster=cluster, titles=["Заголовок"], texts=["Текст"])
+    with_params.mode, with_params.stage = Business.Mode.AUTO, Business.Stage.PREVIEW
+    with_params.brief = {"budget": "30000", "result": "form"}
+    with_params.save()
+    url = reverse("business_quick", args=[with_params.pk])
+
+    assert "Где и сколько" in client.get(reverse("business_preview", args=[with_params.pk])).content.decode()
+    client.post(url, {"region": "54", "budget": "100", "end": "2030-01-30", "result": "form"})
+    with_params.refresh_from_db()
+    assert with_params.ad_settings["budget"] == "30000"  # below the minimum: nothing changed
+
+    client.post(url, {"region": "54", "budget": "1500", "end": "2030-01-30", "result": "visit"})
+    with_params.refresh_from_db()
+    assert with_params.ad_settings["budget"] == "1500" and with_params.ad_settings["goal"] is None
+    assert with_params.brief["result"] == "visit"
+    assert with_params.clusters.filter(is_selected=True).count() >= 1

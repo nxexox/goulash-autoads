@@ -15,6 +15,7 @@ from autotarget.pipeline.research import usage_cost
 from autotarget.pipeline.runner import step
 
 from .models import Cluster, NegativeKeyword, Query
+from .services import select_groups
 
 SEMANTICS_STEPS = ["seeds", "wordstat", "judge", "forecast"]
 
@@ -33,7 +34,7 @@ def semantics_business(business_id: int) -> None:
     llm = clients.llm_client()
 
     with step(business, "seeds", {"profile": profile.get("services"), "prompt": semantics.SEEDS_PROMPT}) as run:
-        city = (profile.get("city") or {}).get("text", "")
+        city = business.brief.get("city") or (profile.get("city") or {}).get("text", "")
         regions = geo.region_options(city, clients.direct_client(token))
         seeds, usage = semantics.generate_seeds(profile, llm, settings.LLM_MODEL_FAST)
         run.result, run.cost = {"seeds": len(seeds), "region": regions[0].name}, usage_cost(usage)
@@ -99,7 +100,30 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             )
         business.ad_account = account
         business.stage = Business.Stage.PARAMETERS
+        if business.mode == Business.Mode.AUTO:
+            business.ad_settings = quick_settings(business, profile, account.metrika)
+            select_groups(business, business.ad_settings, at_least_one=True)
+            business.stage = Business.Stage.ADS
         business.save(update_fields=["ad_settings", "ad_account", "stage", "updated_at"])
+    if business.stage == Business.Stage.ADS:
+        from autotarget.campaigns.tasks import queue_ads
+
+        queue_ads(business)
+
+
+def quick_settings(business: Business, profile: dict, metrika: list[dict]) -> dict:
+    """Quick mode: the owner's budget and result on top of the defaults; a month from tomorrow."""
+    from autotarget.businesses.forms import RESULTS
+
+    brief, settings_ = business.brief, dict(business.ad_settings)
+    actions = RESULTS.get(brief.get("result"), RESULTS["form"])[1]
+    settings_["budget"] = brief.get("budget") or settings_["budget"]
+    settings_["goal"] = (
+        ad_settings.pick_goal(metrika, business.site_url, actions + (profile.get("suggested_goals") or []))
+        if actions
+        else None  # «переходы на сайт»: clicks, no goal
+    )
+    return settings_
 
 
 def _json(data: dict) -> dict:

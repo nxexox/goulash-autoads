@@ -1,6 +1,7 @@
 import pytest
 
 from autotarget.integrations.direct import DirectResponse
+from autotarget.pipeline import geo
 from autotarget.pipeline.geo import RUSSIA, Region, region_options
 
 REGIONS = [
@@ -44,3 +45,14 @@ def test_unknown_city_falls_back_to_russia_and_dictionary_is_cached():
     assert region_options("Неизвестноград", FakeDirect()) == [Region(RUSSIA, "Вся Россия")]
     region_options("Екатеринбург", FakeDirect())
     assert FakeDirect.calls == 1
+
+
+def test_search_finds_russian_cities_by_prefix_with_their_region():
+    regions = [
+        *REGIONS,
+        {"GeoRegionId": 52, "GeoRegionName": "Урал", "GeoRegionType": "Federal district", "ParentId": 225},
+    ]
+    found = geo.search("екат", regions)
+    assert found and found[0].name == "Екатеринбург, Свердловская область"
+    assert geo.search("е", regions) == []  # too short
+    assert geo.find(54, REGIONS).name == "Екатеринбург"

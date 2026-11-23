@@ -1,0 +1,10 @@
+{# region with search over Direct's dictionary; the hidden «region» is what the form sends #}
+<div class="combo">
+  <input type="hidden" name="region" value="{{ current.id }}">
+  <input type="hidden" name="region_name" value="{{ current.name }}">
+  <input type="text" class="combo-input" value="{{ current.name }}" autocomplete="off" aria-label="Город или регион"
+         placeholder="Начните вводить город или регион" name="region_q"
+         hx-get="{% url 'region_search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="next .combo-list"
+         hx-vals='{"options": "{% for r in options %}{{ r.id }}:{{ r.name }}{% if not forloop.last %}|{% endif %}{% endfor %}"}'>
+  <div class="combo-list" role="listbox"></div>
+</div>

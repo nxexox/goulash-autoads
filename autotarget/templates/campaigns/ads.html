@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block messages %}{% endblock %}
+{% block stepper %}{% endblock %}
+{% block content %}
+{% include "campaigns/_head.html" %}
+{% include "campaigns/_tabs.html" %}
+{% include "campaigns/_action.html" %}
+{% include "campaigns/_rejected.html" %}
+
+    <article>
+      <header><h3 style="margin:0">Объявления</h3><span class="muted">{{ ads|length }}</span></header>
+      <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
+        Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
+      <form method="post" action="{% url 'business_save_ads' business.pk %}" data-confirm-title="Отправить новые тексты в Директ?" data-confirm="Яндекс заново проверит изменённые объявления — обычно до нескольких часов. Пока идёт проверка, показывается прежний вариант.">
+        {% csrf_token %}
+        {% for ad in ads %}
+          <details {% if rejected or forloop.first %}open{% endif %}>
+            <summary>{{ ad.name|capfirst }} <span class="chip {% if ad.state.Status == 'ACCEPTED' %}ok{% elif ad.state.Status == 'REJECTED' %}bad{% elif ad.state.Status == 'MODERATION' %}run{% endif %}">{{ ad.label }}</span>
+              {% if ad.state.StatusClarification %}<small class="muted">· {{ ad.state.StatusClarification }}</small>{% endif %}</summary>
+            <div class="ad-previews">
+              <div><div class="k">В поиске</div>
+                <div class="serp"><span class="serp-label">Реклама</span><div class="serp-title">{{ ad.titles.0 }}</div>
+                  <div class="serp-url">{{ card.site }}</div><p class="serp-text">{{ ad.texts.0 }}</p></div></div>
+              {% if network_photos %}<div><div class="k">На сайтах и в приложениях</div>
+                {% include "campaigns/_network_card.html" with photo=ad.photo title=ad.titles.0 text=ad.texts.0 site=card.site %}</div>{% endif %}
+            </div>
+            {% for title in ad.titles %}<input type="text" name="ad-{{ ad.ad_id }}-titles" value="{{ title }}" maxlength="{{ limits.title }}" aria-label="Заголовок">{% endfor %}
+            <input type="text" name="ad-{{ ad.ad_id }}-titles" maxlength="{{ limits.title }}" placeholder="Ещё заголовок">
+            {% for text in ad.texts %}<textarea name="ad-{{ ad.ad_id }}-texts" maxlength="{{ limits.text }}" rows="2" aria-label="Текст">{{ text }}</textarea>{% endfor %}
+          </details>
+        {% endfor %}
+        <button type="submit" class="secondary">Сохранить тексты</button>
+      </form>
+    </article>
+{% endblock %}

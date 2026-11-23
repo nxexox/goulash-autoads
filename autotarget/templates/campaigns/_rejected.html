@@ -1,0 +1,10 @@
+{% for ad in rejected %}
+  <article class="danger">
+    <div class="actions" style="justify-content:space-between">
+      <div><strong>Яндекс отклонил объявление «{{ ad.name|capfirst }}»</strong>
+        <p style="margin:4px 0 0">Причина: {{ ad.reason }}</p>
+        <p class="muted" style="margin:0">{{ ad.hint }}</p></div>
+      {% if tab != "ads" %}<a href="{% url 'business_ads' business.pk %}" role="button" class="secondary sm">Исправить текст</a>{% endif %}
+    </div>
+  </article>
+{% endfor %}

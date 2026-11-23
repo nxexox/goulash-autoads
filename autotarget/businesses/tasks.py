@@ -39,9 +39,14 @@ def research_business(business_id: int) -> None:
                 business=business, version=version, data=research.profile_data(result, found.snapshot)
             )
             business.name = result.profile.name[:255]
-            business.stage = Business.Stage.PROFILE
+            quick = business.mode == Business.Mode.AUTO  # quick mode trusts the profile and goes on by itself
+            business.stage = Business.Stage.SEMANTICS if quick else Business.Stage.PROFILE
             business.save(update_fields=["name", "stage", "updated_at"])
         run.cost = research.usage_cost(result.usage)
+    if quick:
+        from autotarget.semantics.tasks import queue_semantics
+
+        queue_semantics(business)
 
 
 def _save_sources(business: Business, found: research.Research) -> None:

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block messages %}{% endblock %}
+{% block stepper %}{% endblock %}
+{% block content %}
+{% include "campaigns/_head.html" %}
+{% include "campaigns/_tabs.html" %}
+{% include "campaigns/_action.html" %}
+{% include "campaigns/_rejected.html" %}
+
+<div class="narrow-col">
+    <div>
+        <form method="post" action="{% url 'business_save_settings' business.pk %}" class="blocks" data-confirm-title="Применить настройки в Директе?" data-confirm="Изменения сразу уйдут в кампанию. Если поменялись цель или места показа, Яндекс заново подстроит показы — первые дни реклама может работать хуже.">
+          {% csrf_token %}
+          {% include "businesses/_settings_fields.html" %}
+          <fieldset>
+            {% include "_legend.html" with icon="minus" title="По каким словам не показывать" tip="Если запрос содержит такое слово, реклама не покажется. Мы дописываем сюда слова сами, когда видим нецелевые запросы в отчёте Директа." %}
+            <p class="hint">Одно слово или фраза на строку. Мы дописываем сюда слова сами, когда видим нецелевые запросы.</p>
+            <textarea name="negatives" rows="8">{{ negatives }}</textarea>
+          </fieldset>
+          <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
+          <button type="submit" class="secondary">Применить в Директе</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

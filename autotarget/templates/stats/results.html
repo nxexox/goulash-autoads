@@ -12,13 +12,7 @@
   <form method="post" action="{% url 'business_results_refresh' business.pk %}">{% csrf_token %}
     <button class="secondary">Обновить данные</button></form>{% endif %}
 </div>
-<nav class="tabs">
-  <a href="{% url 'business_campaign' business.pk %}">Обзор</a>
-  <a class="on" href="{% url 'business_results' business.pk %}">Результаты</a>
-  <a href="{% url 'business_campaign' business.pk %}#ads">Объявления</a>
-  <a href="{% url 'business_campaign' business.pk %}#settings">Настройки</a>
-  <a href="{% url 'business_campaign' business.pk %}#journal">Журнал</a>
-</nav>
+{% include "campaigns/_tabs.html" with tab="results" %}
 
 {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
 

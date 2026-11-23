@@ -41,3 +41,18 @@ def test_failed_collection_is_visible_and_stage_unchanged(monkeypatch, business)
     business.refresh_from_db()
     assert business.stage == Business.Stage.COLLECTING
     assert StepRun.objects.get().status == StepRun.Status.FAILED
+
+
+def test_quick_mode_skips_the_profile_review(monkeypatch, business):
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    monkeypatch.setattr(clients, "llm_client", FakeLlm)
+    monkeypatch.setattr(clients, "site_crawler", FakeCrawler)
+    business.mode = Business.Mode.AUTO
+    business.save()
+
+    tasks.research_business(business_id=business.pk)
+
+    business.refresh_from_db()
+    assert business.stage == Business.Stage.SEMANTICS
+    assert ProcrastinateJob.objects.filter(task_name__endswith="semantics_business").exists()

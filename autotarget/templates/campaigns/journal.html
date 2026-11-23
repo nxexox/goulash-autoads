@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block messages %}{% endblock %}
+{% block stepper %}{% endblock %}
+{% block content %}
+{% include "campaigns/_head.html" %}
+{% include "campaigns/_tabs.html" %}
+{% include "campaigns/_action.html" %}
+{% include "campaigns/_rejected.html" %}
+
+<article>
+  <form method="get" class="journal-filter">
+    <div class="search"><svg class="i"><use href="#i-search"/></svg>
+      <input type="search" name="q" value="{{ query }}" placeholder="Найти в истории: бюджет, пауза, слово…" aria-label="Поиск по истории"></div>
+    <div class="seg">{% for key, title in who_choices %}<a href="?who={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="{% if who == key %}on{% endif %}">{{ title }}</a>{% endfor %}</div>
+    <input type="hidden" name="who" value="{{ who }}">
+  </form>
+  <ul class="feed">
+    {% for change, text in changes %}{% include "campaigns/_feed_item.html" %}
+    {% empty %}<li class="muted">{% if query or who != "all" %}Ничего не нашли.{% else %}Пока ничего.{% endif %}</li>{% endfor %}
+  </ul>
+</article>
+{% endblock %}

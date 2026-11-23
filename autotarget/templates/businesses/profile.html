@@ -13,7 +13,9 @@
 {% endif %}
 {% for error in editor.errors %}<article role="alert">{{ error }}</article>{% endfor %}
 
-<form method="post">
+{% include "businesses/_next.html" with now="Проверяете, правильно ли мы поняли ваш бизнес" next="Подберём запросы, по которым вас ищут, и посчитаем бюджет — 2–4 минуты" %}
+
+<form method="post" class="blocks">
   {% csrf_token %}
   <fieldset>
     <label>Название
@@ -27,7 +29,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Услуги, которые рекламируем</legend>
+    {% include "_legend.html" with icon="mega" title="Услуги, которые рекламируем" tip="Из услуг получаются группы объявлений и запросы. Лишняя услуга — лишние расходы, пропущенная — потерянные клиенты." %}
     <p class="hint">Снимите галочку с того, что рекламировать не нужно. Цены попадут в объявления — проверьте их.</p>
     <input type="hidden" name="services-count" value="{{ editor.lists.services|length }}">
     {% for row in editor.lists.services %}
@@ -43,7 +45,7 @@
   </fieldset>
 
   <fieldset>
-    <legend>Где вы работаете</legend>
+    {% include "_legend.html" with icon="globe" title="Где вы работаете" tip="Город задаёт регион показа. Адрес нужен для Яндекс Карт и фраз вроде «рядом» или «у метро»." %}
     <div class="grid">
       {% with row=editor.facts.city %}<label>Город {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
         <input type="text" name="city" value="{{ row.text }}"></label>{% endwith %}
@@ -56,20 +58,20 @@
   </fieldset>
 
   <fieldset>
-    <legend>Чего вы не делаете</legend>
+    {% include "_legend.html" with icon="minus" title="Чего вы не делаете" tip="Станет словами-исключениями: если человек ищет то, чего у вас нет, реклама ему не покажется." %}
     <p class="hint">По таким запросам рекламу показывать не будем — это экономит бюджет. Например: «обучение»,
       «выезд на дом», «продажа материалов».</p>
     {% include "businesses/_fact_rows.html" with rows=editor.lists.not_offered key="not_offered" placeholder="Чего ещё вы не делаете" %}
   </fieldset>
 
   <fieldset>
-    <legend>Чем вы лучше других</legend>
+    {% include "_legend.html" with icon="shield" title="Чем вы лучше других" tip="Попадёт в тексты объявлений и короткие факты под ними. Нужны факты, а не «качественно и недорого»: слова «лучший» и «самый» Яндекс не пропускает." %}
     <p class="hint">Конкретные факты для объявлений: стаж, гарантия, стерилизация, парковка.</p>
     {% include "businesses/_fact_rows.html" with rows=editor.lists.advantages key="advantages" placeholder="Ещё преимущество" %}
   </fieldset>
 
   <fieldset>
-    <legend>Кто ваши клиенты</legend>
+    {% include "_legend.html" with icon="user" title="Кто ваши клиенты" tip="Помогает писать тексты на языке клиентов и отсеивать чужие запросы." %}
     {% include "businesses/_fact_rows.html" with rows=editor.lists.audience key="audience" placeholder="Ещё группа клиентов" %}
   </fieldset>
 
@@ -85,7 +87,7 @@
   {% endif %}
 
   <div class="actions">
-    <button type="submit">Всё верно, дальше</button>
+    <button type="submit">Дальше: подобрать запросы <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
     <span class="muted">{% if business.stage != "profile" %}После сохранения мы заново подберём запросы и объявления —
       это займёт пару минут.{% else %}Описание можно будет поправить позже.{% endif %}</span>
   </div>

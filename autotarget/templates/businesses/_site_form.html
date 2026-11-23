@@ -1,19 +1,47 @@
-{# the site question: on the first-visit screen and on «Новая кампания» #}
-<form method="post" action="{% url 'business_new' %}">
+{# the site question: on the first-visit screen and on «Новая кампания»; quick mode asks three more things #}
+{% with no_accounts=form.ad_account.field.queryset.exists|yesno:",1" %}
+<form method="post" action="{% url 'business_new' %}" class="start-form">
   {% csrf_token %}
   <div class="site-form">
     <input type="text" name="site_url" value="{{ form.site_url.value|default:'' }}" placeholder="ваш-сайт.ru" autofocus required
-           aria-label="{{ form.site_url.label }}" {% if not form.ad_account.field.queryset.exists %}disabled{% endif %}>
-    <button type="submit" {% if not form.ad_account.field.queryset.exists %}disabled{% endif %}>Изучить сайт</button>
+           aria-label="{{ form.site_url.label }}" {% if no_accounts %}disabled{% endif %}>
   </div>
   {% if form.site_url.errors %}<p class="hint" style="color:var(--bad)">Проверьте адрес: например, salon-nebo.ru</p>{% endif %}
+
+  <div class="mode-switch" role="radiogroup" aria-label="Как настраивать">
+    {% for value, title in form.fields.mode.choices %}
+      <label><input type="radio" name="mode" value="{{ value }}" {% if form.mode.value == value %}checked{% endif %}>
+        <b>{{ title }}</b><small>{% if value == "auto" %}3 вопроса — остальное настроим сами{% else %}Проверю описание, запросы и бюджет на каждом шаге{% endif %}</small></label>
+    {% endfor %}
+  </div>
+
+  <div class="quick">
+    <div class="quick-row">
+      <label>{{ form.city.label }}
+        <input type="text" name="city" value="{{ form.city.value|default:'' }}" placeholder="например, Казань" maxlength="100">
+        <small class="faint">Город или регион. Не знаете — определим по сайту</small></label>
+      <label>{{ form.budget.label }}
+        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="1500" step="1000" placeholder="например, 30000" inputmode="numeric">
+        {% if form.budget.errors %}<small style="color:var(--bad)">{{ form.budget.errors.0 }}</small>{% else %}<small class="faint">От 1 500 ₽. Больше этой суммы реклама не потратит</small>{% endif %}</label>
+    </div>
+    <div class="tiles-label">{{ form.result.label }}</div>
+    <div class="tiles">
+      {% for value, title in form.fields.result.choices %}
+        <label><input type="radio" name="result" value="{{ value }}" {% if form.result.value|default:"form" == value %}checked{% endif %}>
+          <b>{{ title }}</b><small>{% if value == "call" %}Клиенты звонят по телефону с сайта{% elif value == "form" %}Оставляют заявку, пишут в мессенджер или записываются{% else %}Важно, чтобы люди зашли на сайт{% endif %}</small></label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <button type="submit" class="lg start-btn" {% if no_accounts %}disabled{% endif %}>Начать <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
   {% if form.ad_account.field.queryset.count > 1 %}
-    <label style="max-width:520px;margin:12px auto 0;text-align:left">{{ form.ad_account.label }} {{ form.ad_account }}</label>
+    <label style="max-width:520px;margin:16px auto 0;text-align:left">{{ form.ad_account.label }} {{ form.ad_account }}</label>
   {% elif form.ad_account.field.queryset.exists %}
     {{ form.ad_account.as_hidden }}
-    <p class="faint" style="font-size:13px">Кабинет Директа {{ form.ad_account.field.queryset.first.login }} ·
+    <p class="faint" style="font-size:13px;margin-top:14px">Кабинет Директа {{ form.ad_account.field.queryset.first.login }} ·
       <a href="{% url 'yandex_start' %}?connect=1">подключить другой</a></p>
   {% else %}
     <p class="hint">Сначала подключите кабинет Яндекс Директа: <a href="{% url 'yandex_start' %}?connect=1">подключить</a>.</p>
   {% endif %}
 </form>
+{% endwith %}
