@@ -73,6 +73,26 @@ def ad_accounts(request):
     )
 
 
+@login_required
+def select_account(request, pk: int):
+    """Top-bar switcher: 0 shows campaigns of all accounts."""
+    if pk and not request.user.ad_accounts.filter(pk=pk).exists():
+        return redirect("business_list")
+    request.session[services.SESSION_ACCOUNT] = pk or None
+    return redirect("business_list")
+
+
+@login_required
+def profile(request):
+    """What the service knows about the owner — nothing beyond Yandex login, ID and connected accounts."""
+    accounts = request.user.ad_accounts.order_by("connected_at")
+    return render(
+        request,
+        "accounts/profile.html",
+        {"accounts": accounts, "campaigns": request.user.businesses.count()},
+    )
+
+
 @require_POST
 def logout_view(request):
     logout(request)

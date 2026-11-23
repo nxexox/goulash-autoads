@@ -8,4 +8,6 @@ urlpatterns = [
     path("auth/yandex/", views.yandex_start, name="yandex_start"),
     path("auth/yandex/callback/", views.yandex_callback, name="yandex_callback"),
     path("accounts/", views.ad_accounts, name="ad_accounts"),
+    path("accounts/select/<int:pk>/", views.select_account, name="select_account"),
+    path("profile/", views.profile, name="profile"),
 ]

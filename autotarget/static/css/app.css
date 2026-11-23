@@ -403,3 +403,47 @@ main.narrow { max-width: 880px; }
   .todo .it .btn { margin-left: 50px; }
 }
 @media (min-width: 901px) { .menu-btn { display: none; } }
+
+/* ---------- dropdown menus (top bar) ---------- */
+.menu { position: relative; margin: 0; }
+.menu > summary { list-style: none; cursor: pointer; padding: 0; }
+.menu > summary::before { display: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu[open] > summary { margin: 0; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px !important; border-radius: 99px;
+  border: 1px solid var(--border); background: var(--surface); font-weight: 500; white-space: nowrap; }
+.pill:hover { background: var(--surface-2); }
+summary.ava { display: grid; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; z-index: 40; padding: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, .14); }
+.menu-list a, .menu-btn-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; height: auto;
+  border-radius: 8px; color: var(--text); font: 500 14px var(--font); background: none; border: 0; justify-content: flex-start; }
+.menu-list a:hover, .menu-btn-item:hover:not(:disabled) { background: var(--surface-2); text-decoration: none; }
+.menu-list a.on { color: var(--accent); background: var(--accent-soft); }
+.menu-list svg { color: var(--muted); }
+.menu-list hr { margin: 6px 0; }
+.menu-label { font-size: 12px; color: var(--faint); padding: 6px 10px 4px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- step progress ---------- */
+.steps-progress li { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 12px; align-items: center; }
+.steps-progress .st-ic { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--faint); font-size: 12px; font-weight: 600; grid-row: span 2; }
+.steps-progress .done .st-ic { background: var(--ok-soft); color: var(--ok); }
+.steps-progress .running .st-ic { background: var(--accent-soft); color: var(--accent); }
+.steps-progress .failed .st-ic { background: var(--bad-soft); color: var(--bad); }
+.steps-progress .bar { grid-column: 2 / 4; margin: 0; height: 6px; }
+.steps-progress .done .bar > i { background: var(--ok); }
+.steps-progress .running .bar > i { background: linear-gradient(90deg, var(--accent) 0%, #7c9dff 50%, var(--accent) 100%);
+  background-size: 200% 100%; animation: shim 1.6s linear infinite; transition: width .8s ease; }
+.steps-progress .pct { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.overall { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.overall .bar { flex: 1; margin: 0; height: 10px; }
+.overall .bar > i { transition: width .8s ease; }
+.overall b { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+
+/* stepper: whole step is a link */
+.stepper a.step-link { display: flex; align-items: center; gap: 10px; color: inherit; border-radius: 99px; padding: 2px 8px 2px 2px;
+  margin: -2px -8px -2px -2px; }
+.stepper a.step-link:hover { background: var(--surface-2); text-decoration: none; }
+.stepper a.step-link:hover .n { border-color: var(--accent); }

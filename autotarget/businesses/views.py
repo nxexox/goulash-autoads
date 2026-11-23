@@ -12,11 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from autotarget.accounts.services import current_account
 from autotarget.accounts.tasks import setup_tracking
 from autotarget.campaigns.models import AdDraft
 from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads, queue_create, set_advertiser
 from autotarget.pipeline import ads, marking, plan, semantics
-from autotarget.pipeline.runner import latest_runs
+from autotarget.pipeline.runner import latest_runs, progress
 from autotarget.semantics import services as negative_words
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics
 
@@ -55,6 +56,9 @@ RETRY = {
 @login_required
 def business_list(request):
     businesses = request.user.businesses.order_by("-updated_at")
+    account = current_account(request)
+    if account:
+        businesses = businesses.filter(ad_account=account)
     view = wizard.overview(businesses)
     query = request.GET.get("q", "").strip().lower()
     shown = view.cards
@@ -66,13 +70,20 @@ def business_list(request):
     return render(
         request,
         "businesses/list.html",
-        {"view": view, "cards": shown, "tabs": tabs, "tab": tab, "query": query, "form": SiteForm(user=request.user)},
+        {
+            "view": view,
+            "cards": shown,
+            "tabs": tabs,
+            "tab": tab,
+            "query": query,
+            "form": SiteForm(user=request.user, initial=_account_initial(request)),
+        },
     )
 
 
 @login_required
 def business_new(request):
-    form = SiteForm(request.POST or None, user=request.user)
+    form = SiteForm(request.POST or None, user=request.user, initial=_account_initial(request))
     if request.method == "POST" and form.is_valid():
         business = form.save(commit=False)
         business.user = request.user
@@ -357,6 +368,11 @@ def business_tracking(request, pk: int):
     return render(request, template, context)
 
 
+def _account_initial(request) -> dict:
+    account = current_account(request)
+    return {"ad_account": account} if account else {}
+
+
 def _own(request, pk: int) -> Business:
     return get_object_or_404(Business, pk=pk, user=request.user)
 
@@ -365,9 +381,12 @@ def _progress_context(business: Business) -> dict:
     runs = latest_runs(business, RUNNING_STAGES.get(business.stage, RESEARCH_STEPS))
     failed_run = next((run for run in runs.values() if run and run.status == StepRun.Status.FAILED), None)
     failed = failed_run is not None
+    now = timezone.now()
+    steps = [(STEP_TITLES[name], run, progress(run, now)) for name, run in runs.items()]
     return {
         "business": business,
-        "steps": [(STEP_TITLES[name], run) for name, run in runs.items()],
+        "steps": steps,
+        "overall": sum(p for _, _, p in steps) // len(steps) if steps else 0,
         "failed": failed,
         "error": failed_run.error if failed_run else "",
         "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3, Business.Stage.CREATING: 3}.get(

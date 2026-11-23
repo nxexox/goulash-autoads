@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Профиль</h1><p class="muted">Что сервис знает о вас и к чему у него есть доступ.</p></div>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="secondary"><svg class="i"><use href="#i-logout"/></svg>Выйти</button></form>
+</div>
+
+<article>
+  <div class="actions" style="gap:16px">
+    <span class="ava" style="width:56px;height:56px;font-size:20px">{{ user.get_username|slice:":2" }}</span>
+    <div><h2 style="margin:0">{{ user.get_username }}</h2><span class="muted">Вход через Яндекс ID</span></div>
+  </div>
+  <div class="facts">
+    <div><b>{{ user.yandex_id|default:"—" }}</b><span>Яндекс ID</span></div>
+    <div><b>{{ user.date_joined|date:"d.m.Y" }}</b><span>с нами с</span></div>
+    <div><b>{{ accounts|length }}</b><span>кабинетов Директа</span></div>
+    <div><b>{{ campaigns }}</b><span>кампаний</span></div>
+  </div>
+</article>
+
+<article>
+  <header><h3 style="margin:0">Кабинеты Директа</h3><a href="{% url 'yandex_start' %}?connect=1" role="button" class="secondary sm"><svg class="i"><use href="#i-plus"/></svg>Подключить</a></header>
+  <table>
+    <thead><tr><th>Логин</th><th>Подключён</th><th>Доступ</th><th class="r">Счётчиков Метрики</th></tr></thead>
+    <tbody>
+    {% for a in accounts %}
+      <tr><td><b>{{ a.login }}</b></td><td class="muted">{{ a.connected_at|date:"d.m.Y" }}</td>
+        <td>{% if a.needs_reconnect %}<span class="chip dot bad">нет доступа</span> <a href="{% url 'yandex_start' %}?connect=1">подключить заново</a>{% else %}<span class="chip dot ok">есть</span>{% endif %}</td>
+        <td class="r num">{{ a.metrika|length }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Пока ни одного кабинета.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</article>
+
+<article>
+  <h3>Что мы храним</h3>
+  <ul>
+    <li>Логин и Яндекс ID — чтобы узнать вас при входе. Пароль от Яндекса мы не видим.</li>
+    <li>Разрешение на Директ и Метрику (в зашифрованном виде) — чтобы создавать рекламу и считать обращения. Отозвать его можно в
+      <a href="https://id.yandex.ru/security/apps" target="_blank" rel="noopener">настройках Яндекс ID</a>: реклама продолжит идти, но мы перестанем ею управлять.</li>
+    <li>Описание бизнеса, настройки и статистику ваших кампаний.</li>
+  </ul>
+  <p class="hint">Деньги остаются на вашем счёте в Директе — мы их не списываем и не видим платёжных данных.</p>
+</article>
+{% endblock %}

@@ -21,4 +21,4 @@ class SiteForm(forms.ModelForm):
         self.fields["ad_account"].queryset = accounts
         self.fields["ad_account"].required = True
         self.fields["ad_account"].empty_label = None
-        self.fields["ad_account"].initial = accounts.first()
+        self.fields["ad_account"].initial = self.initial.get("ad_account") or accounts.first()

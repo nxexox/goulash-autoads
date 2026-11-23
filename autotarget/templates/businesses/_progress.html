@@ -1,17 +1,17 @@
 <div id="progress" {% if not failed %}hx-get="{% url 'business_progress' business.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
-  <ul class="progress-list">
-    {% for title, run in steps %}
-      <li>
+  <div class="overall"><div class="bar"><i style="width:{{ overall }}%"></i></div><b>{{ overall }}%</b></div>
+  <ul class="progress-list steps-progress">
+    {% for title, run, pct in steps %}
+      <li class="{% if run is None %}wait{% else %}{{ run.status }}{% endif %}">
+        <span class="st-ic">{% if run.status == "done" %}<svg class="i" style="width:14px;stroke-width:2.5"><use href="#i-check"/></svg>{% elif run.status == "failed" %}!{% elif run.status == "running" %}<span class="spin" style="width:14px;height:14px"></span>{% else %}{{ forloop.counter }}{% endif %}</span>
         <span>{{ title }}</span>
-        {% if run is None %}<span class="chip">ждёт</span>
-        {% elif run.status == "running" %}<span class="chip dot run">идёт</span>
-        {% elif run.status == "done" %}<span class="chip ok"><svg class="i" style="width:14px;stroke-width:2.5"><use href="#i-check"/></svg>готово</span>
-        {% else %}<span class="chip bad">не получилось</span>{% endif %}
+        <span class="pct">{% if run is None %}ждёт{% elif run.status == "running" %}{{ pct }}%{% elif run.status == "done" %}готово{% else %}не получилось{% endif %}</span>
+        <div class="bar"><i style="width:{% if run.status == 'failed' %}100{% else %}{{ pct }}{% endif %}%;{% if run.status == 'failed' %}background:var(--bad){% endif %}"></i></div>
       </li>
     {% endfor %}
   </ul>
   {% if failed %}
-    <div class="danger" style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">
+    <div style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">
       <p>{% if business.stage == "creating" %}Директ не принял часть кампании: {{ error }}
         Нажмите «Попробовать снова» — уже созданное не продублируется. Если ошибка повторится, откройте кабинет
         Директа: там видно, что именно Яндекс не принял.{% elif business.stage == "semantics" %}Не удалось подобрать запросы — скорее всего, сервис Яндекса временно не ответил.

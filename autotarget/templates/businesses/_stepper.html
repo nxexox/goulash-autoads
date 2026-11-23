@@ -3,8 +3,10 @@
   {% for step in steps %}
     <li class="{% if step.number < wizard_step %}done{% elif step.number == wizard_step %}current{% endif %}"
         {% if step.number == wizard_step %}aria-current="step"{% endif %}>
+      {% if step.url %}<a class="step-link" href="{{ step.url }}">{% endif %}
       <span class="n">{% if step.number < wizard_step %}<svg class="i" style="width:15px;stroke-width:2.5"><use href="#i-check"/></svg>{% else %}{{ step.number }}{% endif %}</span>
-      {% if step.url %}<a href="{{ step.url }}">{{ step.title }}</a>{% else %}{{ step.title }}{% endif %}
+      {{ step.title }}
+      {% if step.url %}</a>{% endif %}
     </li>
   {% endfor %}
 </ol>

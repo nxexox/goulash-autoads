@@ -70,3 +70,12 @@ def is_auth_error(exc: Exception) -> bool:
 def mark_if_unauthorized(account_id: int | None, exc: Exception) -> None:
     if account_id and is_auth_error(exc):
         AdAccount.objects.filter(pk=account_id).update(needs_reconnect=True)
+
+
+SESSION_ACCOUNT = "ad_account"
+
+
+def current_account(request):
+    """The Direct account the owner picked in the top bar (None = all accounts)."""
+    pk = request.session.get(SESSION_ACCOUNT)
+    return request.user.ad_accounts.filter(pk=pk).first() if pk else None

@@ -37,3 +37,32 @@ def test_latest_runs_returns_last_run_per_step(business):
 
 def test_inputs_hash_is_order_independent():
     assert inputs_hash({"a": 1, "b": 2}) == inputs_hash({"b": 2, "a": 1})
+
+
+@pytest.mark.django_db
+def test_progress_uses_typical_duration_and_never_claims_done():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from autotarget.accounts.models import User
+    from autotarget.businesses.models import Business, StepRun
+    from autotarget.pipeline.runner import progress
+
+    business = Business.objects.create(user=User.objects.create(username="p"), site_url="https://x.ru/")
+    now = timezone.now()
+    for took in (30, 40, 50):  # typical = 40 s
+        StepRun.objects.create(
+            business=business,
+            step="collect",
+            inputs_hash="h",
+            status="done",
+            started_at=now - timedelta(seconds=took),
+            finished_at=now,
+        )
+    running = StepRun.objects.create(
+        business=business, step="collect", inputs_hash="h", status="running", started_at=now - timedelta(seconds=20)
+    )
+    assert progress(running, now) == 50
+    assert progress(running, now + timedelta(minutes=5)) == 95  # slower than usual: wait at 95%
+    assert progress(None, now) == 0

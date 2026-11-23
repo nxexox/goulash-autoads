@@ -46,3 +46,27 @@ def latest_runs(business: Business, names: list[str]) -> dict[str, StepRun | Non
     for run in business.step_runs.filter(step__in=names).order_by("started_at"):
         runs[run.step] = run
     return runs
+
+
+DEFAULT_STEP_SECONDS = 60
+HISTORY = 20
+
+
+def typical_seconds(step_name: str) -> float:
+    """How long the step usually takes: median of its recent successful runs (any business), for progress bars."""
+    runs = StepRun.objects.filter(
+        step=step_name, status=StepRun.Status.DONE, started_at__isnull=False, finished_at__isnull=False
+    ).order_by("-finished_at")[:HISTORY]
+    took = sorted((r.finished_at - r.started_at).total_seconds() for r in runs)
+    return max(took[len(took) // 2], 1.0) if took else DEFAULT_STEP_SECONDS
+
+
+def progress(run: StepRun | None, now) -> int:
+    """0–100 for one step; a running step creeps towards 95% by its typical duration and never claims done."""
+    if run is None:
+        return 0
+    if run.status == StepRun.Status.DONE:
+        return 100
+    if run.status != StepRun.Status.RUNNING or not run.started_at:
+        return 0
+    return min(95, int((now - run.started_at).total_seconds() * 100 / typical_seconds(run.step)))

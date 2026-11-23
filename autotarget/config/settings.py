@@ -56,6 +56,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "autotarget.accounts.context_processors.reconnect",
+                "autotarget.accounts.context_processors.accounts_menu",
             ]
         },
     }

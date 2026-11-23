@@ -85,3 +85,34 @@ def test_reconnect_banner_on_every_screen(client):
     client.force_login(user)
     page = client.get(reverse("business_list")).content.decode()
     assert "Доступ к кабинету Директа <strong>salon-owner</strong> пропал" in page and "connect=1" in page
+
+
+def test_account_switcher_filters_campaigns_and_preselects_new(client):
+    from autotarget.businesses.models import Business
+
+    user = User.objects.create(username="owner")
+    first = AdAccount.objects.create(user=user, login="first", access_token="t")
+    second = AdAccount.objects.create(user=user, login="second", access_token="t")
+    strangers = AdAccount.objects.create(user=User.objects.create(username="x"), login="x", access_token="t")
+    Business.objects.create(user=user, site_url="https://a.ru/", name="Альфа", ad_account=first)
+    Business.objects.create(user=user, site_url="https://b.ru/", name="Бета", ad_account=second)
+    client.force_login(user)
+
+    client.get(reverse("select_account", args=[second.pk]))
+    page = client.get(reverse("business_list")).content.decode()
+    assert "Бета" in page and "Альфа" not in page
+    assert f'value="{second.pk}" selected' in client.get(reverse("business_new")).content.decode()
+
+    client.get(reverse("select_account", args=[strangers.pk]))  # not yours: ignored
+    assert "Альфа" not in client.get(reverse("business_list")).content.decode()
+    client.get(reverse("select_account", args=[0]))
+    page = client.get(reverse("business_list")).content.decode()
+    assert "Альфа" in page and "Бета" in page
+
+
+def test_profile_lists_what_we_keep(client):
+    user = User.objects.create(username="owner", yandex_id="111")
+    AdAccount.objects.create(user=user, login="salon-owner", access_token="t", needs_reconnect=True)
+    client.force_login(user)
+    page = client.get(reverse("profile")).content.decode()
+    assert "111" in page and "salon-owner" in page and "нет доступа" in page and "Что мы храним" in page

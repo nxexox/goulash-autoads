@@ -32,12 +32,6 @@
     <a class="nav {% if url_name == 'ad_accounts' %}on{% endif %}" href="{% url 'ad_accounts' %}">
       <svg class="i"><use href="#i-globe"/></svg>Кабинеты Директа</a>
     <div class="note"><b>Бюджет под защитой</b>Сервис не тратит больше лимита и не повышает его сам.</div>
-    <div class="who">
-      <span class="ava">{{ user.get_username|slice:":2" }}</span>
-      <span class="name">{{ user.get_username }}</span>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-        <button class="ib" title="Выйти" aria-label="Выйти"><svg class="i"><use href="#i-logout"/></svg></button></form>
-    </div>
   </aside>
 
   <div>
@@ -50,7 +44,33 @@
         <kbd>⌘K</kbd>
       </form>
       <div class="sp"></div>
+      <details class="menu">
+        <summary class="pill" title="Кабинет Яндекс Директа"><svg class="i" style="width:16px;color:var(--muted)"><use href="#i-globe"/></svg>
+          <span class="hide-m">{% if current_account %}{{ current_account.login }}{% else %}Все кабинеты{% endif %}</span>
+          <svg class="i" style="width:14px;transform:rotate(90deg);color:var(--muted)"><use href="#i-chev"/></svg></summary>
+        <div class="menu-list">
+          <div class="menu-label">Кабинеты Директа</div>
+          <a href="{% url 'select_account' 0 %}" class="{% if not current_account %}on{% endif %}">Все кабинеты</a>
+          {% for a in menu_accounts %}
+            <a href="{% url 'select_account' a.pk %}" class="{% if current_account.pk == a.pk %}on{% endif %}">{{ a.login }}{% if a.needs_reconnect %} <span class="chip bad">нет доступа</span>{% endif %}</a>
+          {% endfor %}
+          <hr>
+          <a href="{% url 'yandex_start' %}?connect=1"><svg class="i"><use href="#i-plus"/></svg>Подключить кабинет</a>
+          <a href="{% url 'ad_accounts' %}"><svg class="i"><use href="#i-globe"/></svg>Управлять кабинетами</a>
+        </div>
+      </details>
       <button class="ib" type="button" title="Светлая или тёмная тема" aria-label="Сменить тему" onclick="toggleTheme()"><svg class="i"><use href="#i-moon"/></svg></button>
+      <details class="menu">
+        <summary class="ava" title="{{ user.get_username }}" aria-label="Профиль">{{ user.get_username|slice:":2" }}</summary>
+        <div class="menu-list">
+          <div class="menu-label">{{ user.get_username }}</div>
+          <a href="{% url 'profile' %}"><svg class="i"><use href="#i-user"/></svg>Профиль</a>
+          <a href="{% url 'ad_accounts' %}"><svg class="i"><use href="#i-globe"/></svg>Кабинеты Директа</a>
+          <hr>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+            <button class="menu-btn-item"><svg class="i"><use href="#i-logout"/></svg>Выйти</button></form>
+        </div>
+      </details>
     </header>
 
     {% for account in reconnect_accounts %}
@@ -81,7 +101,12 @@
     document.documentElement.dataset.theme = t;
     try { localStorage.setItem("theme", t); } catch (e) {}
   }
+  // dropdowns: one open at a time, close on outside click or Esc
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.menu[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+  });
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.querySelectorAll("details.menu[open]").forEach(function (d) { d.open = false; });
     var q = document.getElementById("q");
     if (q && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); q.focus(); }
   });
