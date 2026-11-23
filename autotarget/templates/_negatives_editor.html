@@ -1,0 +1,18 @@
+{# negative words as chips grouped by reason; the hidden textarea is what the form sends (one phrase per line) #}
+<div class="neg-editor" data-neg-editor>
+  <div class="neg-add">
+    <input type="text" placeholder="Добавить слово или фразу и нажать Enter" aria-label="Добавить слово-исключение" data-neg-input>
+    <button type="button" class="secondary sm" data-neg-add>Добавить</button>
+  </div>
+  <p class="hint" style="margin:6px 0 12px">Наведите на слово — увидите, какие запросы оно отсекает. Крестик убирает слово:
+    реклама снова сможет показываться по таким запросам. Можно вставить сразу несколько — через запятую или с новой строки.</p>
+  {% for g in negative_groups %}
+    <div class="neg-group c-{{ g.code }}" data-neg-group="{{ g.code }}">
+      <div class="neg-head"><span class="neg-dot"></span><b>{{ g.title }}</b><span class="muted num" data-neg-count>{{ g.words|length }}</span></div>
+      <div class="neg-chips">{% for w in g.words %}<span class="neg-chip" data-neg="{{ w.phrase }}"{% if w.reason %} title="Отсекает запросы: {{ w.reason }}"{% endif %}>{{ w.phrase }}<button type="button" aria-label="Убрать «{{ w.phrase }}»" data-neg-remove>×</button></span>{% endfor %}</div>
+    </div>
+  {% empty %}
+    <p class="muted" data-neg-empty>Пока нет слов-исключений.</p>
+  {% endfor %}
+  <textarea name="negatives" hidden data-neg-text>{{ negatives }}</textarea>
+</div>

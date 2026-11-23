@@ -51,6 +51,7 @@ class NegativeKeyword(models.Model):
     phrase = models.CharField(max_length=255)
     source = models.CharField(max_length=8, choices=Source)
     reason = models.TextField(blank=True)
+    category = models.CharField(max_length=12, blank=True, help_text="semantics.CATEGORIES key; empty for the owner's")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["business", "phrase"], name="uniq_negative_phrase")]

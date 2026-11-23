@@ -60,6 +60,7 @@ def semantics_business(business_id: int) -> None:
 
 def _save(business, account, profile, regions, judged, negatives, forecasts) -> None:
     selection = semantics.select(forecasts, Decimal(10**9), ad_settings.DEFAULT_DAYS)
+    details = semantics.explain_negatives(negatives, judged)
     with transaction.atomic():
         business.queries.all().delete()
         business.clusters.all().delete()
@@ -86,7 +87,16 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             ignore_conflicts=True,
         )
         NegativeKeyword.objects.bulk_create(
-            [NegativeKeyword(business=business, phrase=w, source=NegativeKeyword.Source.LLM) for w in negatives],
+            [
+                NegativeKeyword(
+                    business=business,
+                    phrase=w,
+                    source=NegativeKeyword.Source.LLM,
+                    category=details[w][0],
+                    reason="; ".join(details[w][1]),
+                )
+                for w in negatives
+            ],
             ignore_conflicts=True,
         )
         if not business.ad_settings:  # keep the owner's earlier choices on a re-run

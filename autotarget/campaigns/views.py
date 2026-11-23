@@ -163,6 +163,7 @@ def settings_page(request, pk: int):
         goal_choices=ad_settings.goal_choices(metrika, business.site_url),
         goal_key=f"{settings_['goal']['counter_id']}:{settings_['goal']['goal_id']}" if settings_.get("goal") else "",
         negatives=negative_words.negatives_text(business),
+        negative_groups=negative_words.negative_groups(business),
         why=ad_settings.why(settings_, profile.data if profile else {}),
     )
     return render(request, "campaigns/settings.html", context)

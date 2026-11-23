@@ -11,7 +11,7 @@
       <header><h3 style="margin:0">Объявления</h3><span class="muted">{{ ads|length }}</span></header>
       <p class="hint">После изменения Яндекс проверит объявление заново — обычно это до нескольких часов.
         Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}.</p>
-      <form method="post" action="{% url 'business_save_ads' business.pk %}" data-confirm-title="Отправить новые тексты в Директ?" data-confirm="Яндекс заново проверит изменённые объявления — обычно до нескольких часов. Пока идёт проверка, показывается прежний вариант.">
+      <form method="post" action="{% url 'business_save_ads' business.pk %}" data-watch="тексты объявлений" data-confirm-title="Отправить новые тексты в Директ?" data-confirm="Яндекс заново проверит изменённые объявления — обычно до нескольких часов. Пока идёт проверка, показывается прежний вариант.">
         {% csrf_token %}
         {% for ad in ads %}
           <details {% if rejected or forloop.first %}open{% endif %}>

@@ -31,6 +31,7 @@ class QueryRow:
 class Decisions:
     negatives: list[str] = field(default_factory=list)
     negatives_examples: list[str] = field(default_factory=list)
+    negatives_details: dict[str, tuple[str, list[str]]] = field(default_factory=dict)  # word → (category, examples)
     negatives_cost: Decimal = Decimal(0)
     keywords: dict[int, list[str]] = field(default_factory=dict)  # ad group id → new phrases
     sites: list[str] = field(default_factory=list)
@@ -66,6 +67,7 @@ def decide_queries(
     decisions.negatives = [w for w in words if w not in existing_negatives]
     blocked = set(decisions.negatives)
     decisions.negatives_examples = [j.phrase for j in junk if semantics.words_of(j.phrase) & blocked][:5]
+    decisions.negatives_details = semantics.explain_negatives(decisions.negatives, junk)
     decisions.negatives_cost = sum((row.cost for row, j in judged if j in junk), Decimal(0))
 
     by_group: dict[int, list[str]] = defaultdict(list)

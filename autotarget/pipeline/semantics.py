@@ -13,7 +13,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from autotarget import prompts
 from autotarget.core.cache import cached
@@ -22,7 +22,7 @@ from autotarget.integrations.llm import LlmClient, LlmError, Usage
 from autotarget.integrations.wordstat import WordstatClient
 
 SEEDS_PROMPT = "seeds_v1"
-JUDGE_PROMPT = "judge_v2"  # v1 → v2: F1 0.87 → 0.93 on the gold set (docs/EVAL.md)
+JUDGE_PROMPT = "judge_v3"  # v1 → v2: F1 0.87 → 0.93 on the gold set; v3 adds the reason class (docs/EVAL.md)
 MAX_SEEDS = 20
 MAX_CANDIDATES = 800  # most frequent tails after the prefilter; keeps the judge under ~10 ₽ on Flash
 JUDGE_BATCH = 100
@@ -78,10 +78,20 @@ class Seeds(BaseModel):
     seeds: list[SeedItem]
 
 
+def _all_required(schema: dict, _model) -> None:
+    """AI Studio accepts a JSON schema only when every field is required; parsing still tolerates a missing one."""
+    schema["required"] = list(schema["properties"])
+    for prop in schema["properties"].values():
+        prop.pop("default", None)
+
+
 class Verdict(BaseModel):
+    model_config = ConfigDict(json_schema_extra=_all_required)
+
     n: int
     l: Literal["r", "p", "i"]  # noqa: E741 — short keys keep the answer small
     s: int
+    c: str = ""  # why not show (for «i»): a code from CATEGORIES
 
 
 class Verdicts(BaseModel):
@@ -102,6 +112,7 @@ class Judged:
     label: str  # relevant / partial / irrelevant
     service: str | None
     reason: str = ""
+    category: str = ""  # why a rejected phrase is junk, CATEGORIES key
 
 
 @dataclass(frozen=True)
@@ -119,6 +130,21 @@ class GroupForecast:
 
 
 LABELS = {"r": "relevant", "p": "partial", "i": "irrelevant"}
+# why a phrase (and the negative words taken from it) is junk — shown to the owner as groups of negative words
+CATEGORIES = {
+    "info": "Ищут информацию, картинки, советы",
+    "diy": "Хотят сделать сами",
+    "job": "Работа и обучение профессии",
+    "goods": "Товары, которых у вас нет",
+    "meaning": "Другой смысл слов",
+    "absent": "Услуги, которых у вас нет",
+    "geo": "Другие города и регионы",
+    "brand": "Конкуренты и чужие бренды",
+    "adult": "Взрослый контент",
+    "free": "Ищут бесплатно",
+    "other": "Другое",
+}
+PREFILTER_CATEGORY = {"ищут информацию, а не услугу": "info", "модель отказалась оценивать": "adult"}
 MISSING = Verdict(n=0, l="i", s=0)  # sentinel: the model skipped the phrase
 
 
@@ -189,7 +215,7 @@ def prefilter(candidates: list[Candidate]) -> tuple[list[Candidate], list[Judged
             else ""
         )
         if reason:
-            rejected.append(Judged(c.phrase, c.count, "irrelevant", None, reason))
+            rejected.append(Judged(c.phrase, c.count, "irrelevant", None, reason, PREFILTER_CATEGORY.get(reason, "")))
         else:
             kept.append(c)
     return kept[:MAX_CANDIDATES], rejected
@@ -231,14 +257,15 @@ def judge(candidates: list[Candidate], profile: dict, llm: LlmClient, model: str
         for c in batch:
             v = verdicts.get(c.phrase, MISSING)
             if v is None:  # the model refused this very phrase: sensitive topics are not ours to advertise on
-                judged.append(Judged(c.phrase, c.count, "irrelevant", None, "модель отказалась оценивать"))
+                judged.append(Judged(c.phrase, c.count, "irrelevant", None, "модель отказалась оценивать", "adult"))
                 continue
             if v is MISSING:  # a skipped answer is not a reason to spend money on the phrase
                 judged.append(Judged(c.phrase, c.count, "irrelevant", None, "нет оценки"))
                 continue
             service = services[v.s - 1] if 1 <= v.s <= len(services) else None
             label = LABELS[v.l] if service or v.l == "i" else "irrelevant"
-            judged.append(Judged(c.phrase, c.count, label, service))
+            category = (v.c if v.c in CATEGORIES else "other") if label == "irrelevant" else ""
+            judged.append(Judged(c.phrase, c.count, label, service, category=category))
     return judged, _sum(usages)
 
 
@@ -282,6 +309,21 @@ def negative_words(
             phrases[w].add(j.phrase)
             waste[w] += j.count
     return [w for w, count in waste.most_common() if len(phrases[w]) >= min_phrases and count >= min_count][:limit]
+
+
+def explain_negatives(words: list[str], judged: list[Judged], examples: int = 2) -> dict[str, tuple[str, list[str]]]:
+    """Per negative word: the category of the junk it blocks (by traffic) and the most frequent phrases with it."""
+    result = {}
+    for word in words:
+        hits = sorted(
+            (j for j in judged if j.label == "irrelevant" and word in words_of(j.phrase)), key=lambda j: -j.count
+        )
+        weight: Counter[str] = Counter()
+        for j in hits:
+            weight[j.category or "other"] += max(j.count, 1)
+        category = weight.most_common(1)[0][0] if weight else "other"
+        result[word] = (category, [j.phrase for j in hits[:examples]])
+    return result
 
 
 def groups(judged: list[Judged], negatives: list[str]) -> dict[str, list[Judged]]:

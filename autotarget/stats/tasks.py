@@ -112,7 +112,16 @@ def daily_loop(business: Business) -> loop.Decisions:
             },
         )
         NegativeKeyword.objects.bulk_create(
-            [NegativeKeyword(business=business, phrase=w, source="loop") for w in decisions.negatives],
+            [
+                NegativeKeyword(
+                    business=business,
+                    phrase=w,
+                    source="loop",
+                    category=decisions.negatives_details.get(w, ("other", []))[0],
+                    reason="; ".join(decisions.negatives_details.get(w, ("", []))[1]),
+                )
+                for w in decisions.negatives
+            ],
             ignore_conflicts=True,
         )
     for ad_group_id, phrases in decisions.keywords.items():

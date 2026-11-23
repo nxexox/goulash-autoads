@@ -26,6 +26,19 @@ def replace_negatives(business: Business, phrases: list[str]) -> None:
     )
 
 
+def negative_groups(business: Business) -> list[dict]:
+    """Negative words grouped by why they block junk, biggest groups first; the owner's own words last."""
+    groups: dict[str, list] = {}
+    for n in business.negative_keywords.order_by("phrase"):
+        key = "user" if n.source == NegativeKeyword.Source.USER else (n.category or "other")
+        groups.setdefault(key, []).append({"phrase": n.phrase, "reason": n.reason})
+    titles = {**semantics.CATEGORIES, "user": "Добавлены вами"}
+    ordered = sorted((k for k in groups if k not in ("user", "other")), key=lambda k: -len(groups[k])) + [
+        k for k in ("other", "user") if k in groups
+    ]
+    return [{"code": k, "title": titles.get(k, "Другое"), "words": groups[k]} for k in ordered]
+
+
 def negatives_text(business: Business) -> str:
     return "\n".join(business.negative_keywords.order_by("phrase").values_list("phrase", flat=True))
 

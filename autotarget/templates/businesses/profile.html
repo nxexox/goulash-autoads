@@ -15,7 +15,7 @@
 
 {% include "businesses/_next.html" with now="Проверяете, правильно ли мы поняли ваш бизнес" next="Подберём запросы, по которым вас ищут, и посчитаем бюджет — 2–4 минуты" %}
 
-<form method="post" class="blocks">
+<form method="post" class="blocks" data-watch="описание бизнеса">
   {% csrf_token %}
   <fieldset>
     <label>Название

@@ -10,7 +10,7 @@
 <article class="quick-box">
   <header><h3 style="margin:0">Где и сколько</h3>
     <a href="{% url 'business_params' business.pk %}" class="muted" style="font-size:13px">Все настройки</a></header>
-  <form method="post" action="{% url 'business_quick' business.pk %}">
+  <form method="post" action="{% url 'business_quick' business.pk %}" data-watch="регион и бюджет">
     {% csrf_token %}
     <div class="quick-row three">
       <label>Где показывать
@@ -46,7 +46,7 @@
 
 {% for message in errors.values %}<article role="alert">{{ message }}</article>{% endfor %}
 
-<form method="post">
+<form method="post" data-watch="тексты объявлений">
   {% csrf_token %}
   {% for draft in drafts %}
     {% with group=draft.cluster %}

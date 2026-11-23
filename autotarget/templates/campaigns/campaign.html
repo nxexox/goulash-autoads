@@ -33,7 +33,7 @@
       </div>
       <details {% if period_over %}open{% endif %} style="margin-top:16px">
         <summary>{% if period_over %}Продлить рекламу{% else %}Изменить бюджет или срок{% endif %}</summary>
-        <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form" data-confirm-title="Изменить бюджет в Директе?" data-confirm="Новая сумма и срок сразу уйдут в кампанию. Сторож будет следить уже за новым лимитом. Если новый бюджет меньше уже потраченного, реклама остановится.">
+        <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form" data-watch="бюджет и срок" data-confirm-title="Изменить бюджет в Директе?" data-confirm="Новая сумма и срок сразу уйдут в кампанию. Сторож будет следить уже за новым лимитом. Если новый бюджет меньше уже потраченного, реклама остановится.">
           {% csrf_token %}
           <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" data-budget data-start="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}">
           <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">

@@ -55,7 +55,10 @@ def run(b: dict) -> dict:
         usd = cost(args.model, usage) if usage else 0.0
     return {
         "id": b["id"],
-        "decisions": {j.phrase: {"label": j.label, "service": j.service, "reason": j.reason} for j in judged},
+        "decisions": {
+            j.phrase: {"label": j.label, "service": j.service, "reason": j.reason, "category": j.category}
+            for j in judged
+        },
         "negatives": negatives,
         "cost": usd,
         "seconds": round(time.monotonic() - started, 1),

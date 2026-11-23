@@ -246,3 +246,21 @@ def test_negative_words_generalize_one_off_commercial_and_own_words_never_block(
     assert "своими" in negatives and "гаража" in negatives  # two rejected phrases each
     assert not {"стоимость", "под", "ключ", "видео", "кухни"} & set(negatives)  # commercial, own, one-off
     assert "видео" in sm.negative_words(judged, profile, min_phrases=1)  # the daily loop: paid junk is enough
+
+
+def test_judge_keeps_the_reason_class_and_negative_words_explain_themselves():
+    llm = FakeLlm(
+        {
+            "items": [
+                {"n": 1, "l": "r", "s": 1, "c": ""},
+                {"n": 2, "l": "i", "s": 0, "c": "adult"},
+                {"n": 3, "l": "i", "s": 0, "c": "нечто"},
+            ]
+        }
+    )
+    candidates = [Candidate(p, 10, "x") for p in ["маникюр цена", "маникюр секс", "маникюр загадка"]]
+    judged, _ = sm.judge(candidates, PROFILE, llm, "flash")
+    assert [j.category for j in judged] == ["", "adult", "other"]  # unknown code → «other»
+    details = sm.explain_negatives(["секс"], judged + [Judged("секс видео", 500, "irrelevant", None, "", "adult")])
+    assert details["секс"] == ("adult", ["секс видео", "маникюр секс"])
+    assert "c" in sm.Verdict.model_json_schema()["required"]  # AI Studio rejects optional fields

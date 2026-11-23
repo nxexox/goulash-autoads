@@ -180,3 +180,15 @@ def test_ended_period_offers_renewal_from_today(client, created):
     client.post(reverse("business_action", args=[created.pk, "budget"]), {"budget": "1000", "end": end})
     job = ProcrastinateJob.objects.get(task_name__endswith="campaign_action")
     assert job.args["params"] == {"budget": "1000", "end": end, "start": date.today().isoformat()}
+
+
+def test_settings_show_negative_words_grouped_by_reason(client, created):
+    from autotarget.semantics.models import NegativeKeyword
+
+    NegativeKeyword.objects.create(
+        business=created, phrase="порно", source="llm", category="adult", reason="маникюр порно"
+    )
+    NegativeKeyword.objects.create(business=created, phrase="мое", source="user")
+    page = client.get(reverse("business_settings", args=[created.pk])).content.decode()
+    assert "Взрослый контент" in page and 'data-neg="порно"' in page and "Отсекает запросы: маникюр порно" in page
+    assert "Добавлены вами" in page and 'name="negatives"' in page

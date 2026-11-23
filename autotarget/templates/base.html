@@ -95,6 +95,12 @@
   {% block auth %}{% endblock %}
 </div>
 {% endif %}
+<div class="unsaved" id="unsaved" hidden role="status" aria-live="polite">
+  <svg class="i"><use href="#i-edit"/></svg>
+  <span>Есть несохранённые изменения: <b id="unsaved-what"></b></span>
+  <button type="button" class="ghost sm" onclick="unsavedDiscard()">Отменить</button>
+  <button type="button" class="sm" onclick="unsavedSave()">Сохранить</button>
+</div>
 <dialog id="confirm" class="confirm">
   <form method="dialog">
     <h3 id="confirm-title"></h3>
@@ -106,6 +112,30 @@
   </form>
 </dialog>
 <script>
+  // unsaved changes: a form marked data-watch is compared with its state at load; the bar shows until saved.
+  // Independent of how the form is sent, so it keeps working when saving moves to fetch().
+  var leaving = false;
+  function formState(f) { return new URLSearchParams(new FormData(f)).toString(); }
+  function dirtyForms() { return [].filter.call(document.querySelectorAll("form[data-watch]"), function (f) { return f.dataset.initial !== undefined && formState(f) !== f.dataset.initial; }); }
+  function unsavedCheck() {
+    var dirty = dirtyForms(), bar = document.getElementById("unsaved");
+    document.querySelectorAll("form[data-watch]").forEach(function (f) { f.classList.toggle("is-dirty", dirty.indexOf(f) >= 0); });
+    if (!bar) return;
+    bar.hidden = !dirty.length;
+    document.body.classList.toggle("has-unsaved", !!dirty.length);
+    document.getElementById("unsaved-what").textContent = dirty.map(function (f) { return f.dataset.watch; }).join(", ");
+  }
+  function unsavedSave() { var f = dirtyForms()[0]; if (f) f.requestSubmit(); }
+  function unsavedDiscard() { leaving = true; location.reload(); }
+  window.unsavedCheck = unsavedCheck;  // for widgets that change fields from code (chips, region picker)
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("form[data-watch]").forEach(function (f) { f.dataset.initial = formState(f); });
+  });
+  ["input", "change"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("form[data-watch]")) unsavedCheck(); }); });
+  document.addEventListener("submit", function (e) {  // after every other handler: a cancelled confirm is not leaving
+    setTimeout(function () { if (e.target.matches("form[data-watch]") && !e.defaultPrevented) leaving = true; });
+  });
+  window.addEventListener("beforeunload", function (e) { if (!leaving && dirtyForms().length) { e.preventDefault(); e.returnValue = ""; } });
   // forms that change something in Direct ask first and say what will happen
   document.addEventListener("submit", function (e) {
     var form = e.target;
@@ -147,6 +177,56 @@
     });
   });
   document.addEventListener("DOMContentLoaded", function () { document.querySelectorAll("[data-budget]").forEach(budgetMin); });
+  // negative-words editor: chips are the truth, the hidden textarea is what the form sends
+  function negSync(ed) {
+    ed.querySelector("[data-neg-text]").value = [].map.call(ed.querySelectorAll(".neg-chip"), function (c) { return c.dataset.neg; }).join("\n");
+    ed.querySelectorAll("[data-neg-group]").forEach(function (g) {
+      var n = g.querySelectorAll(".neg-chip").length, c = g.querySelector("[data-neg-count]");
+      if (c) c.textContent = n;
+      g.hidden = !n;
+    });
+    if (window.unsavedCheck) window.unsavedCheck();
+  }
+  function negAdd(ed) {
+    var input = ed.querySelector("[data-neg-input]");
+    var items = input.value.split(/[,;\n]+/).map(function (s) { return s.trim().toLowerCase().replace(/ё/g, "е"); }).filter(Boolean);
+    if (!items.length) return;
+    var have = new Set([].map.call(ed.querySelectorAll(".neg-chip"), function (c) { return c.dataset.neg; }));
+    var g = ed.querySelector('[data-neg-group="user"]');
+    if (!g) {
+      g = document.createElement("div");
+      g.className = "neg-group c-user";
+      g.dataset.negGroup = "user";
+      g.innerHTML = '<div class="neg-head"><span class="neg-dot"></span><b>Добавлены вами</b><span class="muted num" data-neg-count>0</span></div><div class="neg-chips"></div>';
+      ed.querySelector("[data-neg-text]").before(g);
+    }
+    items.forEach(function (w) {
+      if (have.has(w)) return;
+      var chip = document.createElement("span"), b = document.createElement("button");
+      chip.className = "neg-chip is-new";
+      chip.dataset.neg = w;
+      chip.textContent = w;
+      b.type = "button";
+      b.setAttribute("data-neg-remove", "");
+      b.setAttribute("aria-label", "Убрать «" + w + "»");
+      b.textContent = "×";
+      chip.append(b);
+      g.querySelector(".neg-chips").append(chip);
+      have.add(w);
+    });
+    input.value = "";
+    var empty = ed.querySelector("[data-neg-empty]");
+    if (empty) empty.remove();
+    negSync(ed);
+  }
+  document.addEventListener("click", function (e) {
+    var rm = e.target.closest("[data-neg-remove]"), add = e.target.closest("[data-neg-add]");
+    if (rm) { var ed = rm.closest("[data-neg-editor]"); rm.parentNode.remove(); negSync(ed); }
+    if (add) negAdd(add.closest("[data-neg-editor]"));
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.matches("[data-neg-input]")) { e.preventDefault(); negAdd(e.target.closest("[data-neg-editor]")); }
+  });
   // region picker: choose an option, close the list on outside click
   document.addEventListener("click", function (e) {
     var opt = e.target.closest(".combo-opt");

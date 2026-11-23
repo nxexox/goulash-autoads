@@ -10,7 +10,7 @@
 
 {% include "businesses/_next.html" with now="Выбираете, где, когда и на какие услуги тратить бюджет" next="Напишем объявления — 1–3 минуты, потом проверите тексты" %}
 
-<form method="post" id="params" class="blocks">
+<form method="post" id="params" class="blocks" data-watch="настройки рекламы">
   {% csrf_token %}
   {% include "businesses/_settings_fields.html" %}
 
@@ -37,10 +37,9 @@
 
   <fieldset>
     {% include "_legend.html" with icon="minus" title="По каким словам не показывать" tip="Мы убрали запросы не по теме, например «обучение» или «бесплатно», чтобы не платить за случайные клики. После запуска каждый день добавляем новые по реальным запросам людей." %}
-    <details>
-      <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — посмотреть и поправить</summary>
-      <p class="hint">Если запрос содержит такое слово (в любой форме), реклама не покажется. Одно слово на строку.</p>
-      <textarea name="negatives" rows="10">{{ negatives }}</textarea>
+    <details open>
+      <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — по группам причин</summary>
+      {% include "_negatives_editor.html" %}
     </details>
   </fieldset>
 

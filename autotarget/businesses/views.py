@@ -215,6 +215,7 @@ def business_params(request, pk: int):
             if settings.get("goal")
             else "",
             "negatives": negative_words.negatives_text(business),
+            "negative_groups": negative_words.negative_groups(business),
             "why": ad_settings.why(settings, _profile_data(business)),
             **_groups_context(business, clusters, settings),
         },

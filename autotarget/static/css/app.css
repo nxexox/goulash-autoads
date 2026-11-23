@@ -351,6 +351,35 @@ main.narrow { max-width: 880px; }
 .journal-filter { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .journal-filter .search { flex: 1; min-width: 220px; }
 .narrow-col { max-width: 760px; }
+/* negative words: chips by reason */
+.neg-add { display: flex; gap: 8px; }
+.neg-editor [data-neg-text], .neg-group[hidden] { display: none; }
+.neg-add input { margin: 0 !important; }
+.neg-group { margin-bottom: 12px; --nc: #6b7280; }
+.neg-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin-bottom: 6px; }
+.neg-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--nc); flex: none; }
+.neg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.neg-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; border-radius: 8px; font-size: 13.5px;
+  background: color-mix(in srgb, var(--nc) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--nc) 35%, var(--border));
+  color: var(--text); cursor: default; }
+.neg-chip.is-new { animation: neg-in .25s ease; }
+@keyframes neg-in { from { transform: scale(.85); opacity: 0; } }
+.neg-chip button { all: unset; cursor: pointer; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 5px;
+  color: var(--muted); font-size: 15px; line-height: 1; }
+.neg-chip button:hover, .neg-chip button:focus-visible { background: color-mix(in srgb, var(--nc) 25%, transparent); color: var(--text); }
+.c-info { --nc: #2563eb; } .c-diy { --nc: #0891b2; } .c-job { --nc: #7c3aed; } .c-goods { --nc: #c2410c; }
+.c-meaning { --nc: #64748b; } .c-absent { --nc: #d97706; } .c-geo { --nc: #059669; } .c-brand { --nc: #db2777; }
+.c-adult { --nc: #dc2626; } .c-free { --nc: #65a30d; } .c-other { --nc: #6b7280; } .c-user { --nc: var(--accent); }
+.unsaved { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center;
+  gap: 12px; padding: 10px 12px 10px 16px; border-radius: 12px; background: var(--text); color: var(--bg); font-size: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .25); max-width: calc(100% - 32px); }
+.unsaved[hidden] { display: none; }
+body.has-unsaved main { padding-bottom: 96px; }
+.unsaved .i { width: 16px; height: 16px; flex: none; }
+.unsaved .ghost { color: var(--bg); border-color: transparent; }
+.unsaved button:not(.ghost) { background: var(--accent); color: var(--on-accent); }
+form.is-dirty .blocks-hint, form.is-dirty [type=submit] { box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 600px) { .unsaved { left: 16px; right: 16px; transform: none; flex-wrap: wrap; } }
 .combo { position: relative; }
 .combo-input { margin: 0 !important; }
 .combo-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; max-height: 300px; overflow: auto;
