@@ -92,6 +92,23 @@ def test_judge_maps_numbers_to_services_and_treats_missing_answers_as_irrelevant
     ]
 
 
+def test_judge_isolates_a_phrase_the_model_refuses_to_judge():
+    from autotarget.integrations.llm import LlmError
+
+    def answer(messages):
+        listing = messages[1]["content"].split("Запросы:\n")[1].splitlines()
+        if any("запретное" in line for line in listing):
+            raise LlmError("llm", "answer does not match Verdicts", retryable=True)
+        return {"items": [{"n": i, "l": "r", "s": 1} for i in range(1, len(listing) + 1)]}
+
+    candidates = [Candidate(f"маникюр {i}", 10, "x") for i in range(7)] + [Candidate("маникюр запретное", 10, "x")]
+    judged, _ = sm.judge(candidates, PROFILE, FakeLlm(answer), "flash")
+    by_phrase = {j.phrase: j for j in judged}
+    assert by_phrase["маникюр запретное"].label == "irrelevant"
+    assert by_phrase["маникюр запретное"].reason == "модель отказалась оценивать"
+    assert all(by_phrase[f"маникюр {i}"].label == "relevant" for i in range(7))
+
+
 def test_judge_sends_batches():
     llm = FakeLlm(lambda messages: {"items": []})
     sm.judge([Candidate(f"маникюр {i}", 10, "x") for i in range(250)], PROFILE, llm, "flash")
@@ -103,8 +120,10 @@ def test_negative_words_skip_any_form_of_a_kept_word():
         Judged("укладка волос", 500, "relevant", "Укладки"),
         Judged("какой маникюр выбрать", 100, "relevant", "Маникюр"),
         Judged("сделать укладку плитки", 300, "irrelevant", None),
+        Judged("укладка плитки цена", 100, "irrelevant", None),
         Judged("какую пудру выбрать", 200, "irrelevant", None),
         Judged("маникюр фото", 50, "irrelevant", None),
+        Judged("педикюр фото", 50, "irrelevant", None),
     ]
     negatives = sm.negative_words(judged)
     assert "плитки" in negatives and "фото" in negatives
@@ -212,3 +231,18 @@ class NicheWordstat:
 def test_expand_shortens_a_seed_nobody_searches():
     found = sm.expand([("донаты на стрим через telegram", "Донаты")], [225], NicheWordstat())
     assert [(c.phrase, c.seed) for c in found] == [("донаты на стрим", "донаты на стрим")]
+
+
+def test_negative_words_generalize_one_off_commercial_and_own_words_never_block():
+    profile = {"services": [{"name": "Ремонт квартир под ключ"}], "activity": {"text": "ремонт"}}
+    judged = [
+        Judged("ремонт квартир", 900, "relevant", "Ремонт квартир под ключ"),
+        Judged("стоимость ремонта гаража", 300, "irrelevant", None),
+        Judged("ремонт гаража своими руками", 200, "irrelevant", None),
+        Judged("ремонт квартиры своими руками", 200, "irrelevant", None),
+        Judged("ремонт кухни под ключ видео", 50, "irrelevant", None),
+    ]
+    negatives = sm.negative_words(judged, profile)
+    assert "своими" in negatives and "гаража" in negatives  # two rejected phrases each
+    assert not {"стоимость", "под", "ключ", "видео", "кухни"} & set(negatives)  # commercial, own, one-off
+    assert "видео" in sm.negative_words(judged, profile, min_phrases=1)  # the daily loop: paid junk is enough

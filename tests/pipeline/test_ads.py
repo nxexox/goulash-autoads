@@ -82,6 +82,22 @@ def test_write_ad_keeps_best_attempt_and_never_returns_empty():
     assert result.titles[0] == "Маникюр от 900 ₽"
 
 
+def test_write_ad_survives_answers_off_the_schema():
+    from autotarget.integrations.llm import LlmError
+
+    class Flaky(ScriptedLlm):
+        def complete_json(self, model, messages, schema, temperature=0.0):
+            if schema is AdCopy and not self.messages:
+                self.messages.append(messages)
+                raise LlmError("llm", "answer does not match AdCopy", retryable=True)
+            if schema is not AdCopy:
+                raise LlmError("llm", "answer does not match AdScore", retryable=True)
+            return super().complete_json(model, messages, schema, temperature)
+
+    result = ads.write_ad(SERVICE, PROFILE, Flaky([GOOD], []), "pro", "flash")
+    assert result.titles == GOOD["titles"] and result.rules_ok
+
+
 class ExtrasLlm:
     def complete_json(self, model, messages, schema, temperature=0.0):
         return JsonResult(
@@ -113,3 +129,12 @@ def test_copy_without_rule_problems_wins_over_higher_judge_score():
     swapped = {"titles": ["Запишитесь на маникюр онлайн"], "texts": ["Маникюр от 900 ₽ в салоне"]}  # no CTA in texts
     result = ads.write_ad(SERVICE, PROFILE, ScriptedLlm([swapped, GOOD, swapped], [5, 4, 5]), "pro", "flash")
     assert result.texts == GOOD["texts"] and result.rules_ok
+
+
+def test_online_service_calls_to_action_count_and_fallback_avoids_wrong_case():
+    copy = AdCopy(titles=["Донаты на стрим в Telegram"], texts=["Приём донатов в Telegram. Попробуйте бесплатно"])
+    _, _, problems = ads.check(copy, {"name": "донаты"}, {})
+    assert "ни в одном тексте нет призыва к действию" not in problems
+    titles, texts = ads.fallback({"name": "маникюр"}, {"name": "НЕБО", "city": {"text": "Казань"}})
+    assert "в Казань" not in " ".join(titles + texts)
+    assert ads.clean("Маникюр | от 900 ₽") == "Маникюр от 900 ₽"

@@ -36,7 +36,12 @@ class FakeLlm:
 
 class FakeWordstat:
     def top_requests(self, phrase, regions):
-        return TopRequests(phrase, 900, [PhraseCount("маникюр цена", 400), PhraseCount("укладка плитки", 300)], [])
+        return TopRequests(
+            phrase,
+            900,
+            [PhraseCount("маникюр цена", 400), PhraseCount("укладка плитки", 300), PhraseCount("плитки купить", 200)],
+            [],
+        )
 
 
 class FakeDirect:

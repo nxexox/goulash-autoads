@@ -3,6 +3,10 @@
 private/
 scripts/probes/out/
 
+# evaluation: raw Wordstat candidates and run outputs stay local (docs/EVAL.md §8 rebuilds them)
+eval/data/candidates/
+eval/runs/
+
 # python
 .venv/
 __pycache__/

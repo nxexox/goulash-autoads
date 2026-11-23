@@ -46,7 +46,7 @@ def semantics_business(business_id: int) -> None:
 
     with step(business, "judge", {"kept": len(kept), "prompt": semantics.JUDGE_PROMPT}) as run:
         judged, usage = semantics.judge(kept, profile, llm, settings.LLM_MODEL_FAST)
-        negatives = semantics.negative_words(judged + rejected)
+        negatives = semantics.negative_words(judged + rejected, profile)
         groups = semantics.groups(judged, negatives)
         run.result = {"groups": {k: len(v) for k, v in groups.items()}, "negatives": len(negatives)}
         run.cost = usage_cost(usage)

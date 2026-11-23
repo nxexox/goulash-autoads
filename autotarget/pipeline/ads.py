@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from autotarget import prompts
-from autotarget.integrations.llm import LlmClient, Usage
+from autotarget.integrations.llm import LlmClient, LlmError, Usage
 
 ADS_PROMPT = "ads_v1"
 JUDGE_PROMPT = "ad_judge_v1"
@@ -27,7 +27,13 @@ PHONE = re.compile(r"(\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}")
 URL = re.compile(r"https?://|www\.|\.ru\b|\.com\b", re.I)
 PRICE = re.compile(r"(\d[\d\s]*)\s?(?:₽|руб)", re.I)
 LABEL = re.compile(r"^(заголовок|текст|уточнение|title|text)\s*\d*\s*[:.)—–-]\s*", re.I)
-CTA = re.compile(r"\b(запиш|записать|позвон|напиш|приход|закаж|узна|оставь|звони|бронир)\w*", re.I)
+# calls to action of every kind of business: with salon verbs only, «Попробуйте бесплатно» of an online service
+# failed the check and was rewritten into «Напишите в мессенджеры» (docs/EVAL.md §5)
+CTA = re.compile(
+    r"\b(запиш|записать|позвон|напиш|приход|приезж|закаж|заказ|узна|оставь|звони|бронир|забронир|вызов|подключ|"
+    r"попроб|зарегистр|начн|оформ|выбер|получ|запрос|рассчит|присоедин)\w*",
+    re.I,
+)
 
 
 class AdCopy(BaseModel):
@@ -78,27 +84,34 @@ def write_ad(service: dict, profile: dict, llm: LlmClient, writer: str, judge: s
     ]
     usages, best = [], None
     for _attempt in range(REWRITES + 1):
-        copy = llm.complete_json(writer, messages, AdCopy, temperature=0.7)
+        try:
+            copy = llm.complete_json(writer, messages, AdCopy, temperature=0.7)
+        except LlmError:  # an answer off the schema now and then: one bad attempt must not fail the whole step
+            continue
         usages.append(copy.usage)
         titles, texts, problems = check(copy.data, service, profile)
         score, judge_issues = 0, []
         if titles and texts:
-            verdict = llm.complete_json(
-                judge,
-                [
-                    {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
-                    {
-                        "role": "user",
-                        "content": f"{brief}\n\n{task}\n\nЗаголовки:\n"
-                        + "\n".join(titles)
-                        + "\n\nТексты:\n"
-                        + "\n".join(texts),
-                    },
-                ],
-                AdScore,
-            )
-            usages.append(verdict.usage)
-            score, judge_issues = verdict.data.score, verdict.data.issues
+            try:
+                verdict = llm.complete_json(
+                    judge,
+                    [
+                        {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
+                        {
+                            "role": "user",
+                            "content": f"{brief}\n\n{task}\n\nЗаголовки:\n"
+                            + "\n".join(titles)
+                            + "\n\nТексты:\n"
+                            + "\n".join(texts),
+                        },
+                    ],
+                    AdScore,
+                )
+                usages.append(verdict.usage)
+                score, judge_issues = verdict.data.score, verdict.data.issues
+            except LlmError:  # no verdict: the rules alone decide this attempt
+                usages.append(Usage(0, 0))
+                score = MIN_SCORE if not problems else 0
         candidate = AdResult(titles, texts, score, problems + judge_issues)
         candidate.rules_ok = not problems
         # a copy that breaks no rule beats a higher-scored one that does; then the judge; then more variety
@@ -110,6 +123,8 @@ def write_ad(service: dict, profile: dict, llm: LlmClient, writer: str, judge: s
             {"role": "assistant", "content": copy.data.model_dump_json()},
             {"role": "user", "content": "Исправь объявление. Замечания:\n- " + "\n- ".join(problems + judge_issues)},
         ]
+    if best is None:
+        best = AdResult([], [], 0)
     if not best.titles or not best.texts:  # never leave a group without an ad
         best.titles, best.texts = fallback(service, profile)
     best.usage = usages
@@ -164,7 +179,7 @@ def write_extras(profile: dict, pages: list[tuple[str, str]], llm: LlmClient, mo
 def clean(line: str) -> str:
     """Models sometimes add Markdown or start a line with stray punctuation; Direct would show it verbatim."""
     line = line.replace("\u2011", "-").replace("\u2010", "-").replace("\u00a0", " ")  # non-breaking variants
-    line = re.sub(r"[*_#`]+", "", line)
+    line = re.sub(r"[*_#`|]+", "", line)
     line = re.sub(r"\s+", " ", line).strip()
     line = LABEL.sub("", line).lstrip(".,;:—–- ").strip()
     return line[:1].upper() + line[1:]
@@ -189,8 +204,9 @@ def fallback(service: dict, profile: dict) -> tuple[list[str], list[str]]:
     name = service["name"][:1].upper() + service["name"][1:]
     title = f"{name} {service['price']}" if service.get("price") else name
     city = (profile.get("city") or {}).get("text", "")
-    return [title[:TITLE_MAX], f"{name} в {city}"[:TITLE_MAX] if city else name[:TITLE_MAX]], [
-        f"{profile.get('name', '')}. Запишитесь — ответим и подберём удобное время."[:TEXT_MAX]
+    # «в {city}» needs the locative case («в Казань» is wrong); a dash works for any city
+    return [title[:TITLE_MAX], f"{name} — {city}"[:TITLE_MAX] if city else name[:TITLE_MAX]], [
+        f"{profile.get('name', '')}. Оставьте заявку — ответим и всё расскажем."[:TEXT_MAX]
     ]
 
 

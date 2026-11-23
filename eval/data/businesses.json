@@ -1,0 +1,2290 @@
+[
+ {
+  "id": "nebo",
+  "kind": "local",
+  "real": true,
+  "site": "https://nebo.salon/",
+  "profile": {
+   "name": "Салон красоты «НЕБО»",
+   "activity": {
+    "text": "предоставление услуг маникюра, педикюра, оформления бровей, макияжа, укладок и причёсок, обучение маникюру и бровям, продажа подарочных сертификатов",
+    "source": "https://nebo.salon/"
+   },
+   "services": [
+    {
+     "name": "маникюр",
+     "price": "от 900 ₽",
+     "source": "https://nebo.salon/manikyur"
+    },
+    {
+     "name": "педикюр",
+     "price": "от 1 900 ₽",
+     "source": "https://nebo.salon/pedikyur"
+    },
+    {
+     "name": "оформление бровей",
+     "price": "от 1 200 ₽",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    },
+    {
+     "name": "макияж",
+     "price": "от 2 800 ₽",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "name": "укладки и причёски",
+     "price": "от 2 000 ₽",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "name": "курсы маникюра и бровей",
+     "price": "от 20 000 ₽",
+     "source": "https://nebo.salon/obuchenie"
+    },
+    {
+     "name": "подарочный сертификат",
+     "price": "от 1 000 ₽",
+     "source": "https://nebo.salon/sertifikaty"
+    },
+    {
+     "name": "мужской маникюр",
+     "price": "от 1 000 ₽",
+     "source": "https://nebo.salon/muzhskoj-manikyur"
+    }
+   ],
+   "city": {
+    "text": "Екатеринбург",
+    "source": "https://nebo.salon/"
+   },
+   "address": {
+    "text": "ул. Кузнецова, д. 2Б, эт. 10, оф. 1011",
+    "source": "https://nebo.salon/"
+   },
+   "service_area": {
+    "text": "салон красоты",
+    "source": "https://nebo.salon/"
+   },
+   "audience": [
+    {
+     "text": "женщины, которые хотят ухаживать за собой и получать качественные услуги в комфортной атмосфере",
+     "source": "owner"
+    },
+    {
+     "text": "мужчины, ищущие услуги маникюра и педикюра",
+     "source": "https://nebo.salon/muzhskoj-manikyur"
+    },
+    {
+     "text": "люди, заинтересованные в обучении маникюру и оформлению бровей",
+     "source": "https://nebo.salon/obuchenie"
+    },
+    {
+     "text": "люди, которые хотят подарить сертификат на услуги салона",
+     "source": "https://nebo.salon/sertifikaty"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "комфортная атмосфера с удобной мебелью и успокаивающей музыкой",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "концепция wellness, акцент на эмоциональном комфорте клиента",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "консультация для выяснения предпочтений и потребностей клиентов",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "работа на профессиональных материалах",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "возможность одновременного оказания нескольких услуг (например, брови и маникюр в 4 руки)",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    },
+    {
+     "text": "скидка 15% на первое посещение по промокоду NEW",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "text": "специальные цены для пенсионеров на некоторые услуги",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "стрижка волос",
+     "source": "owner"
+    },
+    {
+     "text": "услуги парикмахера",
+     "source": "owner"
+    },
+    {
+     "text": "массаж тела",
+     "source": "owner"
+    },
+    {
+     "text": "косметологические процедуры",
+     "source": "owner"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call",
+    "messenger"
+   ],
+   "contacts": {
+    "emails": [],
+    "phones": [
+     "+73433430630"
+    ],
+    "booking": [
+     "https://n1139481.yclients.com/company/135272/record-type?o=",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1893099",
+     "https://o680.yclients.com/loyalty",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897259",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897264",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s20972835",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897266",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2334207",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s11504247",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813944",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813949",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12542329",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7128421",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24433074",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24433143",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s19002549",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7430163",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s31839513",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s14082076",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s23373417",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s26711127",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8723697",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841297",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841365",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841729",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841991",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7242346",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7242364",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8087825",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s9881281",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595602",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595601",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595597",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595592",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595599",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2551580",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s3233633",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910143",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5915066",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2028172",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910186",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s28567272",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s28567278",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s30710658",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813289",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910206",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s22836234",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s26711141",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8806838",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s21588659",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s10411295",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7111091",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24297954",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6857256",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s19002565",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7483434",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s18988183"
+    ],
+    "messengers": [
+     "https://t.me/nebo_salon",
+     "https://vk.com/nebo_salon"
+    ]
+   },
+   "photos": []
+  }
+ },
+ {
+  "id": "pilki",
+  "kind": "local",
+  "real": true,
+  "site": "https://pilkinail.ru/ekb",
+  "profile": {
+   "name": "Пилки",
+   "activity": {
+    "text": "сеть салонов маникюра и педикюра",
+    "source": "https://pilkinail.ru/ekb"
+   },
+   "services": [
+    {
+     "name": "Маникюр",
+     "price": "2700 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Педикюр",
+     "price": "3400 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Снятие гель-лака + маникюр + покрытие гель-лаком + дизайн",
+     "price": "3500 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Ремонт 1 ногтя (с наращиванием)",
+     "price": "250 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Коррекция бровей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/brovi"
+    },
+    {
+     "name": "Ламинирование бровей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/brovi"
+    },
+    {
+     "name": "Наращивание ресниц",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/resnicy"
+    },
+    {
+     "name": "Ламинирование ресниц",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/resnicy"
+    },
+    {
+     "name": "SMART-педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Kart-педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Препаратный педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Наращивание ногтей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/manikyur"
+    },
+    {
+     "name": "Дизайн ногтей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/manikyur"
+    }
+   ],
+   "city": null,
+   "address": {
+    "text": "Уральская улица, 75, 1‑й этаж, Кировский район, Екатеринбург",
+    "source": "web-search"
+   },
+   "service_area": {
+    "text": "маникюрный и педикюрный сервис, услуги по работе с бровями и ресницами",
+    "source": "owner"
+   },
+   "audience": [
+    {
+     "text": "люди, которые хотят сделать маникюр или педикюр",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые хотят скорректировать форму бровей или сделать ламинирование",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые хотят нарастить или ламинировать ресницы",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые ищут салон красоты вблизи метро или остановок общественного транспорта",
+     "source": "https://pilkinail.ru/ekb"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "крупнейшая сеть студий маникюра и педикюра (более 90 студий по России)",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "собственный бренд гель-лаков Trend&Hand, Glow",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "мобильное приложение с программой лояльности",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "школа для мастеров Pilki Start",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "работа студий уже 9 лет",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "text": "оптово-розничные магазины Pilki Shop",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "косметологические процедуры (кроме работы с бровями и ресницами)",
+     "source": "owner"
+    },
+    {
+     "text": "массажные услуги (кроме упоминания в разделе сертификатов)",
+     "source": "owner"
+    },
+    {
+     "text": "услуги парикмахера",
+     "source": "owner"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call",
+    "messenger",
+    "form"
+   ],
+   "contacts": {
+    "emails": [
+     "info@pilkinail.ru"
+    ],
+    "phones": [
+     "+78007770000",
+     "+78126400000"
+    ],
+    "booking": [],
+    "messengers": [
+     "https://vk.com/pilkinail",
+     "https://telegram.me/pilki_nail_news",
+     "https://vk.com/rabotavpilki"
+    ]
+   },
+   "photos": []
+  }
+ },
+ {
+  "id": "sendonate",
+  "kind": "online",
+  "real": true,
+  "site": "https://sendonate.com/",
+  "profile": {
+   "name": "Sendonate",
+   "activity": {
+    "text": "сервис для приёма донатов на стримы через Telegram",
+    "source": "https://sendonate.com/"
+   },
+   "services": [
+    {
+     "name": "Приём донатов на стрим из Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Настройка доната в miniApp в Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Модерация сообщений в Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Отправка уведомлений о начале стрима донаторам",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Донат-звонок",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Донат товарами",
+     "price": null,
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "city": null,
+   "address": null,
+   "service_area": {
+    "text": "онлайн-сервис",
+    "source": "https://sendonate.com/"
+   },
+   "audience": [
+    {
+     "text": "стримеры",
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "работа со всеми привычными платформами и необходимыми программами",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "комфортная оплата донатов не выходя из мессенджера",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "автоматическое уведомление донаторов о начале стрима",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "возможность модерировать сообщения прямо в Telegram",
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "офлайн-услуги",
+     "source": null
+    },
+    {
+     "text": "услуги по продвижению стримов",
+     "source": null
+    },
+    {
+     "text": "создание контента для стримов",
+     "source": null
+    }
+   ],
+   "suggested_goals": [
+    "messenger"
+   ],
+   "contacts": {
+    "emails": [],
+    "phones": [],
+    "booking": [],
+    "messengers": [
+     "https://t.me/sendonatebot",
+     "https://t.me/sendonatesupport"
+    ]
+   },
+   "photos": []
+  }
+ },
+ {
+  "id": "autoservice",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Гараж 66",
+   "activity": {
+    "text": "Ремонт и обслуживание легковых автомобилей",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Замена масла",
+     "price": "от 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Диагностика подвески",
+     "price": "от 800 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Ремонт тормозной системы",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Компьютерная диагностика",
+     "price": "1 200 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Замена ГРМ",
+     "price": "от 6 000 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Екатеринбург",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Шефская, 3",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в автосервисе",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "владельцы иномарок 5–15 лет",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "гарантия на работы 6 месяцев",
+     "source": "eval"
+    },
+    {
+     "text": "запчасти в наличии",
+     "source": "eval"
+    },
+    {
+     "text": "работаем с 8 до 22",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "кузовной ремонт",
+     "source": "eval"
+    },
+    {
+     "text": "покраска",
+     "source": "eval"
+    },
+    {
+     "text": "грузовые автомобили",
+     "source": "eval"
+    },
+    {
+     "text": "продажа автомобилей",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call",
+    "booking"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "dentist",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Дента Плюс",
+   "activity": {
+    "text": "Стоматологическая клиника: лечение, имплантация, детская стоматология",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Лечение кариеса",
+     "price": "от 3 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Имплантация зубов",
+     "price": "от 35 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Профессиональная чистка зубов",
+     "price": "4 900 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Детская стоматология",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Удаление зуба",
+     "price": "от 2 000 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Казань",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Баумана, 44",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в клинике",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "взрослые и дети",
+     "source": "eval"
+    },
+    {
+     "text": "жители центра Казани",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "лечение под микроскопом",
+     "source": "eval"
+    },
+    {
+     "text": "детский врач",
+     "source": "eval"
+    },
+    {
+     "text": "рассрочка 0%",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "ортодонтия и брекеты",
+     "source": "eval"
+    },
+    {
+     "text": "бесплатное лечение по ОМС",
+     "source": "eval"
+    },
+    {
+     "text": "обучение стоматологов",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call",
+    "booking"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "english_kids",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Little Bridge",
+   "activity": {
+    "text": "Языковая школа английского языка для детей 4–14 лет",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Английский для дошкольников",
+     "price": "от 6 400 ₽ в месяц",
+     "source": "eval"
+    },
+    {
+     "name": "Английский для школьников",
+     "price": "от 7 200 ₽ в месяц",
+     "source": "eval"
+    },
+    {
+     "name": "Подготовка к ОГЭ по английскому",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Летний языковой лагерь",
+     "price": "18 000 ₽ за смену",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Новосибирск",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Красный проспект, 82",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "занятия в школе, группы до 8 человек",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "родители детей 4–14 лет",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "носители языка",
+     "source": "eval"
+    },
+    {
+     "text": "группы до 8 человек",
+     "source": "eval"
+    },
+    {
+     "text": "пробный урок бесплатно",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "английский для взрослых",
+     "source": "eval"
+    },
+    {
+     "text": "онлайн-занятия",
+     "source": "eval"
+    },
+    {
+     "text": "переводы",
+     "source": "eval"
+    },
+    {
+     "text": "другие языки",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "flowers",
+  "kind": "shop",
+  "real": false,
+  "profile": {
+   "name": "Пион",
+   "activity": {
+    "text": "Цветочный магазин с доставкой по Москве",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Доставка цветов",
+     "price": "от 2 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Букеты из пионов",
+     "price": "от 4 900 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Свадебный букет",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Цветы в коробке",
+     "price": "от 3 200 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Корпоративные букеты",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Москва",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Сретенка, 12",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "доставка по Москве за 2 часа",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "мужчины 25–45",
+     "source": "eval"
+    },
+    {
+     "text": "компании",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "доставка за 2 часа",
+     "source": "eval"
+    },
+    {
+     "text": "фото букета перед доставкой",
+     "source": "eval"
+    },
+    {
+     "text": "работаем круглосуточно",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "комнатные растения",
+     "source": "eval"
+    },
+    {
+     "text": "семена и рассада",
+     "source": "eval"
+    },
+    {
+     "text": "доставка по России",
+     "source": "eval"
+    },
+    {
+     "text": "искусственные цветы",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "purchase",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "furniture",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Мебель на заказ Кедр",
+   "activity": {
+    "text": "Изготовление корпусной мебели по индивидуальным размерам",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Кухни на заказ",
+     "price": "от 90 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Шкафы-купе на заказ",
+     "price": "от 45 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Гардеробные на заказ",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Детская мебель на заказ",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Краснодар",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Ростовское шоссе, 14",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "выезд замерщика по Краснодару и пригороду",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "семьи с ремонтом",
+     "source": "eval"
+    },
+    {
+     "text": "владельцы новостроек",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "бесплатный замер",
+     "source": "eval"
+    },
+    {
+     "text": "своё производство",
+     "source": "eval"
+    },
+    {
+     "text": "срок от 14 дней",
+     "source": "eval"
+    },
+    {
+     "text": "гарантия 2 года",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "готовая мебель со склада",
+     "source": "eval"
+    },
+    {
+     "text": "мягкая мебель",
+     "source": "eval"
+    },
+    {
+     "text": "ремонт мебели",
+     "source": "eval"
+    },
+    {
+     "text": "офисная мебель оптом",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "plumber",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Сантехник 24",
+   "activity": {
+    "text": "Сантехнические работы и аварийный вызов сантехника на дом",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Вызов сантехника",
+     "price": "от 1 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Установка унитаза",
+     "price": "от 2 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Замена смесителя",
+     "price": "от 1 200 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Прочистка канализации",
+     "price": "от 2 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Разводка труб в квартире",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Санкт-Петербург",
+    "source": "eval"
+   },
+   "address": null,
+   "service_area": {
+    "text": "выезд на дом по Санкт-Петербургу за 40 минут",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "жители квартир",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "выезд за 40 минут",
+     "source": "eval"
+    },
+    {
+     "text": "работаем круглосуточно",
+     "source": "eval"
+    },
+    {
+     "text": "гарантия 1 год",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "продажа сантехники",
+     "source": "eval"
+    },
+    {
+     "text": "отопление частных домов",
+     "source": "eval"
+    },
+    {
+     "text": "бурение скважин",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "fitness",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Форма",
+   "activity": {
+    "text": "Фитнес-студия: персональные и групповые тренировки",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Персональные тренировки",
+     "price": "от 2 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Групповые тренировки",
+     "price": "абонемент от 4 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Пилатес",
+     "price": "от 900 ₽ за занятие",
+     "source": "eval"
+    },
+    {
+     "name": "Стретчинг",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Самара",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Ново-Садовая, 106",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в студии",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "женщины 25–45",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "пробное занятие бесплатно",
+     "source": "eval"
+    },
+    {
+     "text": "группы до 10 человек",
+     "source": "eval"
+    },
+    {
+     "text": "сертифицированные тренеры",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "бассейн",
+     "source": "eval"
+    },
+    {
+     "text": "тренажёрный зал без тренера",
+     "source": "eval"
+    },
+    {
+     "text": "единоборства",
+     "source": "eval"
+    },
+    {
+     "text": "продажа спортпита",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "crm_saas",
+  "kind": "online",
+  "real": false,
+  "profile": {
+   "name": "Записька",
+   "activity": {
+    "text": "Онлайн-сервис записи клиентов и CRM для салонов красоты",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Онлайн-запись для салона",
+     "price": "от 990 ₽ в месяц",
+     "source": "eval"
+    },
+    {
+     "name": "CRM для салона красоты",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Напоминания клиентам о записи",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Учёт склада для салона",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": null,
+   "address": null,
+   "service_area": {
+    "text": "онлайн, по всей России",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "владельцы и администраторы салонов красоты",
+     "source": "eval"
+    },
+    {
+     "text": "частные мастера",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "14 дней бесплатно",
+     "source": "eval"
+    },
+    {
+     "text": "запись через Telegram и сайт",
+     "source": "eval"
+    },
+    {
+     "text": "перенос базы из другой системы бесплатно",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "услуги салона красоты",
+     "source": "eval"
+    },
+    {
+     "text": "обучение мастеров",
+     "source": "eval"
+    },
+    {
+     "text": "кассовые аппараты",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "wedding_photo",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Анна Светлова",
+   "activity": {
+    "text": "Свадебный и семейный фотограф",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Свадебная фотосъёмка",
+     "price": "от 25 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Семейная фотосессия",
+     "price": "от 7 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Love story фотосессия",
+     "price": "от 8 000 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Сочи",
+    "source": "eval"
+   },
+   "address": null,
+   "service_area": {
+    "text": "выезд по Сочи и Адлеру",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "пары, планирующие свадьбу",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "стаж 9 лет",
+     "source": "eval"
+    },
+    {
+     "text": "готовые фото за 14 дней",
+     "source": "eval"
+    },
+    {
+     "text": "своя студия",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "видеосъёмка",
+     "source": "eval"
+    },
+    {
+     "text": "фотосессии для маркетплейсов",
+     "source": "eval"
+    },
+    {
+     "text": "обучение фотографии",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "messenger",
+    "form"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "cleaning",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "ЧистоДом",
+   "activity": {
+    "text": "Клининговая компания: уборка квартир и офисов",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Генеральная уборка квартиры",
+     "price": "от 5 900 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Уборка после ремонта",
+     "price": "от 8 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Мойка окон",
+     "price": "от 400 ₽ за окно",
+     "source": "eval"
+    },
+    {
+     "name": "Химчистка диванов",
+     "price": "от 2 500 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Москва",
+    "source": "eval"
+   },
+   "address": null,
+   "service_area": {
+    "text": "выезд по Москве и ближнему Подмосковью",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "семьи",
+     "source": "eval"
+    },
+    {
+     "text": "офисы",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "своя химия",
+     "source": "eval"
+    },
+    {
+     "text": "фиксированная цена",
+     "source": "eval"
+    },
+    {
+     "text": "проверенные сотрудники",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "вывоз мусора",
+     "source": "eval"
+    },
+    {
+     "text": "дезинсекция",
+     "source": "eval"
+    },
+    {
+     "text": "клининг промышленных объектов",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "tires",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Шинка",
+   "activity": {
+    "text": "Шиномонтаж и сезонное хранение шин",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Шиномонтаж",
+     "price": "от 1 600 ₽ за комплект",
+     "source": "eval"
+    },
+    {
+     "name": "Хранение шин",
+     "price": "от 3 000 ₽ за сезон",
+     "source": "eval"
+    },
+    {
+     "name": "Ремонт проколов",
+     "price": "от 400 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Балансировка колёс",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Пермь",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Героев Хасана, 105",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в сервисе",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "автомобилисты",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "без очереди по записи",
+     "source": "eval"
+    },
+    {
+     "text": "работаем с 8 до 23",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "продажа шин и дисков",
+     "source": "eval"
+    },
+    {
+     "text": "грузовой шиномонтаж",
+     "source": "eval"
+    },
+    {
+     "text": "ремонт двигателя",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "vet",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Айболит+",
+   "activity": {
+    "text": "Ветеринарная клиника для кошек и собак",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Приём ветеринара",
+     "price": "1 200 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Вакцинация собак и кошек",
+     "price": "от 1 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Стерилизация кошек",
+     "price": "от 4 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "УЗИ для животных",
+     "price": "от 1 800 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Воронеж",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Плехановская, 22",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в клинике",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "владельцы кошек и собак",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "работаем круглосуточно",
+     "source": "eval"
+    },
+    {
+     "text": "своя лаборатория",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "лечение экзотических животных",
+     "source": "eval"
+    },
+    {
+     "text": "зоомагазин",
+     "source": "eval"
+    },
+    {
+     "text": "передержка",
+     "source": "eval"
+    },
+    {
+     "text": "груминг",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call",
+    "booking"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "bankruptcy",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Право на старт",
+   "activity": {
+    "text": "Юридическая помощь в банкротстве физических лиц",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Банкротство физических лиц",
+     "price": "от 90 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Консультация по долгам",
+     "price": "бесплатно",
+     "source": "eval"
+    },
+    {
+     "name": "Защита от коллекторов",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Нижний Новгород",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Большая Покровская, 7",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в офисе и онлайн",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "должники с долгами от 300 тысяч",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "рассрочка оплаты",
+     "source": "eval"
+    },
+    {
+     "text": "фиксированная цена в договоре",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "кредиты и займы",
+     "source": "eval"
+    },
+    {
+     "text": "банкротство юридических лиц",
+     "source": "eval"
+    },
+    {
+     "text": "уголовные дела",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call",
+    "form"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "renovation",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Ремонт Про",
+   "activity": {
+    "text": "Ремонт квартир под ключ",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Ремонт квартир под ключ",
+     "price": "от 9 000 ₽ за м²",
+     "source": "eval"
+    },
+    {
+     "name": "Дизайн-проект квартиры",
+     "price": "от 1 500 ₽ за м²",
+     "source": "eval"
+    },
+    {
+     "name": "Ремонт ванной комнаты",
+     "price": "от 120 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Косметический ремонт квартиры",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Екатеринбург",
+    "source": "eval"
+   },
+   "address": null,
+   "service_area": {
+    "text": "выезд по Екатеринбургу",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "владельцы новостроек и вторички",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "смета не меняется",
+     "source": "eval"
+    },
+    {
+     "text": "гарантия 3 года",
+     "source": "eval"
+    },
+    {
+     "text": "фотоотчёты каждый день",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "строительство домов",
+     "source": "eval"
+    },
+    {
+     "text": "продажа стройматериалов",
+     "source": "eval"
+    },
+    {
+     "text": "ремонт офисов",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "cakes",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Сладкая жизнь",
+   "activity": {
+    "text": "Торты на заказ",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Торты на заказ",
+     "price": "от 2 200 ₽ за кг",
+     "source": "eval"
+    },
+    {
+     "name": "Детские торты",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Свадебные торты",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Капкейки и десерты",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Ростов-на-Дону",
+    "source": "eval"
+   },
+   "address": null,
+   "service_area": {
+    "text": "доставка по Ростову",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "мамы",
+     "source": "eval"
+    },
+    {
+     "text": "пары перед свадьбой",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "натуральные сливки",
+     "source": "eval"
+    },
+    {
+     "text": "доставка в день праздника",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "обучение кондитеров",
+     "source": "eval"
+    },
+    {
+     "text": "оптовые поставки",
+     "source": "eval"
+    },
+    {
+     "text": "хлеб и выпечка",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "messenger",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "grooming",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Хвост",
+   "activity": {
+    "text": "Груминг-салон для собак и кошек",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Стрижка собак",
+     "price": "от 2 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Груминг кошек",
+     "price": "от 2 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Тримминг",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Стрижка когтей",
+     "price": "500 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Москва",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Профсоюзная, 56",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в салоне",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "владельцы собак и кошек",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "без седации",
+     "source": "eval"
+    },
+    {
+     "text": "запись онлайн",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "ветеринарные услуги",
+     "source": "eval"
+    },
+    {
+     "text": "передержка",
+     "source": "eval"
+    },
+    {
+     "text": "обучение грумеров",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "booking"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "pc_repair",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "КомпМастер",
+   "activity": {
+    "text": "Ремонт компьютеров и ноутбуков",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Ремонт ноутбуков",
+     "price": "от 1 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Замена матрицы ноутбука",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Чистка ноутбука от пыли",
+     "price": "1 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Установка Windows",
+     "price": "от 1 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Компьютерная помощь на дому",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Челябинск",
+    "source": "eval"
+   },
+   "address": {
+    "text": "пр. Ленина, 35",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в сервисе и выезд на дом",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "частные клиенты",
+     "source": "eval"
+    },
+    {
+     "text": "небольшие офисы",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "диагностика бесплатно",
+     "source": "eval"
+    },
+    {
+     "text": "ремонт за 1 день",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "ремонт телефонов",
+     "source": "eval"
+    },
+    {
+     "text": "продажа компьютеров",
+     "source": "eval"
+    },
+    {
+     "text": "ремонт бытовой техники",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "packaging",
+  "kind": "b2b",
+  "real": false,
+  "profile": {
+   "name": "УпакТорг",
+   "activity": {
+    "text": "Производство и оптовая продажа упаковки для маркетплейсов",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Гофрокоробки оптом",
+     "price": "от 12 ₽ за штуку",
+     "source": "eval"
+    },
+    {
+     "name": "Курьерские пакеты",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Коробки с логотипом",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Упаковка для маркетплейсов",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": null,
+   "address": null,
+   "service_area": {
+    "text": "доставка по России",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "селлеры маркетплейсов",
+     "source": "eval"
+    },
+    {
+     "text": "интернет-магазины",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "своё производство",
+     "source": "eval"
+    },
+    {
+     "text": "от 500 штук",
+     "source": "eval"
+    },
+    {
+     "text": "отгрузка за 2 дня",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "упаковка в розницу",
+     "source": "eval"
+    },
+    {
+     "text": "подарочная упаковка",
+     "source": "eval"
+    },
+    {
+     "text": "упаковка пищевых продуктов",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "form",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "driving",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Автошкола Старт",
+   "activity": {
+    "text": "Обучение вождению на категорию B",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Обучение на права категории B",
+     "price": "от 38 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Обучение на автомате",
+     "price": "от 42 000 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Дополнительные занятия по вождению",
+     "price": "от 1 600 ₽ за час",
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Уфа",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Менделеева, 130",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "в автошколе",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "студенты",
+     "source": "eval"
+    },
+    {
+     "text": "взрослые 18–40",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "рассрочка",
+     "source": "eval"
+    },
+    {
+     "text": "своя площадка",
+     "source": "eval"
+    },
+    {
+     "text": "обучение за 2,5 месяца",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "категории A, C, D",
+     "source": "eval"
+    },
+    {
+     "text": "аренда автомобиля",
+     "source": "eval"
+    },
+    {
+     "text": "покупка прав",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "call",
+    "form"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "psychologist",
+  "kind": "online",
+  "real": false,
+  "profile": {
+   "name": "Елена Миронова",
+   "activity": {
+    "text": "Психолог: онлайн-консультации",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Консультация психолога онлайн",
+     "price": "3 500 ₽",
+     "source": "eval"
+    },
+    {
+     "name": "Помощь при тревоге",
+     "price": null,
+     "source": "eval"
+    },
+    {
+     "name": "Семейная консультация",
+     "price": "5 000 ₽",
+     "source": "eval"
+    }
+   ],
+   "city": null,
+   "address": null,
+   "service_area": {
+    "text": "онлайн по видеосвязи",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "взрослые 25–50",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "образование клинического психолога",
+     "source": "eval"
+    },
+    {
+     "text": "стаж 12 лет",
+     "source": "eval"
+    },
+    {
+     "text": "первая встреча 30 минут бесплатно",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "психиатрическая помощь и лекарства",
+     "source": "eval"
+    },
+    {
+     "text": "обучение психологов",
+     "source": "eval"
+    },
+    {
+     "text": "очные встречи",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "messenger"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ },
+ {
+  "id": "hostel",
+  "kind": "local",
+  "real": false,
+  "profile": {
+   "name": "Хостел Центр",
+   "activity": {
+    "text": "Хостел в центре Казани",
+    "source": "eval"
+   },
+   "services": [
+    {
+     "name": "Место в общем номере",
+     "price": "от 700 ₽ за ночь",
+     "source": "eval"
+    },
+    {
+     "name": "Отдельный номер",
+     "price": "от 2 500 ₽ за ночь",
+     "source": "eval"
+    },
+    {
+     "name": "Посуточное проживание",
+     "price": null,
+     "source": "eval"
+    }
+   ],
+   "city": {
+    "text": "Казань",
+    "source": "eval"
+   },
+   "address": {
+    "text": "ул. Пушкина, 15",
+    "source": "eval"
+   },
+   "service_area": {
+    "text": "проживание",
+    "source": "eval"
+   },
+   "audience": [
+    {
+     "text": "туристы",
+     "source": "eval"
+    },
+    {
+     "text": "командированные",
+     "source": "eval"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "5 минут до Кремля",
+     "source": "eval"
+    },
+    {
+     "text": "кухня и стиральная машина",
+     "source": "eval"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "долгосрочная аренда квартир",
+     "source": "eval"
+    },
+    {
+     "text": "продажа жилья",
+     "source": "eval"
+    },
+    {
+     "text": "экскурсии",
+     "source": "eval"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call"
+   ],
+   "contacts": {},
+   "photos": []
+  }
+ }
+]

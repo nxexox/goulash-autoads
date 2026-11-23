@@ -1,0 +1,578 @@
+{
+ "a420771": {
+  "run": "ads_base",
+  "task": "nebo:маникюр"
+ },
+ "a194042": {
+  "run": "ads_base",
+  "task": "nebo:педикюр"
+ },
+ "a351026": {
+  "run": "ads_base",
+  "task": "pilki:Маникюр"
+ },
+ "a555523": {
+  "run": "ads_base",
+  "task": "pilki:Педикюр"
+ },
+ "a771151": {
+  "run": "ads_base",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a315564": {
+  "run": "ads_base",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a484766": {
+  "run": "ads_base",
+  "task": "autoservice:Замена масла"
+ },
+ "a756824": {
+  "run": "ads_base",
+  "task": "autoservice:Диагностика подвески"
+ },
+ "a631376": {
+  "run": "ads_base",
+  "task": "dentist:Лечение кариеса"
+ },
+ "a502466": {
+  "run": "ads_base",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a397999": {
+  "run": "ads_base",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a824618": {
+  "run": "ads_base",
+  "task": "english_kids:Английский для школьников"
+ },
+ "a108423": {
+  "run": "ads_base",
+  "task": "flowers:Доставка цветов"
+ },
+ "a568356": {
+  "run": "ads_base",
+  "task": "flowers:Букеты из пионов"
+ },
+ "a602212": {
+  "run": "ads_base",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a041136": {
+  "run": "ads_base",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a370422": {
+  "run": "ads_base",
+  "task": "plumber:Вызов сантехника"
+ },
+ "a474939": {
+  "run": "ads_base",
+  "task": "plumber:Установка унитаза"
+ },
+ "a643779": {
+  "run": "ads_base",
+  "task": "fitness:Персональные тренировки"
+ },
+ "a460206": {
+  "run": "ads_base",
+  "task": "fitness:Групповые тренировки"
+ },
+ "a221334": {
+  "run": "ads_base",
+  "task": "crm_saas:Онлайн-запись для салона"
+ },
+ "a775646": {
+  "run": "ads_base",
+  "task": "crm_saas:CRM для салона красоты"
+ },
+ "a677513": {
+  "run": "ads_base",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a330384": {
+  "run": "ads_base",
+  "task": "wedding_photo:Семейная фотосессия"
+ },
+ "a987807": {
+  "run": "ads_base",
+  "task": "cleaning:Генеральная уборка квартиры"
+ },
+ "a246492": {
+  "run": "ads_base",
+  "task": "cleaning:Уборка после ремонта"
+ },
+ "a530821": {
+  "run": "ads_base",
+  "task": "tires:Шиномонтаж"
+ },
+ "a146856": {
+  "run": "ads_base",
+  "task": "tires:Хранение шин"
+ },
+ "a134706": {
+  "run": "ads_base",
+  "task": "vet:Приём ветеринара"
+ },
+ "a140152": {
+  "run": "ads_base",
+  "task": "vet:Вакцинация собак и кошек"
+ },
+ "a529973": {
+  "run": "ads_base",
+  "task": "bankruptcy:Банкротство физических лиц"
+ },
+ "a064154": {
+  "run": "ads_base",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a510805": {
+  "run": "ads_base",
+  "task": "renovation:Ремонт квартир под ключ"
+ },
+ "a259021": {
+  "run": "ads_base",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a676437": {
+  "run": "ads_base",
+  "task": "cakes:Торты на заказ"
+ },
+ "a177269": {
+  "run": "ads_base",
+  "task": "cakes:Детские торты"
+ },
+ "a421911": {
+  "run": "ads_base",
+  "task": "grooming:Стрижка собак"
+ },
+ "a740923": {
+  "run": "ads_base",
+  "task": "grooming:Груминг кошек"
+ },
+ "a938393": {
+  "run": "ads_base",
+  "task": "pc_repair:Ремонт ноутбуков"
+ },
+ "a090771": {
+  "run": "ads_base",
+  "task": "pc_repair:Замена матрицы ноутбука"
+ },
+ "a033247": {
+  "run": "ads_base",
+  "task": "packaging:Гофрокоробки оптом"
+ },
+ "a796467": {
+  "run": "ads_base",
+  "task": "packaging:Курьерские пакеты"
+ },
+ "a162096": {
+  "run": "ads_base",
+  "task": "driving:Обучение на права категории B"
+ },
+ "a152549": {
+  "run": "ads_base",
+  "task": "driving:Обучение на автомате"
+ },
+ "a571965": {
+  "run": "ads_base",
+  "task": "psychologist:Консультация психолога онлайн"
+ },
+ "a374511": {
+  "run": "ads_base",
+  "task": "psychologist:Помощь при тревоге"
+ },
+ "a412998": {
+  "run": "ads_base",
+  "task": "hostel:Место в общем номере"
+ },
+ "a099012": {
+  "run": "ads_base",
+  "task": "hostel:Отдельный номер"
+ },
+ "a198821": {
+  "run": "ads_v3_qwen",
+  "task": "nebo:маникюр"
+ },
+ "a917316": {
+  "run": "ads_v3_qwen",
+  "task": "nebo:педикюр"
+ },
+ "a799362": {
+  "run": "ads_v3_qwen",
+  "task": "pilki:Маникюр"
+ },
+ "a037337": {
+  "run": "ads_v3_qwen",
+  "task": "pilki:Педикюр"
+ },
+ "a988475": {
+  "run": "ads_v3_qwen",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a739824": {
+  "run": "ads_v3_qwen",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a785196": {
+  "run": "ads_v3_qwen",
+  "task": "autoservice:Замена масла"
+ },
+ "a681515": {
+  "run": "ads_v3_qwen",
+  "task": "autoservice:Диагностика подвески"
+ },
+ "a690333": {
+  "run": "ads_v3_qwen",
+  "task": "dentist:Лечение кариеса"
+ },
+ "a070782": {
+  "run": "ads_v3_qwen",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a394081": {
+  "run": "ads_v3_qwen",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a193502": {
+  "run": "ads_v3_qwen",
+  "task": "english_kids:Английский для школьников"
+ },
+ "a070625": {
+  "run": "ads_v3_qwen",
+  "task": "flowers:Доставка цветов"
+ },
+ "a519926": {
+  "run": "ads_v3_qwen",
+  "task": "flowers:Букеты из пионов"
+ },
+ "a689267": {
+  "run": "ads_v3_qwen",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a655696": {
+  "run": "ads_v3_qwen",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a361154": {
+  "run": "ads_v3_qwen",
+  "task": "plumber:Вызов сантехника"
+ },
+ "a238288": {
+  "run": "ads_v3_qwen",
+  "task": "plumber:Установка унитаза"
+ },
+ "a797711": {
+  "run": "ads_v3_qwen",
+  "task": "fitness:Персональные тренировки"
+ },
+ "a381339": {
+  "run": "ads_v3_qwen",
+  "task": "fitness:Групповые тренировки"
+ },
+ "a985474": {
+  "run": "ads_v3_qwen",
+  "task": "crm_saas:Онлайн-запись для салона"
+ },
+ "a448531": {
+  "run": "ads_v3_qwen",
+  "task": "crm_saas:CRM для салона красоты"
+ },
+ "a446643": {
+  "run": "ads_v3_qwen",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a204877": {
+  "run": "ads_v3_qwen",
+  "task": "wedding_photo:Семейная фотосессия"
+ },
+ "a098021": {
+  "run": "ads_v3_qwen",
+  "task": "cleaning:Генеральная уборка квартиры"
+ },
+ "a615752": {
+  "run": "ads_v3_qwen",
+  "task": "cleaning:Уборка после ремонта"
+ },
+ "a770405": {
+  "run": "ads_v3_qwen",
+  "task": "tires:Шиномонтаж"
+ },
+ "a922679": {
+  "run": "ads_v3_qwen",
+  "task": "tires:Хранение шин"
+ },
+ "a295896": {
+  "run": "ads_v3_qwen",
+  "task": "vet:Приём ветеринара"
+ },
+ "a879922": {
+  "run": "ads_v3_qwen",
+  "task": "vet:Вакцинация собак и кошек"
+ },
+ "a258118": {
+  "run": "ads_v3_qwen",
+  "task": "bankruptcy:Банкротство физических лиц"
+ },
+ "a011401": {
+  "run": "ads_v3_qwen",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a793639": {
+  "run": "ads_v3_qwen",
+  "task": "renovation:Ремонт квартир под ключ"
+ },
+ "a472993": {
+  "run": "ads_v3_qwen",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a754392": {
+  "run": "ads_v3_qwen",
+  "task": "cakes:Торты на заказ"
+ },
+ "a661883": {
+  "run": "ads_v3_qwen",
+  "task": "cakes:Детские торты"
+ },
+ "a730332": {
+  "run": "ads_v3_qwen",
+  "task": "grooming:Стрижка собак"
+ },
+ "a162668": {
+  "run": "ads_v3_qwen",
+  "task": "grooming:Груминг кошек"
+ },
+ "a127228": {
+  "run": "ads_v3_qwen",
+  "task": "pc_repair:Ремонт ноутбуков"
+ },
+ "a769351": {
+  "run": "ads_v3_qwen",
+  "task": "pc_repair:Замена матрицы ноутбука"
+ },
+ "a358510": {
+  "run": "ads_v3_qwen",
+  "task": "packaging:Гофрокоробки оптом"
+ },
+ "a519030": {
+  "run": "ads_v3_qwen",
+  "task": "packaging:Курьерские пакеты"
+ },
+ "a548591": {
+  "run": "ads_v3_qwen",
+  "task": "driving:Обучение на права категории B"
+ },
+ "a987093": {
+  "run": "ads_v3_qwen",
+  "task": "driving:Обучение на автомате"
+ },
+ "a741354": {
+  "run": "ads_v3_qwen",
+  "task": "psychologist:Консультация психолога онлайн"
+ },
+ "a781031": {
+  "run": "ads_v3_qwen",
+  "task": "psychologist:Помощь при тревоге"
+ },
+ "a125496": {
+  "run": "ads_v3_qwen",
+  "task": "hostel:Место в общем номере"
+ },
+ "a345470": {
+  "run": "ads_v3_qwen",
+  "task": "hostel:Отдельный номер"
+ },
+ "a494600": {
+  "run": "ads_v3_flash",
+  "task": "nebo:маникюр"
+ },
+ "a455392": {
+  "run": "ads_v3_flash",
+  "task": "nebo:педикюр"
+ },
+ "a986509": {
+  "run": "ads_v3_flash",
+  "task": "pilki:Маникюр"
+ },
+ "a985690": {
+  "run": "ads_v3_flash",
+  "task": "pilki:Педикюр"
+ },
+ "a623044": {
+  "run": "ads_v3_flash",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a655616": {
+  "run": "ads_v3_flash",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a946840": {
+  "run": "ads_v3_flash",
+  "task": "autoservice:Замена масла"
+ },
+ "a673107": {
+  "run": "ads_v3_flash",
+  "task": "autoservice:Диагностика подвески"
+ },
+ "a029804": {
+  "run": "ads_v3_flash",
+  "task": "dentist:Лечение кариеса"
+ },
+ "a875452": {
+  "run": "ads_v3_flash",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a992194": {
+  "run": "ads_v3_flash",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a708520": {
+  "run": "ads_v3_flash",
+  "task": "english_kids:Английский для школьников"
+ },
+ "a934809": {
+  "run": "ads_v3_flash",
+  "task": "flowers:Доставка цветов"
+ },
+ "a364666": {
+  "run": "ads_v3_flash",
+  "task": "flowers:Букеты из пионов"
+ },
+ "a486336": {
+  "run": "ads_v3_flash",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a007697": {
+  "run": "ads_v3_flash",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a823390": {
+  "run": "ads_v3_flash",
+  "task": "plumber:Вызов сантехника"
+ },
+ "a253681": {
+  "run": "ads_v3_flash",
+  "task": "plumber:Установка унитаза"
+ },
+ "a821742": {
+  "run": "ads_v3_flash",
+  "task": "fitness:Персональные тренировки"
+ },
+ "a832458": {
+  "run": "ads_v3_flash",
+  "task": "fitness:Групповые тренировки"
+ },
+ "a621390": {
+  "run": "ads_v3_flash",
+  "task": "crm_saas:Онлайн-запись для салона"
+ },
+ "a546019": {
+  "run": "ads_v3_flash",
+  "task": "crm_saas:CRM для салона красоты"
+ },
+ "a415913": {
+  "run": "ads_v3_flash",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a875070": {
+  "run": "ads_v3_flash",
+  "task": "wedding_photo:Семейная фотосессия"
+ },
+ "a252011": {
+  "run": "ads_v3_flash",
+  "task": "cleaning:Генеральная уборка квартиры"
+ },
+ "a677494": {
+  "run": "ads_v3_flash",
+  "task": "cleaning:Уборка после ремонта"
+ },
+ "a343612": {
+  "run": "ads_v3_flash",
+  "task": "tires:Шиномонтаж"
+ },
+ "a505155": {
+  "run": "ads_v3_flash",
+  "task": "tires:Хранение шин"
+ },
+ "a689033": {
+  "run": "ads_v3_flash",
+  "task": "vet:Приём ветеринара"
+ },
+ "a643435": {
+  "run": "ads_v3_flash",
+  "task": "vet:Вакцинация собак и кошек"
+ },
+ "a332722": {
+  "run": "ads_v3_flash",
+  "task": "bankruptcy:Банкротство физических лиц"
+ },
+ "a393036": {
+  "run": "ads_v3_flash",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a109088": {
+  "run": "ads_v3_flash",
+  "task": "renovation:Ремонт квартир под ключ"
+ },
+ "a401859": {
+  "run": "ads_v3_flash",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a749970": {
+  "run": "ads_v3_flash",
+  "task": "cakes:Торты на заказ"
+ },
+ "a887922": {
+  "run": "ads_v3_flash",
+  "task": "cakes:Детские торты"
+ },
+ "a044611": {
+  "run": "ads_v3_flash",
+  "task": "grooming:Стрижка собак"
+ },
+ "a471556": {
+  "run": "ads_v3_flash",
+  "task": "grooming:Груминг кошек"
+ },
+ "a856838": {
+  "run": "ads_v3_flash",
+  "task": "pc_repair:Ремонт ноутбуков"
+ },
+ "a698973": {
+  "run": "ads_v3_flash",
+  "task": "pc_repair:Замена матрицы ноутбука"
+ },
+ "a295902": {
+  "run": "ads_v3_flash",
+  "task": "packaging:Гофрокоробки оптом"
+ },
+ "a251662": {
+  "run": "ads_v3_flash",
+  "task": "packaging:Курьерские пакеты"
+ },
+ "a064672": {
+  "run": "ads_v3_flash",
+  "task": "driving:Обучение на права категории B"
+ },
+ "a656025": {
+  "run": "ads_v3_flash",
+  "task": "driving:Обучение на автомате"
+ },
+ "a038815": {
+  "run": "ads_v3_flash",
+  "task": "psychologist:Консультация психолога онлайн"
+ },
+ "a236072": {
+  "run": "ads_v3_flash",
+  "task": "psychologist:Помощь при тревоге"
+ },
+ "a500901": {
+  "run": "ads_v3_flash",
+  "task": "hostel:Место в общем номере"
+ },
+ "a877159": {
+  "run": "ads_v3_flash",
+  "task": "hostel:Отдельный номер"
+ }
+}

@@ -18,11 +18,11 @@ from pydantic import BaseModel, Field
 from autotarget import prompts
 from autotarget.core.cache import cached
 from autotarget.integrations.direct import Forecast, Live4Client
-from autotarget.integrations.llm import LlmClient, Usage
+from autotarget.integrations.llm import LlmClient, LlmError, Usage
 from autotarget.integrations.wordstat import WordstatClient
 
 SEEDS_PROMPT = "seeds_v1"
-JUDGE_PROMPT = "judge_v1"
+JUDGE_PROMPT = "judge_v2"  # v1 → v2: F1 0.87 → 0.93 on the gold set (docs/EVAL.md)
 MAX_SEEDS = 20
 MAX_CANDIDATES = 800  # most frequent tails after the prefilter; keeps the judge under ~10 ₽ on Flash
 JUDGE_BATCH = 100
@@ -119,6 +119,7 @@ class GroupForecast:
 
 
 LABELS = {"r": "relevant", "p": "partial", "i": "irrelevant"}
+MISSING = Verdict(n=0, l="i", s=0)  # sentinel: the model skipped the phrase
 
 
 def services_of(profile: dict) -> list[str]:
@@ -199,27 +200,40 @@ def judge(candidates: list[Candidate], profile: dict, llm: LlmClient, model: str
     context = _profile_brief(profile, services)
     batches = [candidates[i : i + JUDGE_BATCH] for i in range(0, len(candidates), JUDGE_BATCH)]
 
-    def ask(batch: list[Candidate]):
+    def ask(batch: list[Candidate]) -> tuple[dict[str, Verdict | None], list[Usage]]:
+        """Verdicts by phrase. The model refuses a whole batch over one sensitive phrase («не могу обсуждать эту
+        тему») — the same answer every time — so a refused batch is split until the phrase is isolated."""
         listing = "\n".join(f"{i}. {c.phrase}" for i, c in enumerate(batch, 1))
-        return llm.complete_json(
-            model,
-            [
-                {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
-                {"role": "user", "content": f"{context}\n\nЗапросы:\n{listing}"},
-            ],
-            Verdicts,
-        )
+        try:
+            result = llm.complete_json(
+                model,
+                [
+                    {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
+                    {"role": "user", "content": f"{context}\n\nЗапросы:\n{listing}"},
+                ],
+                Verdicts,
+            )
+        except LlmError:
+            if len(batch) == 1:
+                return {batch[0].phrase: None}, []
+            half = len(batch) // 2
+            left, right = ask(batch[:half]), ask(batch[half:])
+            return {**left[0], **right[0]}, left[1] + right[1]
+        verdicts = {v.n: v for v in result.data.items}
+        return {c.phrase: verdicts.get(i, MISSING) for i, c in enumerate(batch, 1)}, [result.usage]
 
     with ThreadPoolExecutor(JUDGE_PARALLEL) as pool:
-        results = list(pool.map(ask, batches))
+        answers = list(pool.map(ask, batches))
 
     judged, usages = [], []
-    for batch, result in zip(batches, results, strict=True):
-        usages.append(result.usage)
-        verdicts = {v.n: v for v in result.data.items}
-        for i, c in enumerate(batch, 1):
-            v = verdicts.get(i)
-            if v is None:  # a skipped answer is not a reason to spend money on the phrase
+    for batch, (verdicts, used) in zip(batches, answers, strict=True):
+        usages.extend(used)
+        for c in batch:
+            v = verdicts.get(c.phrase, MISSING)
+            if v is None:  # the model refused this very phrase: sensitive topics are not ours to advertise on
+                judged.append(Judged(c.phrase, c.count, "irrelevant", None, "модель отказалась оценивать"))
+                continue
+            if v is MISSING:  # a skipped answer is not a reason to spend money on the phrase
                 judged.append(Judged(c.phrase, c.count, "irrelevant", None, "нет оценки"))
                 continue
             service = services[v.s - 1] if 1 <= v.s <= len(services) else None
@@ -228,17 +242,46 @@ def judge(candidates: list[Candidate], profile: dict, llm: LlmClient, model: str
     return judged, _sum(usages)
 
 
-def negative_words(judged: list[Judged], *, limit: int = 100, min_count: int = MIN_COUNT) -> list[str]:
-    """Words seen only in rejected phrases, by the traffic they would waste. Direct excludes every form of a
-    negative word, so a word is skipped if any form of it (same stem) appears in a phrase we keep."""
+MIN_NEGATIVE_PHRASES = 2
+# words that make a query more commercial, or pure grammar: never negative, whatever the sample says
+NEVER_NEGATIVE = {
+    "цена", "цены", "стоимость", "сколько", "стоит", "прайс", "недорого", "дешево", "купить", "заказать", "заказ",
+    "записаться", "запись", "рядом", "ключ", "под", "для", "через", "как", "что", "где", "кто", "это", "или", "при",
+    "без", "все", "его", "она", "они", "можно", "нужно", "лучше", "срочно", "круглосуточно", "дом", "дому",
+    "услуги", "услуга", "мастер", "компания", "фирма", "студия", "салон", "сервис", "центр", "онлайн", "интернет",
+    "москва", "москве", "спб", "отзывы", "адрес", "телефон", "сайт", "официальный", "район", "метро", "улица",
+}  # fmt: skip
+
+
+def negative_words(
+    judged: list[Judged],
+    profile: dict | None = None,
+    *,
+    limit: int = 100,
+    min_count: int = MIN_COUNT,
+    min_phrases: int = MIN_NEGATIVE_PHRASES,
+) -> list[str]:
+    """Words of rejected phrases that should block future queries too. Direct excludes every form of a negative
+    word, so a word is skipped if any form of it (same stem) appears in a phrase we keep. On new queries the plain
+    «seen only in rejected phrases» rule killed 6% of good ones («стоимость», «под ключ», «кухонь»); so a word must
+    also occur in at least two rejected phrases, must not be commercial or grammatical, and must not be a word of
+    the business's own services (held-out: 6.4% → 0.9% good queries killed, docs/EVAL.md)."""
+    own = set()
+    for text in services_of(profile or {}) + [((profile or {}).get("activity") or {}).get("text", "")]:
+        own |= {_stem(w) for w in words_of(text or "")}
     good_stems = {_stem(w) for j in judged if j.label != "irrelevant" for w in words_of(j.phrase)}
+    phrases: dict[str, set] = defaultdict(set)
     waste: Counter[str] = Counter()
     for j in judged:
-        if j.label == "irrelevant":
-            for w in words_of(j.phrase):
-                if _stem(w) not in good_stems:
-                    waste[w] += j.count
-    return [w for w, count in waste.most_common() if len(w) > 2 and not w.isdigit() and count >= min_count][:limit]
+        if j.label != "irrelevant" or j.reason == "редкий запрос":
+            continue
+        for w in words_of(j.phrase):
+            stem = _stem(w)
+            if stem in good_stems or stem in own or w in NEVER_NEGATIVE or len(w) < 3 or w.isdigit():
+                continue
+            phrases[w].add(j.phrase)
+            waste[w] += j.count
+    return [w for w, count in waste.most_common() if len(phrases[w]) >= min_phrases and count >= min_count][:limit]
 
 
 def groups(judged: list[Judged], negatives: list[str]) -> dict[str, list[Judged]]:
@@ -322,7 +365,8 @@ def _profile_brief(profile: dict, services: list[str]) -> str:
     return (
         f"Бизнес: {profile.get('name')}, город: {city}.\nЧем занимается: "
         f"{(profile.get('activity') or {}).get('text', '')}\nУслуги:\n{numbered}\n"
-        f"Чего бизнес не делает: {texts('not_offered') or 'не указано'}"
+        f"Чего бизнес не делает: {texts('not_offered') or 'не указано'}\n"
+        f"Где работает: {(profile.get('service_area') or {}).get('text') or 'не указано'}"
     )
 
 

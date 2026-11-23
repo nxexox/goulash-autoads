@@ -61,7 +61,8 @@ def decide_queries(
     kept = [Judged(p, 1, "relevant", "kept") for p in kept_phrases] + [j for _, j in judged if j.label != "irrelevant"]
     junk = [j for _, j in judged if j.label == "irrelevant"]
     weighted = [Judged(j.phrase, max(row.clicks, 1), j.label, j.service) for row, j in judged if j in junk]
-    words = semantics.negative_words(kept + weighted, limit=50, min_count=1)  # weight = paid clicks this week
+    # weight = paid clicks this week; one junk query that already cost money is enough to exclude its word
+    words = semantics.negative_words(kept + weighted, limit=50, min_count=1, min_phrases=1)
     decisions.negatives = [w for w in words if w not in existing_negatives]
     blocked = set(decisions.negatives)
     decisions.negatives_examples = [j.phrase for j in junk if semantics.words_of(j.phrase) & blocked][:5]

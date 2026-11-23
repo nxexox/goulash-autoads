@@ -1,0 +1,99 @@
+# business | phrase | label | category   — final label where the two annotators disagreed (decided by the study author)
+crm_saas|учет склада|m|
+crm_saas|учет товара на складе|m|
+crm_saas|учет запасов на складах|m|
+driving|вождение на автомате для начинающих|m|
+furniture|шкафы купе на заказ фото|n|info
+furniture|кухня на заказ фото цена|m|
+furniture|договор на изготовление кухни|n|info
+furniture|гардеробная на заказ фото|n|info
+packaging|производство курьерских пакетов|y|
+packaging|где можно купить курьерские пакеты|y|
+packaging|пакет курьерский лайт а2|n|brand
+packaging|производство курьерских пакетов спб|y|
+packaging|пакет курьерский лайт а5|n|brand
+packaging|вещдок курьерский пакет|n|other_meaning
+pilki|дизайн ногтей синий с блестками|n|info
+pilki|маникюр дизайн ногтей|m|
+pilki|модный маникюр|n|info
+pilki|лед наращивание ресниц|m|
+pilki|ногти маникюр|y|
+psychologist|кпт психолог онлайн|y|
+psychologist|онлайн консультации психолога по птср|y|
+psychologist|подростковый психолог онлайн|n|not_offered
+psychologist|психолог онлайн круглосуточно|m|
+psychologist|онлайн консультации психолога по общению|y|
+psychologist|педагог психолог онлайн|n|job
+psychologist|психолог для подростка онлайн|n|not_offered
+psychologist|онлайн консультации психолога по созависимости|y|
+vet|лапароскопическая стерилизация кошек|m|
+bankruptcy|консультация юриста по долгам и спорам|m|
+bankruptcy|консультация юриста по долгам и платежам|m|
+bankruptcy|банкротство физических лиц через мфц условия|n|info
+bankruptcy|банкротство физических лиц 2026|m|
+bankruptcy|консультация юриста по долгам за жку|m|
+cleaning|химчистка дивана чехов|n|geo
+cleaning|влажная уборка квартиры|y|
+dentist|удаление зуба под наркозом казань|m|
+dentist|регистратура стоматология детская телефон|n|brand
+dentist|дента чистка зубов|y|
+english_kids|англ язык 9 класс|n|info
+flowers|доставка цветов московский|m|
+flowers|розы пионы|m|
+flowers|доставка цветов мытищи|n|geo
+grooming|груминг станция для собак|n|goods
+grooming|мальтезе собака стрижка|y|
+nebo|детские прически|n|info
+nebo|маникюр миндаль|y|
+nebo|прически женские|m|
+nebo|прически на длинные волосы с челкой|n|info
+nebo|прически для женщин|m|
+nebo|маникюр на островах екатеринбург|n|brand
+nebo|прически на длинные волосы|n|info
+nebo|подарочный сертификат на мастер класс|n|other
+nebo|черный маникюр|m|
+nebo|прическа по фото|n|info
+nebo|деланные маникюры|n|info
+nebo|маникюр можно|n|info
+nebo|прически для девочек|n|info
+plumber|установка слива унитаза|y|
+plumber|аварийная служба петроградского района телефон сантехника|y|
+plumber|унитаз с установкой и доставкой в спб|n|goods
+plumber|скрытая установка унитаза|y|
+plumber|замена кранбуксы в смесителе в ванной|y|
+plumber|установка бачка унитаза|y|
+plumber|установка инсталляции унитаза am pm|y|
+plumber|замена кран буксы в смесителе в ванной|y|
+plumber|установка унитаза geberit|y|
+tires|шиномонтаж онлайн|m|
+tires|шиномонтаж на гайдара|y|
+tires|колесо шиномонтаж|n|brand
+tires|машина шиномонтаж|m|
+tires|мастер шиномонтажа|m|
+tires|шиномонтаж подлесный|y|
+tires|телефон шиномонтажа|y|
+tires|шиномонтаж на героев хасана|y|
+tires|шиномонтаж шоссе космонавтов|y|
+tires|шиномонтаж на свиязева|y|
+tires|шиномонтаж краснокамск|n|geo
+tires|колесо шиномонтаж пермь|n|brand
+autoservice|лукойл замена масла|n|brand
+autoservice|замена масла урал|n|not_offered
+cakes|капкейк|m|
+cakes|капкейки|y|
+cakes|сладкий десерт|n|other_meaning
+cakes|свадебный торт сколько кг|n|info
+fitness|силовая тренировка групповая|y|
+fitness|пилатес на реформере|m|
+pc_repair|установка драйверов на windows 11|n|diy
+pc_repair|установка windows 11 на ноутбук|m|
+pc_repair|установка windows 7|m|
+pc_repair|установить офис на windows 11|n|diy
+pc_repair|установка windows 11 на компьютер|m|
+renovation|ремонт в ванной без ванны|m|
+renovation|ремонт ванны цена|m|
+renovation|ремонт ванны стоимость|m|
+renovation|дизайн ремонта квартир|y|
+renovation|сколько стоит ремонт ванны|m|
+renovation|ремонт в ванной с душевой|y|
+renovation|ванна ремонт дизайн|n|info

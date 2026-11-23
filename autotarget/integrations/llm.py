@@ -53,20 +53,29 @@ class LlmClient:
         return f"gpt://{self._folder_id}/{model}"
 
     def complete_json[T: BaseModel](
-        self, model: str, messages: list[dict], schema: type[T], *, temperature: float = 0.0
+        self,
+        model: str,
+        messages: list[dict],
+        schema: type[T],
+        *,
+        temperature: float = 0.0,
+        reasoning_effort: str | None = None,
     ) -> JsonResult[T]:
+        payload = {
+            "model": self.model_uri(model),
+            "temperature": temperature,
+            "messages": messages,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
+            },
+        }
+        if reasoning_effort:  # Qwen and DeepSeek think before answering unless told "none" — 10–100× the tokens
+            payload["reasoning_effort"] = reasoning_effort
         body = self._http.json(
             "POST",
             "/chat/completions",
-            json={
-                "model": self.model_uri(model),
-                "temperature": temperature,
-                "messages": messages,
-                "response_format": {
-                    "type": "json_schema",
-                    "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
-                },
-            },
+            json=payload,
             retry=SAFE_RETRY,
         )
         content = (body.get("choices") or [{}])[0].get("message", {}).get("content") or ""

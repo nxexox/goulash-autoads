@@ -1,0 +1,481 @@
+[
+ {
+  "id": "nebo",
+  "kind": "local",
+  "real": true,
+  "site": "https://nebo.salon/",
+  "profile": {
+   "name": "Салон красоты «НЕБО»",
+   "activity": {
+    "text": "предоставление услуг маникюра, педикюра, оформления бровей, макияжа, укладок и причёсок, обучение маникюру и бровям, продажа подарочных сертификатов",
+    "source": "https://nebo.salon/"
+   },
+   "services": [
+    {
+     "name": "маникюр",
+     "price": "от 900 ₽",
+     "source": "https://nebo.salon/manikyur"
+    },
+    {
+     "name": "педикюр",
+     "price": "от 1 900 ₽",
+     "source": "https://nebo.salon/pedikyur"
+    },
+    {
+     "name": "оформление бровей",
+     "price": "от 1 200 ₽",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    },
+    {
+     "name": "макияж",
+     "price": "от 2 800 ₽",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "name": "укладки и причёски",
+     "price": "от 2 000 ₽",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "name": "курсы маникюра и бровей",
+     "price": "от 20 000 ₽",
+     "source": "https://nebo.salon/obuchenie"
+    },
+    {
+     "name": "подарочный сертификат",
+     "price": "от 1 000 ₽",
+     "source": "https://nebo.salon/sertifikaty"
+    },
+    {
+     "name": "мужской маникюр",
+     "price": "от 1 000 ₽",
+     "source": "https://nebo.salon/muzhskoj-manikyur"
+    }
+   ],
+   "city": {
+    "text": "Екатеринбург",
+    "source": "https://nebo.salon/"
+   },
+   "address": {
+    "text": "ул. Кузнецова, д. 2Б, эт. 10, оф. 1011",
+    "source": "https://nebo.salon/"
+   },
+   "service_area": {
+    "text": "салон красоты",
+    "source": "https://nebo.salon/"
+   },
+   "audience": [
+    {
+     "text": "женщины, которые хотят ухаживать за собой и получать качественные услуги в комфортной атмосфере",
+     "source": "owner"
+    },
+    {
+     "text": "мужчины, ищущие услуги маникюра и педикюра",
+     "source": "https://nebo.salon/muzhskoj-manikyur"
+    },
+    {
+     "text": "люди, заинтересованные в обучении маникюру и оформлению бровей",
+     "source": "https://nebo.salon/obuchenie"
+    },
+    {
+     "text": "люди, которые хотят подарить сертификат на услуги салона",
+     "source": "https://nebo.salon/sertifikaty"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "комфортная атмосфера с удобной мебелью и успокаивающей музыкой",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "концепция wellness, акцент на эмоциональном комфорте клиента",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "консультация для выяснения предпочтений и потребностей клиентов",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "работа на профессиональных материалах",
+     "source": "https://nebo.salon/"
+    },
+    {
+     "text": "возможность одновременного оказания нескольких услуг (например, брови и маникюр в 4 руки)",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    },
+    {
+     "text": "скидка 15% на первое посещение по промокоду NEW",
+     "source": "https://nebo.salon/makiyazh"
+    },
+    {
+     "text": "специальные цены для пенсионеров на некоторые услуги",
+     "source": "https://nebo.salon/brovi-i-resnicy"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "стрижка волос",
+     "source": "owner"
+    },
+    {
+     "text": "услуги парикмахера",
+     "source": "owner"
+    },
+    {
+     "text": "массаж тела",
+     "source": "owner"
+    },
+    {
+     "text": "косметологические процедуры",
+     "source": "owner"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call",
+    "messenger"
+   ],
+   "contacts": {
+    "emails": [],
+    "phones": [
+     "+73433430630"
+    ],
+    "booking": [
+     "https://n1139481.yclients.com/company/135272/record-type?o=",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1893099",
+     "https://o680.yclients.com/loyalty",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897259",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897264",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s20972835",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s1897266",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2334207",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s11504247",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813944",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813949",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12542329",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7128421",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24433074",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24433143",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s19002549",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7430163",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s31839513",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s14082076",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s23373417",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s26711127",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8723697",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841297",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841365",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841729",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6841991",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7242346",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7242364",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8087825",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s9881281",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595602",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595601",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595597",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595592",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s12595599",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2551580",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s3233633",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910143",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5915066",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s2028172",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910186",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s28567272",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s28567278",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s30710658",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s32813289",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s5910206",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s22836234",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s26711141",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s8806838",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s21588659",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s10411295",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7111091",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s24297954",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s6857256",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s19002565",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s7483434",
+     "https://n1139481.yclients.com/company/135272/personal/select-services?o=s18988183"
+    ],
+    "messengers": [
+     "https://t.me/nebo_salon",
+     "https://vk.com/nebo_salon"
+    ]
+   },
+   "photos": []
+  }
+ },
+ {
+  "id": "pilki",
+  "kind": "local",
+  "real": true,
+  "site": "https://pilkinail.ru/ekb",
+  "profile": {
+   "name": "Пилки",
+   "activity": {
+    "text": "сеть салонов маникюра и педикюра",
+    "source": "https://pilkinail.ru/ekb"
+   },
+   "services": [
+    {
+     "name": "Маникюр",
+     "price": "2700 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Педикюр",
+     "price": "3400 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Снятие гель-лака + маникюр + покрытие гель-лаком + дизайн",
+     "price": "3500 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Ремонт 1 ногтя (с наращиванием)",
+     "price": "250 ₽",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "name": "Коррекция бровей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/brovi"
+    },
+    {
+     "name": "Ламинирование бровей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/brovi"
+    },
+    {
+     "name": "Наращивание ресниц",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/resnicy"
+    },
+    {
+     "name": "Ламинирование ресниц",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/resnicy"
+    },
+    {
+     "name": "SMART-педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Kart-педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Препаратный педикюр",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/pedikyur"
+    },
+    {
+     "name": "Наращивание ногтей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/manikyur"
+    },
+    {
+     "name": "Дизайн ногтей",
+     "price": null,
+     "source": "https://pilkinail.ru/ekb/ceny/manikyur"
+    }
+   ],
+   "city": null,
+   "address": {
+    "text": "Уральская улица, 75, 1‑й этаж, Кировский район, Екатеринбург",
+    "source": "web-search"
+   },
+   "service_area": {
+    "text": "маникюрный и педикюрный сервис, услуги по работе с бровями и ресницами",
+    "source": "owner"
+   },
+   "audience": [
+    {
+     "text": "люди, которые хотят сделать маникюр или педикюр",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые хотят скорректировать форму бровей или сделать ламинирование",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые хотят нарастить или ламинировать ресницы",
+     "source": "owner"
+    },
+    {
+     "text": "люди, которые ищут салон красоты вблизи метро или остановок общественного транспорта",
+     "source": "https://pilkinail.ru/ekb"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "крупнейшая сеть студий маникюра и педикюра (более 90 студий по России)",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "собственный бренд гель-лаков Trend&Hand, Glow",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "мобильное приложение с программой лояльности",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "школа для мастеров Pilki Start",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    },
+    {
+     "text": "работа студий уже 9 лет",
+     "source": "https://pilkinail.ru/ekb"
+    },
+    {
+     "text": "оптово-розничные магазины Pilki Shop",
+     "source": "https://pilkinail.ru/ekb/o-nas"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "косметологические процедуры (кроме работы с бровями и ресницами)",
+     "source": "owner"
+    },
+    {
+     "text": "массажные услуги (кроме упоминания в разделе сертификатов)",
+     "source": "owner"
+    },
+    {
+     "text": "услуги парикмахера",
+     "source": "owner"
+    }
+   ],
+   "suggested_goals": [
+    "booking",
+    "call",
+    "messenger",
+    "form"
+   ],
+   "contacts": {
+    "emails": [
+     "info@pilkinail.ru"
+    ],
+    "phones": [
+     "+78007770000",
+     "+78126400000"
+    ],
+    "booking": [],
+    "messengers": [
+     "https://vk.com/pilkinail",
+     "https://telegram.me/pilki_nail_news",
+     "https://vk.com/rabotavpilki"
+    ]
+   },
+   "photos": []
+  }
+ },
+ {
+  "id": "sendonate",
+  "kind": "online",
+  "real": true,
+  "site": "https://sendonate.com/",
+  "profile": {
+   "name": "Sendonate",
+   "activity": {
+    "text": "сервис для приёма донатов на стримы через Telegram",
+    "source": "https://sendonate.com/"
+   },
+   "services": [
+    {
+     "name": "Приём донатов на стрим из Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Настройка доната в miniApp в Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Модерация сообщений в Telegram",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Отправка уведомлений о начале стрима донаторам",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Донат-звонок",
+     "price": null,
+     "source": "https://sendonate.com/"
+    },
+    {
+     "name": "Донат товарами",
+     "price": null,
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "city": null,
+   "address": null,
+   "service_area": {
+    "text": "онлайн-сервис",
+    "source": "https://sendonate.com/"
+   },
+   "audience": [
+    {
+     "text": "стримеры",
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "advantages": [
+    {
+     "text": "работа со всеми привычными платформами и необходимыми программами",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "комфортная оплата донатов не выходя из мессенджера",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "автоматическое уведомление донаторов о начале стрима",
+     "source": "https://sendonate.com/"
+    },
+    {
+     "text": "возможность модерировать сообщения прямо в Telegram",
+     "source": "https://sendonate.com/"
+    }
+   ],
+   "not_offered": [
+    {
+     "text": "офлайн-услуги",
+     "source": null
+    },
+    {
+     "text": "услуги по продвижению стримов",
+     "source": null
+    },
+    {
+     "text": "создание контента для стримов",
+     "source": null
+    }
+   ],
+   "suggested_goals": [
+    "messenger"
+   ],
+   "contacts": {
+    "emails": [],
+    "phones": [],
+    "booking": [],
+    "messengers": [
+     "https://t.me/sendonatebot",
+     "https://t.me/sendonatesupport"
+    ]
+   },
+   "photos": []
+  }
+ }
+]
