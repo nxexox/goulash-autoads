@@ -25,8 +25,9 @@ class TopRequests:
 
 
 class WordstatClient:
-    def __init__(self, api_key: str, folder_id: str, *, base_url: str = DEFAULT_URL, **http_kwargs):
+    def __init__(self, api_key: str, folder_id: str, *, base_url: str = DEFAULT_URL, meter=None, **http_kwargs):
         self._folder_id = folder_id
+        self._meter = meter  # meter(kind, model, usage, units), see integrations.llm
         self._http = HttpClient("wordstat", base_url, headers={"Authorization": f"Api-Key {api_key}"}, **http_kwargs)
 
     def top_requests(self, phrase: str, regions: list[int], *, limit: int = MAX_PHRASES) -> TopRequests:
@@ -41,6 +42,10 @@ class WordstatClient:
             },
             retry=SAFE_RETRY,
         )
+        if self._meter:
+            from autotarget.integrations.llm import Usage
+
+            self._meter("wordstat", "wordstat", Usage(), 1)
         return TopRequests(
             phrase=phrase,
             total=int(body.get("totalCount", 0)),

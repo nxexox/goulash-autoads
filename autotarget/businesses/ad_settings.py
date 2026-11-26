@@ -16,6 +16,7 @@ MIN_DAILY_BUDGET = Decimal(50)
 MIN_DAYS = 2  # Direct: a period budget lasts at least a day, so the end must be after the start
 MAX_DAYS = 90
 DEFAULT_DAYS = 30
+RUSSIA = {"id": 225, "name": "Вся Россия"}  # no city, or a city Direct does not know: show everywhere
 MIN_PHOTOS_FOR_NETWORK = 3
 
 # which Metrika goal types match the actions the profile suggests, in order of preference
@@ -33,6 +34,7 @@ def defaults(
     profile: dict, region_options: list[dict], metrika: list[dict], site_url: str, recommended: Decimal, today: date
 ) -> dict:
     start = today + timedelta(days=1)
+    region_options = region_options or [RUSSIA]
     settings = {
         "regions": region_options[:1],
         "region_options": region_options,
@@ -48,6 +50,18 @@ def defaults(
         "excluded_groups": [],
     }
     return remember_suggestion(settings)
+
+
+def current_region(settings: dict) -> dict:
+    """The region shown in the picker; never empty: an online service or an unknown city means all of Russia."""
+    return next(iter(settings.get("regions") or []), None) or next(iter(settings.get("region_options") or []), RUSSIA)
+
+
+def owner_region(settings: dict) -> dict | None:
+    """The region the owner picked himself (differs from what the service suggested); None while it is the default."""
+    chosen = (settings.get("regions") or [None])[0]
+    suggested = (settings.get("suggested") or {}).get("region")
+    return chosen if chosen and suggested and str(chosen["id"]) != str(suggested) else None
 
 
 def remember_suggestion(settings: dict) -> dict:
@@ -170,7 +184,7 @@ def why(settings: dict, profile: dict) -> dict[str, dict]:
     suggested_values = settings.get("suggested") or {}
     city = (profile.get("city") or {}).get("text", "")
     area = (profile.get("service_area") or {}).get("text", "")
-    options = settings.get("region_options", [])
+    options = settings.get("region_options") or [RUSSIA]
     if options:
         first = options[0]
         if city and first["name"].lower().startswith(city.lower()[:4]):
@@ -178,7 +192,9 @@ def why(settings: dict, profile: dict) -> dict[str, dict]:
         elif city:
             because = f"город «{city}» не нашёлся в справочнике Яндекса, поэтому берём шире"
         else:
-            because = "город на сайте не указан" + (f", а работаете вы так: {area}" if area else "")
+            because = (
+                "город не указан, а онлайн-сервису он и не нужен" if "онлайн" in area.lower() else "город не указан"
+            ) + ". Работаете в одном городе — укажите его в описании бизнеса или выберите здесь"
         reasons["region"] = {
             "field": "region",
             "default": suggested_values.get("region") or str(first["id"]),

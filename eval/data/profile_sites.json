@@ -1,0 +1,19 @@
+[
+ {"id": "nebo", "url": "https://nebo.salon/", "kind": "local"},
+ {"id": "pilkinail", "url": "https://pilkinail.ru/ekb", "kind": "local"},
+ {"id": "sendonate", "url": "https://sendonate.com/", "kind": "online"},
+ {"id": "dvs-avto", "url": "http://dvs-avto.ru/", "kind": "local"},
+ {"id": "coffeecake", "url": "https://coffeecake-cafe.ru/", "kind": "local"},
+ {"id": "cuppcake", "url": "https://cuppcake.ru/", "kind": "local"},
+ {"id": "tpekar", "url": "https://tpekar.ru/", "kind": "shop"},
+ {"id": "cf-forma", "url": "https://cf-forma.ru/", "kind": "local"},
+ {"id": "metcom74", "url": "https://metcom74.ru/", "kind": "b2b"},
+ {"id": "rostov-cveti", "url": "https://rostov-cveti.ru/", "kind": "shop"},
+ {"id": "wowboqet", "url": "https://wowboqet.ru/", "kind": "shop"},
+ {"id": "inside-remont", "url": "https://inside-remont.ru/", "kind": "local"},
+ {"id": "profstroy98", "url": "https://profstroy98.ru/", "kind": "local"},
+ {"id": "design-in", "url": "https://design-in.ru/", "kind": "local"},
+ {"id": "zasorich", "url": "https://zasorich.ru/", "kind": "local"},
+ {"id": "pedant", "url": "https://pedant.ru/", "kind": "local"},
+ {"id": "fitnesshouse", "url": "https://www.fitnesshouse.ru/", "kind": "local"}
+]

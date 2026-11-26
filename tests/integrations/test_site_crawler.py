@@ -1,6 +1,14 @@
 import httpx
 
-from autotarget.integrations.site_crawler import SiteCrawler, _normalize, _rank
+from autotarget.integrations.site_crawler import (
+    SiteCrawler,
+    SiteSnapshot,
+    _normalize,
+    _rank,
+    home_text,
+    is_junk,
+    read_pages,
+)
 
 HOME = """<html><head><title>Салон НЕБО</title><meta property="og:image" content="/img/hall.jpg"></head><body>
 <a href="/manikyur">Маникюр</a> <a href="/ceny/">Цены</a> <a href="/blog/post-1">Блог</a> <a href="/logo.png">x</a>
@@ -75,3 +83,42 @@ def test_city_section_and_price_pages_rank_first():
 def test_normalize():
     assert _normalize("nebo.salon") == "https://nebo.salon/"
     assert _normalize("https://x.ru/a/#top") == "https://x.ru/a"
+
+
+def test_home_page_keeps_the_footer_address_and_hours():
+    body = "<article><h1>Салон</h1><p>" + "Маникюр и педикюр в центре города, опытные мастера. " * 8 + "</p></article>"
+    footer = (
+        "<footer><div>Наш адрес</div><div>ул. Малышева, 51</div>"
+        "<div>Ежедневно 09:00–21:00</div><a>Вакансии</a></footer>"
+    )
+    text = home_text(f"<html><body><nav>Меню</nav>{body}{footer}</body></html>")
+    assert "Маникюр и педикюр" in text
+    assert "ул. Малышева, 51" in text and "Ежедневно 09:00–21:00" in text
+    assert "Меню" not in text  # an uninformative header line is not kept
+
+
+def test_junk_pages_are_not_crawled_but_promotions_are():
+    assert is_junk("https://x.ru/politika-konfidencialnosti") and is_junk("https://x.ru/blog/kak-vybrat")
+    assert not is_junk("https://x.ru/blog") and not is_junk("https://x.ru/zhurnal/akcii-noyabrya")
+    assert _rank("https://x.ru/", {"https://x.ru/vakansii", "https://x.ru/ceny"}) == ["https://x.ru/ceny"]
+
+
+def test_the_same_page_under_two_urls_is_kept_once():
+    snapshot = SiteSnapshot(url="https://x.ru/")
+    contact = PAGE.format(t="Контакты", body="Адрес и часы работы салона на карте. " * 5)
+    read_pages(
+        snapshot, {"https://x.ru/": HOME, "https://x.ru/contact": contact, "https://x.ru/contact/index.html": contact}
+    )
+    assert [p.url for p in snapshot.pages] == ["https://x.ru/", "https://x.ru/contact"]
+
+
+def test_booking_deep_links_collapse_to_one_company_page():
+    from autotarget.integrations.site_crawler import compact_links
+
+    links = [f"https://n1.yclients.com/company/135272/personal/select-services?o=s{i}" for i in range(57)]
+    links += ["https://dikidi.net/123?p=1", "https://dikidi.net/123?p=2", "https://a.b/zapis#x", "https://c.d/booking"]
+    assert compact_links(links) == [
+        "https://n1.yclients.com/company/135272",
+        "https://dikidi.net/123",
+        "https://a.b/zapis",
+    ]

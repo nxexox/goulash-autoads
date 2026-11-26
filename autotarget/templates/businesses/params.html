@@ -8,11 +8,18 @@
 
 {% for error in errors %}<article role="alert">{{ error }}</article>{% endfor %}
 
+{% include "businesses/_stale.html" %}
 {% include "businesses/_next.html" with now="Выбираете, где, когда и на какие услуги тратить бюджет" next="Напишем объявления — 1–3 минуты, потом проверите тексты" %}
 
 <form method="post" id="params" class="blocks" data-watch="настройки рекламы">
   {% csrf_token %}
-  {% include "businesses/_settings_fields.html" %}
+  <button type="submit" name="act" value="save" class="vh" tabindex="-1" aria-hidden="true">Сохранить</button>{# Enter in a field saves and stays #}
+  {% include "businesses/_settings_region.html" %}
+  {% if not simple %}
+    {% include "businesses/_settings_placements.html" %}
+    {% include "businesses/_settings_schedule.html" %}
+    {% include "businesses/_settings_goal.html" %}
+  {% endif %}
 
   <fieldset class="money">
     {% include "_legend.html" with icon="wallet" title="Сколько потратить" tip="Жёсткий потолок на весь срок. Сервис каждый час сверяет расход и заранее ставит паузу, если до лимита осталось мало. Сам сервис бюджет не повышает." %}
@@ -33,19 +40,27 @@
       можно уменьшить в любой момент. Деньги остаются на вашем счёте в Директе.</p>
   </fieldset>
 
-  {% include "businesses/_groups.html" %}
+  {% if simple %}{% include "businesses/_settings_goal.html" %}{% endif %}
 
-  <fieldset>
-    {% include "_legend.html" with icon="minus" title="По каким словам не показывать" tip="Мы убрали запросы не по теме, например «обучение» или «бесплатно», чтобы не платить за случайные клики. После запуска каждый день добавляем новые по реальным запросам людей." %}
-    <details open>
-      <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — по группам причин</summary>
-      {% include "_negatives_editor.html" %}
-    </details>
-  </fieldset>
-
-  <div class="actions">
-    <button type="submit">Дальше: написать объявления <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
-    <a href="{% url 'business_profile' business.pk %}" class="secondary">Вернуться к описанию</a>
-  </div>
+  {% if simple %}
+  <details class="spoiler" id="more-settings">
+    <summary>
+      <span><b>Подробные настройки — мы выбрали сами</b>
+        <small class="muted">В поиске{% if settings.placements.network %}, на сайтах и в приложениях{% endif %}{% if settings.placements.maps %}, на Картах{% endif %} ·
+          {% if settings.schedule.mode == "hours" %}с {{ settings.schedule.from }}:00 до {{ settings.schedule.to }}:00{% else %}круглосуточно{% endif %} ·
+          {{ selected_count|plural:"услуга,услуги,услуг" }} в рекламе</small></span>
+    </summary>
+    <p class="hint">Менять не обязательно. Если захотите — места показа, расписание, услуги и слова-исключения ниже; всё сохранится вместе с остальным.</p>
+    {% include "businesses/_settings_placements.html" %}
+    {% include "businesses/_settings_schedule.html" %}
+    {% include "businesses/_groups.html" %}
+    {% include "businesses/_negatives_block.html" %}
+  </details>
+  {% else %}
+    {% include "businesses/_groups.html" %}
+    {% include "businesses/_negatives_block.html" %}
+  {% endif %}
 </form>
+{% url 'business_profile' business.pk as back_url %}
+{% include "businesses/_wizard_bar.html" with form_id="params" back_url=back_url back_label="К описанию" next_label="Дальше: написать объявления" %}
 {% endblock %}

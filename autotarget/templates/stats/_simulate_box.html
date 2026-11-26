@@ -1,0 +1,39 @@
+{% load wizard %}
+<article class="sim-run" id="simulation" {% if sim.status == "running" %}hx-get="{% url 'business_simulate_status' business.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="block-head"><h3>Как отработает реклама <span class="chip sim">Симуляция</span></h3></div>
+  {% if sim.status == "running" %}
+    <p>Прогоняем вашу кампанию на модели Яндекс Директа на весь срок…</p>
+    <div class="bar"><i style="width:{% widthratio sim.progress 1 100 %}%"></i></div>
+    <p class="muted">{% widthratio sim.progress 1 100 %}% · {% if sim.progress >= 0.7 %}кампания посчитана, досчитываем диапазон по другим вариантам спроса и сравнение без оптимизатора{% else %}обычно 1–3 минуты{% endif %}</p>
+    {% if sim.business_id and sim.business_id != business.pk %}<a href="{% url 'business_campaign' sim.business_id %}" role="button" class="secondary">Смотреть, как идёт: кампания-симуляция</a>{% endif %}
+  {% elif sim.status == "done" and sim.result.range %}
+    {% with r=sim.result.range w=sim.result.without %}
+    <div class="kpis even">
+      <article class="kpi"><div class="l">Потрачено</div><div class="v num">{{ r.spent.0|floatformat:"0g" }}–{{ r.spent.1|floatformat:"0g" }} ₽</div><div class="d">из {{ business.ad_settings.budget|floatformat:"0g" }} ₽</div></article>
+      <article class="kpi"><div class="l">Переходы</div><div class="v num">{{ r.clicks.0|floatformat:"0g" }}–{{ r.clicks.1|floatformat:"0g" }}</div></article>
+      <article class="kpi"><div class="l">Заявки</div><div class="v num">{{ r.conversions.0 }}–{{ r.conversions.1 }}</div><div class="d">{% if r.cpa %}{{ r.cpa.0|floatformat:"0g" }}–{{ r.cpa.1|floatformat:"0g" }} ₽ за заявку{% endif %}</div></article>
+      <article class="kpi"><div class="l">Впустую</div><div class="v num">{{ r.waste.0 }}–{{ r.waste.1 }}%</div><div class="d">мусорные запросы и плохие площадки</div></article>
+    </div>
+    <p class="hint">Без нашего оптимизатора та же кампания: заявок {{ w.conversions }}{% if w.cpa %}, {{ w.cpa|floatformat:"0g" }} ₽ за заявку{% endif %}, впустую {{ w.waste }}%.
+      Это модель рынка на данных вашего бизнеса (запросы и прогноз Яндекса), а не обещание: реальные цифры зависят от конкурентов и сайта.</p>
+    <div class="actions">
+      {% if sim.business_id != business.pk %}<a href="{% url 'business_campaign' sim.business_id %}" role="button">Открыть кампанию-симуляцию: статистика и журнал по дням</a>{% endif %}
+      <form method="post" action="{% url 'business_simulate' business.pk %}" class="inline-form">{% csrf_token %}
+      <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" title="Бюджет на период">
+      <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
+      <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
+      <button type="submit" class="secondary">Пересчитать</button></form>
+    </div>
+    {% endwith %}
+  {% else %}
+    {% if sim.status == "failed" %}<p class="note-warn">Не получилось посчитать: {{ sim.error|truncatechars:160 }}</p>{% endif %}
+    <p class="hint">Прогоним вашу кампанию на модели Яндекс Директа на весь срок и бюджет — как будто она уже отработала: расход, переходы и заявки по дням,
+      что сделает оптимизатор и почему. Бесплатно, в Директ ничего не отправляется, около минуты.</p>
+    <form method="post" action="{% url 'business_simulate' business.pk %}" class="inline-form">{% csrf_token %}
+      <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" title="Бюджет на период">
+      <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
+      <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
+      <button type="submit">Посмотреть, как отработает кампания</button></form>
+    <p class="hint">По умолчанию — бюджет и срок кампании. Сезонность пока не учитывается.</p>
+  {% endif %}
+</article>

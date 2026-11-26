@@ -7,7 +7,6 @@ otherwise it becomes "owner". Assumptions therefore disappear only through the o
 from dataclasses import dataclass, field
 
 OWNER = "owner"
-EMPTY_ROWS = 2
 
 SINGLE_FACTS = ["activity", "city", "address", "service_area"]
 LIST_FACTS = ["advantages", "audience", "not_offered"]
@@ -31,6 +30,7 @@ class ProfileEditor:
     name: str
     facts: dict[str, Row]
     lists: dict[str, list[Row]]
+    counts: dict[str, int] = field(default_factory=dict)  # next free row index per list: new rows count up from it
     errors: list[str] = field(default_factory=list)
 
     @classmethod
@@ -40,7 +40,7 @@ class ProfileEditor:
         lists["services"] = _rows(
             [(s.get("name", ""), s.get("price") or "", s.get("source")) for s in data.get("services") or []]
         )
-        return cls(name=data.get("name", ""), facts=facts, lists=lists)
+        return cls(name=data.get("name", ""), facts=facts, lists=lists, counts={k: len(v) for k, v in lists.items()})
 
     @classmethod
     def from_post(cls, post, original: dict) -> "ProfileEditor":
@@ -49,7 +49,8 @@ class ProfileEditor:
         for key, row in editor.facts.items():
             row.text = post.get(key, "").strip()
         for key in ["services", *LIST_FACTS]:
-            editor.lists[key] = [
+            count = _count(post.get(f"{key}-count"))
+            rows = [
                 Row(
                     i,
                     text=post.get(f"{key}-{i}-text", "").strip(),
@@ -57,8 +58,10 @@ class ProfileEditor:
                     source=post.get(f"{key}-{i}-source") or None,
                     keep=post.get(f"{key}-{i}-keep") == "on",
                 )
-                for i in range(int(post.get(f"{key}-count", 0)))
+                for i in range(count)
             ]
+            editor.lists[key] = [r for r in rows if r.keep and r.text]  # a deleted or empty row is not saved
+            editor.counts[key] = count
         if not editor.name:
             editor.errors.append("Укажите, как называется бизнес.")
         if not editor.kept("services"):
@@ -88,8 +91,14 @@ class ProfileEditor:
 
 
 def _rows(items: list[tuple[str, str, str | None]]) -> list[Row]:
-    rows = [Row(i, text, price, source) for i, (text, price, source) in enumerate(items)]
-    return rows + [Row(len(rows) + i, keep=True) for i in range(EMPTY_ROWS)]
+    return [Row(i, text, price, source) for i, (text, price, source) in enumerate(items)]
+
+
+def _count(value) -> int:
+    try:
+        return min(max(int(value), 0), 200)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _fact(fact) -> tuple[str, str, str | None]:
@@ -113,3 +122,49 @@ def _confirmed_in_list(row: Row, original_items, text_key: str = "text") -> str:
         if item.get(text_key) == row.text and item.get("source"):
             return item["source"]
     return OWNER
+
+
+# What the generated queries and ads are built from. A change here makes them stale; the rest (name, clients,
+# contacts, activity text) is just saved.
+def _texts(items) -> list[str]:
+    return [t for t in (_text(i) for i in items or []) if t]
+
+
+def generation_inputs(data: dict) -> dict:
+    return {
+        "services": [(s.get("name", ""), s.get("price") or "") for s in data.get("services") or []],
+        "city": _text(data.get("city")),
+        "not_offered": _texts(data.get("not_offered")),
+        "advantages": _texts(data.get("advantages")),
+    }
+
+
+def affects_generation(old: dict, new: dict) -> bool:
+    return generation_inputs(old) != generation_inputs(new)
+
+
+def describe_changes(old: dict, new: dict) -> list[str]:
+    """What the owner would call the difference between two profile versions, in plain words."""
+    before, after = generation_inputs(old), generation_inputs(new)
+    lines = []
+    if old.get("name") != new.get("name"):
+        lines.append(f"Название: «{new.get('name', '')}»")
+    for key, title in (("services", "услуги"), ("not_offered", "чего не делаете"), ("advantages", "преимущества")):
+        was = [i[0] if isinstance(i, tuple) else i for i in before[key]]
+        now = [i[0] if isinstance(i, tuple) else i for i in after[key]]
+        added, removed = [x for x in now if x not in was], [x for x in was if x not in now]
+        if added:
+            lines.append(
+                f"Добавлено ({title}): " + ", ".join(f"«{x}»" for x in added[:3]) + ("…" if len(added) > 3 else "")
+            )
+        if removed:
+            lines.append(
+                f"Убрано ({title}): " + ", ".join(f"«{x}»" for x in removed[:3]) + ("…" if len(removed) > 3 else "")
+            )
+        if key == "services" and not added and not removed and before[key] != after[key]:
+            lines.append("Изменены цены услуг")
+    if before["city"] != after["city"]:
+        lines.append(f"Город: {after['city'] or 'не указан'}")
+    if not lines and old != new:
+        lines.append("Мелкие правки")
+    return lines

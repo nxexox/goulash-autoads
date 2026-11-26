@@ -10,6 +10,8 @@ from decimal import Decimal
 from autotarget.businesses.ad_settings import goal_label
 from autotarget.businesses.models import Business
 
+from . import organizations, photos
+
 STRATEGY_CONVERSIONS = "WB_MAXIMUM_CONVERSION_RATE"
 STRATEGY_CLICKS = "WB_MAXIMUM_CLICKS"
 AUTOTARGETING = {"exact": True, "narrow": True, "alternative": False, "accessory": False, "broader": False}
@@ -18,6 +20,8 @@ AUTOTARGETING = {"exact": True, "narrow": True, "alternative": False, "accessory
 def build(business: Business) -> dict:
     settings = business.ad_settings
     goal = settings.get("goal")
+    network = bool(settings["placements"].get("network"))
+    library = settings.get("photos", [])
     clusters = business.clusters.filter(is_selected=True).order_by("-priority").prefetch_related("ad_drafts")
     groups = []
     for cluster in clusters:
@@ -33,6 +37,7 @@ def build(business: Business) -> dict:
                 "landing_url": cluster.landing_url or business.site_url,
                 "titles": draft.titles,
                 "texts": draft.texts,
+                "photos": [p["url"] for p in photos.for_group(library, cluster.name)] if network else [],
             }
         )
     return {
@@ -52,8 +57,16 @@ def build(business: Business) -> dict:
         "groups": groups,
         "sitelinks": settings.get("sitelinks", []),
         "callouts": settings.get("callouts", []),
-        "photos": settings.get("photos", []) if settings["placements"].get("network") else [],
+        "photos": photos.enabled(library) if network else [],  # uploaded once, each ad gets its own (groups)
+        "organization": _organization(business),
     }
+
+
+def _organization(business: Business) -> dict | None:
+    """The main checked point in the Yandex directory: its card (address, hours, rating) is shown with the ads."""
+    profile = business.profiles.first()
+    point = organizations.main_point((profile.data if profile else {}).get("organizations", []))
+    return {"id": point["id"], "name": point["name"], "address": point["address"]} if point else None
 
 
 def summary(plan: dict) -> list[str]:
@@ -73,6 +86,8 @@ def summary(plan: dict) -> list[str]:
     result = (
         goal_label(c["goal"]["name"]).lower() if c["goal"] else "переходы на сайт (в Метрике нет цели для вашего сайта)"
     )
+    org = plan.get("organization")
+    card = [f"Под объявлениями покажем вашу карточку из Яндекс Карт: {org['name']}, {org['address']}."] if org else []
     return [
         f"Покажем рекламу {', '.join(places)}, {hours}.",
         f"С {start:%d.%m} по {end:%d.%m} потратим не больше {Decimal(c['budget']):,.0f} ₽.".replace(",", " "),
@@ -82,7 +97,7 @@ def summary(plan: dict) -> list[str]:
         + ".",
         f"Не показываем рекламу по {plural(len(c['negative_keywords']), 'слову', 'словам', 'словам')}, "
         "которые не про ваш бизнес.",
-    ]
+    ] + card
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:

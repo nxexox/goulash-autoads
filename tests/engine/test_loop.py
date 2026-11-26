@@ -58,3 +58,31 @@ def test_sites_without_requests_above_threshold_are_excluded():
     decisions = Decisions()
     loop.decide_sites(rows, {"old.ru"}, decisions)
     assert decisions.sites == ["game.app"] and decisions.sites_cost == Decimal(150)
+
+
+def group_rows(stats):
+    """{group: (cost, conversions)} → report rows."""
+    return [QueryRow(f"q{g}", g, 10, Decimal(cost), conv) for g, (cost, conv) in stats.items()]
+
+
+def test_dear_service_is_suspended_when_the_budget_is_the_limit(monkeypatch):
+    monkeypatch.setattr(loop, "GROUP_STOPLOSS", True)
+    rows = group_rows({1: (6000, 12), 2: (5000, 10), 3: (6000, 1)})  # 500 ₽ against 6000 ₽ a request
+    d = Decisions()
+    loop.decide_groups(rows, {1, 2, 3}, budget_limited=True, decisions=d)
+    assert d.paused_groups == [3] and d.paused_why[3]["cpa"] == 6000
+    d = Decisions()
+    loop.decide_groups(rows, {1, 2, 3}, budget_limited=False, decisions=d)  # demand is the limit: keep it
+    assert d.paused_groups == []
+
+
+def test_a_service_is_not_judged_by_too_little_money_or_left_alone(monkeypatch):
+    monkeypatch.setattr(loop, "GROUP_STOPLOSS", True)
+    d = Decisions()
+    loop.decide_groups(group_rows({1: (6000, 12), 2: (5000, 10), 3: (900, 0)}), {1, 2, 3}, True, d)
+    assert d.paused_groups == []  # 900 ₽ without a request is under 2 requests' worth: not enough to tell
+    loop.decide_groups(group_rows({1: (6000, 12), 3: (6000, 1)}), {1, 3}, True, d)
+    assert d.paused_groups == []  # never fewer than two services
+    monkeypatch.setattr(loop, "GROUP_STOPLOSS", False)
+    loop.decide_groups(group_rows({1: (6000, 12), 2: (5000, 10), 3: (6000, 1)}), {1, 2, 3}, True, d)
+    assert d.paused_groups == []

@@ -1,15 +1,27 @@
 <div id="progress" {% if not failed %}hx-get="{% url 'business_progress' business.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
-  <div class="overall"><div class="bar"><i style="width:{{ overall }}%"></i></div><b>{{ overall }}%</b></div>
+  <div class="overall"><div class="bar"><i id="bar-overall" class="glide" style="width:{{ overall }}%"></i></div><b>{{ overall }}%</b></div>
+  {{ current_phrases|json_script:"now-phrases" }}
+  {% if not failed %}{% if overall < 100 %}<p class="now-step" id="now-step" hx-preserve>
+    <span class="spin" style="width:14px;height:14px"></span>
+    <span class="stopwatch" x-data="stopwatch({{ started_ms }})" x-text="clock" title="Сколько уже идёт работа"></span>
+    <span class="thinking" x-data="thinking" x-text="text">{{ current }}</span></p>
+  {% else %}<p class="now-step">Готово</p>{% endif %}{% endif %}
+  {% if not failed and overall < 100 %}<p class="stopwatch-note" id="stopwatch-note" hx-preserve x-data="stopwatch({{ started_ms }})" x-show="note" x-text="note" x-cloak></p>{% endif %}
+  <details class="steps-more" id="steps-more" {% if failed %}open{% endif %}
+           x-data x-init="if (sessionStorage.getItem('steps-more') === '1') $el.open = true"
+           @toggle="sessionStorage.setItem('steps-more', $el.open ? '1' : '0')">
+  <summary>Ход работы</summary>
   <ul class="progress-list steps-progress">
     {% for title, run, pct in steps %}
       <li class="{% if run is None %}wait{% else %}{{ run.status }}{% endif %}">
         <span class="st-ic">{% if run.status == "done" %}<svg class="i" style="width:14px;stroke-width:2.5"><use href="#i-check"/></svg>{% elif run.status == "failed" %}!{% elif run.status == "running" %}<span class="spin" style="width:14px;height:14px"></span>{% else %}{{ forloop.counter }}{% endif %}</span>
         <span>{{ title }}</span>
         <span class="pct">{% if run is None %}ждёт{% elif run.status == "running" %}{{ pct }}%{% elif run.status == "done" %}готово{% else %}не получилось{% endif %}</span>
-        <div class="bar"><i style="width:{% if run.status == 'failed' %}100{% else %}{{ pct }}{% endif %}%;{% if run.status == 'failed' %}background:var(--bad){% endif %}"></i></div>
+        <div class="bar"><i id="bar-step-{{ forloop.counter }}" class="glide" style="width:{% if run.status == 'failed' %}100{% else %}{{ pct }}{% endif %}%;{% if run.status == 'failed' %}background:var(--bad){% endif %}"></i></div>
       </li>
     {% endfor %}
   </ul>
+  </details>
   {% if not failed %}{% include "businesses/_ad_cards.html" %}{% endif %}
   {% if failed %}
     <div style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">

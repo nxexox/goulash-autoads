@@ -1,0 +1,101 @@
+{
+ "site": "rostov-cveti",
+ "facts": [
+  {
+   "cat": "activity",
+   "quote": "Доставка цветов в Ростове-на-Дону",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "25 роз 5 900 ₽",
+   "on_crawl": false
+  },
+  {
+   "cat": "service",
+   "quote": "Букет из 19 роз микс 4 900 ₽",
+   "on_crawl": false
+  },
+  {
+   "cat": "service",
+   "quote": "11 белых роз 2 950 ₽",
+   "on_crawl": false
+  },
+  {
+   "cat": "service",
+   "quote": "Букет из 31 розы \"El Toro\" 7 200 ₽",
+   "on_crawl": false
+  },
+  {
+   "cat": "service",
+   "quote": "Букет из 9 шарообразных хризантем 5 800 ₽",
+   "on_crawl": false
+  },
+  {
+   "cat": "service",
+   "quote": "500 ₽ — доставка с 23:00 до 06:00.",
+   "on_crawl": true
+  },
+  {
+   "cat": "address",
+   "quote": "ул. Береговая, 7",
+   "on_crawl": true
+  },
+  {
+   "cat": "hours",
+   "quote": "Без выходных и праздников, 24/7",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "https://t.me/Rosestudio_tg",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "https://wa.me/79181972006",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "При заказе от 4 000 ₽ — бесплатно по центру города. В другие районы — от 350 ₽",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "Доставка по районам и пригородам в Ростове-на-Дону",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "От 45 минут после подтверждения заказа",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Фото букета перед отправкой — вы одобряете или просите переделать",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Бесплатная замена букета, если он не соответствует ожиданиям",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Компенсация при задержке доставки сверх согласованного времени",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "4.9 на Яндекс.Картах",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Оплата по счёту, электронный документооборот.",
+   "on_crawl": true
+  }
+ ],
+ "note": "Сайт редиректит на rose-studio.ru/rostov; каталог букетов с ценами на обходе отсутствует, цены взяты с сайта."
+}

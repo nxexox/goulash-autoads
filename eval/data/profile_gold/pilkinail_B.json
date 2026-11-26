@@ -1,0 +1,23 @@
+{"site": "pilkinail", "facts": [
+  {"cat": "activity", "quote": "Пилки - сеть салонов маникюра в Екатеринбурге", "on_crawl": true},
+  {"cat": "address", "quote": "ул. Шейнкмана, 90", "on_crawl": true},
+  {"cat": "address", "quote": "ул. Ленина, 75", "on_crawl": true},
+  {"cat": "address", "quote": "ул. Щорса, 103", "on_crawl": true},
+  {"cat": "area", "quote": "Удобное расположение студий вблизи метро и остановок общественного транспорта", "on_crawl": true},
+  {"cat": "contact", "quote": "Мобильное приложение с программой лояльности", "on_crawl": true},
+  {"cat": "contact", "quote": "Выберите способ записи", "on_crawl": true},
+  {"cat": "service", "quote": "Маникюр + Покрытие гель-лаком2 700 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "Снятие + Маникюр + Покрытие гель-лаком2 700 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "Педикюр + Покрытие гель-лаком3 400 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "Снятие гель-лака + Маникюр + Покрытие гель-лак + Дизайн 5003 500 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "Ремонт 1 ногтя (с наращ.)250 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "Комплекс: ламинирование бровей + ресниц = 3 000 ₽", "on_crawl": true},
+  {"cat": "service", "quote": "профессиональные услуги наращивания и ламинирования ресниц", "on_crawl": true},
+  {"cat": "service", "quote": "сделают коррекцию бровей воском или пинцетом и стойкое окрашивание краской или хной", "on_crawl": true},
+  {"cat": "advantage", "quote": "Каждый день на протяжении 9 лет мы открываем двери", "on_crawl": true},
+  {"cat": "advantage", "quote": "более 90 студий по всей России", "on_crawl": true},
+  {"cat": "advantage", "quote": "Собственный бренд гель-лаков Trend&Hand, Glow", "on_crawl": true},
+  {"cat": "advantage", "quote": "Первый маникюр за 2000 рублей", "on_crawl": true},
+  {"cat": "advantage", "quote": "Каждую среду и субботу с 09:00 до 14:00 дарим скидку 10% на услуги по промокоду EKBSH", "on_crawl": true},
+  {"cat": "advantage", "quote": "Каждый вторник и четверг с 09:00 до 13:00 в студии ул. Ленина, 75 действует скидка 10% на все.", "on_crawl": true}
+], "note": "Список студий и часы работы на сайте не загружаются (и при обходе, и при WebFetch: «Студии не найдены»); адреса взяты из новостей и акций."}

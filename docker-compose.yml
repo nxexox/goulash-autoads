@@ -10,6 +10,7 @@ x-app: &app
     db:
       condition: service_healthy
   restart: unless-stopped
+  volumes: [./media:/app/media]  # photos the owners upload: the same folder as local dev
 
 services:
   db:
@@ -24,6 +25,12 @@ services:
       test: ["CMD-SHELL", "pg_isready -U autotarget"]
       interval: 3s
       retries: 20
+
+  languagetool:  # only for eval scripts now: `docker compose --profile eval up languagetool`
+    profiles: ["eval"]
+    image: erikvl87/languagetool
+    ports: ["8010:8010"]
+    restart: unless-stopped
 
   migrate:
     <<: *app
@@ -43,6 +50,16 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  direct-sim:  # Direct API simulator; the service uses it with DIRECT_API_URL=http://localhost:8765/json etc.
+    profiles: ["sim"]
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    ports: ["8765:8765"]
+    volumes: [./simulator/scenarios:/scenarios:ro]
+    command: ["python", "-m", "simulator", "--port", "8765", "--scenario", "/scenarios/${SIM_SCENARIO:-sendonate}.json"]
+    restart: unless-stopped
 
 volumes:
   pgdata:

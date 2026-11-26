@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -31,16 +32,19 @@ def semantics_business(business_id: int) -> None:
     profile = business.profiles.first().data
     account = business.ad_account or business.user.ad_accounts.order_by("connected_at").first()
     token = accounts.access_token(account, clients.oauth_client())
-    llm = clients.llm_client()
+    llm = clients.llm_client(business, "semantics")
 
     with step(business, "seeds", {"profile": profile.get("services"), "prompt": semantics.SEEDS_PROMPT}) as run:
         city = business.brief.get("city") or (profile.get("city") or {}).get("text", "")
         regions = geo.region_options(city, clients.direct_client(token))
+        picked = ad_settings.owner_region(business.ad_settings)  # the owner chose another region: search there
+        if picked:
+            regions = [geo.Region(picked["id"], picked["name"]), *(r for r in regions if r.id != picked["id"])]
         seeds, usage = semantics.generate_seeds(profile, llm, settings.LLM_MODEL_FAST)
         run.result, run.cost = {"seeds": len(seeds), "region": regions[0].name}, usage_cost(usage)
 
     with step(business, "wordstat", {"seeds": seeds, "region": regions[0].id}) as run:
-        candidates = semantics.expand(seeds, [regions[0].id], clients.wordstat_client())
+        candidates = semantics.expand(seeds, [regions[0].id], clients.wordstat_client(business, "semantics"))
         kept, rejected = semantics.prefilter(candidates)
         run.result = {"found": len(candidates), "kept": len(kept)}
 
@@ -99,6 +103,12 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             ],
             ignore_conflicts=True,
         )
+        if business.ad_settings and not ad_settings.owner_region(business.ad_settings):
+            # the region was never picked by the owner: it follows the (possibly changed) city
+            options = geo.as_dicts(regions) or [ad_settings.RUSSIA]
+            business.ad_settings = ad_settings.remember_suggestion(
+                {**business.ad_settings, "regions": options[:1], "region_options": options}
+            )
         if not business.ad_settings:  # keep the owner's earlier choices on a re-run
             business.ad_settings = ad_settings.defaults(
                 profile,
@@ -110,15 +120,21 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             )
         business.ad_account = account
         business.stage = Business.Stage.PARAMETERS
+        business.stale = ""  # recomputed just now
         if business.mode == Business.Mode.AUTO:
             business.ad_settings = quick_settings(business, profile, account.metrika)
-            select_groups(business, business.ad_settings, at_least_one=True)
-            business.stage = Business.Stage.ADS
-        business.save(update_fields=["ad_settings", "ad_account", "stage", "updated_at"])
+            business.stage = to_simple(business)
+        business.save(update_fields=["ad_settings", "ad_account", "stage", "stale", "updated_at"])
     if business.stage == Business.Stage.ADS:
         from autotarget.campaigns.tasks import queue_ads
 
         queue_ads(business)
+
+
+def to_simple(business: Business) -> str:
+    """Simple mode needs no parameters screen: the service picks the groups and goes on to the ads."""
+    select_groups(business, business.ad_settings, at_least_one=True)
+    return Business.Stage.ADS
 
 
 def quick_settings(business: Business, profile: dict, metrika: list[dict]) -> dict:
@@ -128,6 +144,10 @@ def quick_settings(business: Business, profile: dict, metrika: list[dict]) -> di
     brief, settings_ = business.brief, dict(business.ad_settings)
     actions = RESULTS.get(brief.get("result"), RESULTS["form"])[1]
     settings_["budget"] = brief.get("budget") or settings_["budget"]
+    days = min(ad_settings.DEFAULT_DAYS, int(Decimal(settings_["budget"]) / ad_settings.MIN_DAILY_BUDGET))
+    if days < ad_settings.DEFAULT_DAYS:  # a small budget: fewer days, so each day gets Direct's 50 ₽ minimum
+        start = date.fromisoformat(settings_["start"])
+        settings_["end"] = (start + timedelta(days=max(days, 1) - 1)).isoformat()
     settings_["goal"] = (
         ad_settings.pick_goal(metrika, business.site_url, actions + (profile.get("suggested_goals") or []))
         if actions

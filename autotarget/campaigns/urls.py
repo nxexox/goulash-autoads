@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
     path("b/<int:pk>/create/", views.create, name="business_create"),
+    path("b/<int:pk>/rewrite/status/", views.rewrite_status, name="business_rewrite_status"),
+    path("b/<int:pk>/rewrite/<str:kind>/", views.rewrite, name="business_rewrite"),
     path("b/<int:pk>/campaign/", views.campaign, name="business_campaign"),
     path("b/<int:pk>/ads/", views.ads_page, name="business_ads"),
     path("b/<int:pk>/settings/", views.settings_page, name="business_settings"),

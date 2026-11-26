@@ -79,3 +79,22 @@ def current_account(request):
     """The Direct account the owner picked in the top bar (None = all accounts)."""
     pk = request.session.get(SESSION_ACCOUNT)
     return request.user.ad_accounts.filter(pk=pk).first() if pk else None
+
+
+def refresh_balance(account: AdAccount) -> None:
+    """Money on the account's Direct shared account (Live 4 AccountManagement — v5 has no balance); shown in the
+    account menu and on the campaign screen. A failed read keeps the last known value."""
+    from decimal import Decimal
+
+    from autotarget import clients
+
+    try:
+        data = clients.live4_client(access_token(account, clients.oauth_client())).call(
+            "AccountManagement", {"Action": "Get"}, safe=True
+        )
+    except ApiError:
+        return
+    amounts = [Decimal(str(a["Amount"])) for a in (data or {}).get("Accounts", []) if a.get("Amount") is not None]
+    if amounts:
+        account.balance, account.balance_at = sum(amounts), timezone.now()
+        account.save(update_fields=["balance", "balance_at"])

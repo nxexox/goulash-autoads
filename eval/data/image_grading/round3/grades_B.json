@@ -1,0 +1,18 @@
+{
+ "s577814": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":0,"overall":3,"note":"столешница крупно, кухня угадывается, но тускло и уныло"},
+ "s095119": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"чистая светлая кухня, реалистично и уместно"},
+ "s073248": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":5,"note":"пионы в вазе, свежо и аккуратно"},
+ "s438485": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":5,"note":"плотный букет пионов, заполняет кадр, красиво"},
+ "s090122": {"relevant":1,"clean":0,"no_text":0,"crop_safe":1,"honest":1,"ad":1,"overall":1,"note":"псевдобуквы в книге и логотип внизу кадра"},
+ "s039317": {"relevant":1,"clean":1,"no_text":0,"crop_safe":1,"honest":1,"ad":1,"overall":3,"note":"дети с карточками, но на карточках псевдонадписи, английского не видно"},
+ "s532084": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":0,"overall":3,"note":"пластиковый муляж зуба, холодно, лечение кариеса слабо читается"},
+ "s953893": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"светлое стоматологическое кресло и лампа, стерильно"},
+ "s611097": {"relevant":0,"clean":0,"no_text":1,"crop_safe":1,"honest":0,"ad":1,"overall":2,"note":"хромированный цилиндр не похож на масляный фильтр"},
+ "s383452": {"relevant":1,"clean":0,"no_text":0,"crop_safe":0,"honest":1,"ad":1,"overall":2,"note":"неправдоподобный подъёмник, машина обрезана, псевдоэтикетки на канистрах"},
+ "s561913": {"relevant":0,"clean":0,"no_text":0,"crop_safe":0,"honest":0,"ad":0,"overall":1,"note":"картинки нет (ошибка генерации)"},
+ "s861168": {"relevant":1,"clean":1,"no_text":0,"crop_safe":1,"honest":1,"ad":1,"overall":3,"note":"стример в тему, но значок Telegram и псевдотекст на мониторе"},
+ "s050631": {"relevant":1,"clean":0,"no_text":1,"crop_safe":1,"honest":1,"ad":0,"overall":2,"note":"кисть анатомически запутана, пальцы сливаются с ладонью"},
+ "s682554": {"relevant":1,"clean":1,"no_text":1,"crop_safe":0,"honest":1,"ad":1,"overall":4,"note":"аккуратный нюдовый маникюр, ногти у нижнего края уйдут при 16:9"},
+ "s158176": {"relevant":1,"clean":1,"no_text":1,"crop_safe":0,"honest":1,"ad":1,"overall":4,"note":"руки на кресле, мягко и уютно, нижние ногти режутся при 16:9"},
+ "s993908": {"relevant":1,"clean":0,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":2,"note":"красивые ногти, но кисть неестественная, странная ладонь"}
+}

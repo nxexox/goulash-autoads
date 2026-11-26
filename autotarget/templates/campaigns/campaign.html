@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load wizard %}
 {% block messages %}{% endblock %}
 {% block stepper %}{% endblock %}
 {% block content %}
@@ -10,13 +11,48 @@
 <div class="cols">
   <div>
     {% include "campaigns/_status.html" %}
+    {% if business.ad_settings.simulated %}{% with run=business.sim_runs.first %}
+    <article class="sim-run">
+      <div class="muted" style="font-size:13px">Бюджет симуляции · {{ business.ad_settings.start|iso_date }} — {{ business.ad_settings.end|iso_date }}</div>
+      <div class="actions" style="align-items:baseline;gap:10px">
+        <span class="big num">{{ card.spent|default:0|floatformat:"0g" }} ₽</span>
+        <span class="muted num">из {{ card.budget|floatformat:"0g" }} ₽</span>
+      </div>
+      <div class="bar lg sim"><i style="width:{{ card.spent_share }}%"></i></div>
+      <p class="muted" style="margin:8px 0 0">Деньги условные: счёт в Директе не тратится и не проверяется.</p>
+      <div class="facts">
+        <div><b class="num">{{ card.requests|default:0 }}</b><span>обращений</span></div>
+        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена обращения</span></div>
+        <div><b class="num">{{ card.spent_share }}%</b><span>бюджета потрачено</span></div>
+        <div><b class="num">{{ run.days|default:"—" }}</b><span>дней кампании</span></div>
+      </div>
+      {% if run.source_id and run.status != "running" %}
+      <details style="margin-top:16px" id="simulation">
+        <summary>Повторить симуляцию</summary>
+        <form method="post" action="{% url 'business_simulate' run.source_id %}" class="inline-form">
+          {% csrf_token %}<input type="hidden" name="from" value="sim">
+          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
+          <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
+          <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
+          <button type="submit">Повторить симуляцию</button>
+        </form>
+        <p class="hint" style="margin-top:8px">Тот же бизнес и объявления, ваши бюджет и даты. Сезонность пока не учитывается: спрос по месяцам одинаковый.</p>
+      </details>
+      {% endif %}
+    </article>
+    {% endwith %}{% else %}
     <article {% if period_over %}class="rejected"{% endif %}>
       <div class="muted" style="font-size:13px">Бюджет до {{ end_label }}</div>
       <div class="actions" style="align-items:baseline;gap:10px">
         <span class="big num">{{ card.spent|default:0|floatformat:"0g" }} ₽</span>
-        <span class="muted num">из {{ card.budget|floatformat:"0g" }} ₽{% if not period_over %} · осталось {{ days_left }} дн.{% endif %}</span>
+        <span class="muted num">из {{ card.budget|floatformat:"0g" }} ₽{% if not period_over %} · осталось {{ days_left|plural:"день,дня,дней" }}{% endif %}</span>
       </div>
       <div class="bar lg {% if card.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ card.spent_share }}%"></i></div>
+      {% with balance=business.ad_account.balance %}{% if balance is not None %}
+      <p class="muted" style="margin:8px 0 0">На счёте Директа: <b class="num">{{ balance|floatformat:"0g" }} ₽</b>{% if money_days is not None %}
+        — {% if money_days < 3 %}<span class="chip warn">хватит примерно на {{ money_days|plural:"день,дня,дней" }} — пополните счёт в Директе</span>{% else %}хватит примерно на {{ money_days|plural:"день,дня,дней" }}{% endif %}{% endif %}</p>
+      {% endif %}{% endwith %}
+      {% if service_spend %}<p class="muted" style="margin:4px 0 0">Работа сервиса (нейросети, поиск, картинки): <b class="num">{{ service_spend|floatformat:2 }} ₽</b> · <a href="{% url 'spend' %}?business={{ business.pk }}">подробнее</a></p>{% endif %}
       {% if period_over %}
         <p style="margin-top:16px"><strong>Срок рекламы закончился {{ end_label }}</strong> — показы остановлены. Чтобы продолжить,
           укажите бюджет и до какого числа показывать: новый период начнётся сегодня.</p>
@@ -43,6 +79,7 @@
         <p class="hint" style="margin-top:4px">Новую сумму передадим в Директ сразу. Уменьшить бюджет можно в любой момент.</p>
       </details>
     </article>
+    {% endif %}
   </div>
 
   <div>
@@ -78,4 +115,5 @@
     <a href="{% url 'business_results' business.pk %}" role="button" class="secondary" style="width:100%">Результаты: расход и обращения по дням</a>
   </div>
 </div>
+{% if not business.ad_settings.simulated %}{% include "stats/_simulate_box.html" with sim=business.sim_sources.first %}{% endif %}
 {% endblock %}

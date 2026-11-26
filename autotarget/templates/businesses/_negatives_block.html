@@ -1,0 +1,7 @@
+{% load wizard %}  <fieldset>
+    {% include "_legend.html" with icon="minus" title="По каким словам не показывать" tip="Мы убрали запросы не по теме, например «обучение» или «бесплатно», чтобы не платить за случайные клики. После запуска каждый день добавляем новые по реальным запросам людей." %}
+    <details>
+      <summary>Мы исключили {{ negatives.splitlines|length|plural:"слово,слова,слов" }} — по группам причин</summary>
+      {% include "_negatives_editor.html" %}
+    </details>
+  </fieldset>

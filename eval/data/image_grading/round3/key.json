@@ -1,0 +1,66 @@
+{
+ "s993908": {
+  "business": "nebo",
+  "version": "v1"
+ },
+ "s158176": {
+  "business": "nebo",
+  "version": "v3"
+ },
+ "s682554": {
+  "business": "pilki",
+  "version": "v1"
+ },
+ "s050631": {
+  "business": "pilki",
+  "version": "v3"
+ },
+ "s861168": {
+  "business": "sendonate",
+  "version": "v3"
+ },
+ "s561913": {
+  "business": "sendonate",
+  "version": "v1"
+ },
+ "s383452": {
+  "business": "autoservice",
+  "version": "v3"
+ },
+ "s611097": {
+  "business": "autoservice",
+  "version": "v1"
+ },
+ "s953893": {
+  "business": "dentist",
+  "version": "v3"
+ },
+ "s532084": {
+  "business": "dentist",
+  "version": "v1"
+ },
+ "s039317": {
+  "business": "english_kids",
+  "version": "v3"
+ },
+ "s090122": {
+  "business": "english_kids",
+  "version": "v1"
+ },
+ "s438485": {
+  "business": "flowers",
+  "version": "v1"
+ },
+ "s073248": {
+  "business": "flowers",
+  "version": "v3"
+ },
+ "s095119": {
+  "business": "furniture",
+  "version": "v3"
+ },
+ "s577814": {
+  "business": "furniture",
+  "version": "v1"
+ }
+}

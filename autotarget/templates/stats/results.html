@@ -3,6 +3,7 @@
 {% block messages %}{% endblock %}
 {% block content %}
 <nav class="crumbs"><a href="{% url 'business_list' %}">Кампании</a><svg class="i" style="width:14px"><use href="#i-chev"/></svg><span>{{ business }}</span></nav>
+{% include "stats/_sim_banner.html" %}
 <div class="head">
   <div>
     <div class="title-line"><h1>{{ business }}</h1>{% if business.is_demo %}<span class="chip warn">демонстрационные данные</span>{% endif %}</div>
@@ -34,22 +35,63 @@
       {{ verdict.next_hour_max|floatformat:"0" }} ₽ — так расход не превысит {{ verdict.limit|floatformat:"0g" }} ₽.</div></div>
 {% endif %}
 
+{% if pace.budget %}
+<article class="pace">
+  <div class="pace-head"><h3>Темп расхода</h3>
+    <span class="muted">день {{ pace.day }} из {{ pace.days }} · потрачено {{ pace.spent|floatformat:"0g" }} ₽ из {{ pace.budget|floatformat:"0g" }} ₽</span></div>
+  <div class="pace-bar" role="img" aria-label="Потрачено {{ pace.spent_pct }}% бюджета, по плану к сегодня — {{ pace.planned_pct }}%">
+    <i class="spent" style="width:{{ pace.spent_pct }}%"></i>
+    <b class="plan" style="left:{{ pace.planned_pct }}%" title="По плану к сегодняшнему дню: {{ pace.planned|floatformat:'0g' }} ₽"></b>
+  </div>
+  <p class="hint">{% if pace.ahead %}Тратим быстрее плана: к сегодня по плану {{ pace.planned|floatformat:"0g" }} ₽. Это нормально в первые дни — Яндекс ищет, где реклама работает; лимит всё равно не будет превышен.
+    {% elif pace.behind %}Тратим медленнее плана ({{ pace.planned|floatformat:"0g" }} ₽ к сегодня): показов меньше, чем могло бы быть. Так бывает при узком регионе или расписании — можно расширить на шаге «Реклама и бюджет».
+    {% else %}Идём по плану: к сегодня по плану {{ pace.planned|floatformat:"0g" }} ₽. Вертикальная черта — где мы должны быть сегодня.{% endif %}</p>
+</article>
+{% endif %}
+
 <div class="cols">
   <article>
-    <header><h3 style="margin:0">По дням</h3></header>
     {% if days %}
-      {% if totals.cost %}
-      <div class="chart" role="img" aria-label="Расход по дням">
-        {% for d in chart %}<div title="{{ d.date|date:'d.m' }}: {{ d.cost|floatformat:'0g' }} ₽, обращений {{ d.requests }}"><i class="{% if d.requests %}req{% endif %}" style="height:{{ d.height }}%"></i></div>{% endfor %}
+    <h3 style="margin:0 0 4px">По дням</h3>
+    <p class="hint" style="margin:0 0 8px">Наведите на столбик — покажем все цифры дня. Зелёная точка — день с обращениями, бледный столбик — сегодня, данные ещё неполные.</p>
+    <div class="minis">
+      {% for key, name in chart_metrics %}
+      <div class="mini" x-data="dayChart({{ chart_json }}, '{{ key }}')">
+        <div class="mini-head"><b>{{ name }}</b><span class="muted num" x-text="hover !== null ? days[hover].d + ': ' + fmt(days[hover][metric]) : ''"></span></div>
+        <div class="mini-plot">
+          <div class="yaxis"><template x-for="t in ticks()" :key="t"><span x-text="fmt(t)"></span></template></div>
+          <div class="bars" role="img" aria-label="{{ name }} по дням" @mouseleave="hover = null">
+            <div class="grid-lines"><i></i><i></i><i></i></div>
+            <template x-for="(d, i) in days" :key="d.d">
+              <div class="bar-slot" @mouseenter="hover = i" @focus="hover = i" tabindex="0" :aria-label="d.d + ': ' + fmt(d[metric])">
+                {% if forloop.first %}<span class="req-dot" x-show="d.requests > 0" title="В этот день были обращения"></span>{% endif %}
+                <i :style="'height:' + height(d) + '%'" :class="{ partial: d.partial, on: hover === i }"></i>
+              </div>
+            </template>
+            <div class="tip" x-show="hover !== null" x-cloak :style="tipStyle()">
+              <template x-if="hover !== null"><div>
+                <b x-text="days[hover].d + (days[hover].partial ? ' · неполные' : '')"></b>
+                <div><span>Расход</span><span x-text="money(days[hover].cost)"></span></div>
+                <div><span>Показы</span><span x-text="days[hover].impressions"></span></div>
+                <div><span>Переходы</span><span x-text="days[hover].clicks"></span></div>
+                <div><span>Цена перехода</span><span x-text="days[hover].clicks ? money(days[hover].cpc) : '—'"></span></div>
+                <div><span>Обращения</span><span x-text="days[hover].requests"></span></div>
+              </div></template>
+            </div>
+          </div>
+        </div>
+        <div class="xaxis"><span x-text="days[0].d"></span><span x-text="days[days.length - 1].d"></span></div>
       </div>
-      <div class="chart-axis"><span>{{ chart.0.date|date:"d.m" }}</span><span><span style="color:var(--accent)">■</span> расход · <span style="color:var(--ok)">■</span> дни с обращениями</span>{% with last=chart|last %}<span>{{ last.date|date:"d.m" }}</span>{% endwith %}</div>
-      {% endif %}
-      <div class="table-wrap" style="margin-top:16px"><table>
+      {% endfor %}
+    </div>
+    <details class="day-table"><summary>Таблица по дням</summary>
+      <div class="table-wrap"><table>
         <thead><tr><th>Дата</th><th class="r">Показы</th><th class="r">Переходы</th><th class="r">Расход</th><th class="r">Обращения</th></tr></thead>
         <tbody>{% for d in days %}<tr><td>{{ d.date|date:"d.m" }}{% if d.partial %} <span class="chip">неполные</span>{% endif %}</td>
           <td class="r num">{{ d.impressions }}</td><td class="r num">{{ d.clicks }}</td><td class="r num">{{ d.cost|floatformat:"0g" }} ₽</td><td class="r num">{{ d.requests }}</td></tr>{% endfor %}
-        </tbody></table></div>
+        </tbody></table></div></details>
     {% else %}
+      <header><h3 style="margin:0">По дням</h3></header>
       <p class="muted" style="margin:0">Данных пока нет. Они появятся, когда объявления пройдут проверку и начнутся показы —
         обычно в течение суток. Статистика обновляется каждый час.</p>
     {% endif %}
@@ -72,4 +114,40 @@
     </form>
   </article>
 </div>
+
+{% if days %}
+<div class="cols">
+  <article>
+    <h3>Путь клиента</h3>
+    <div class="funnel">
+      {% for f in funnel %}<div class="fn-step">
+        <span class="fn-name">{{ f.name }}</span><b class="num">{{ f.value }}</b>
+        {% if f.rate %}<span class="fn-rate">{{ f.rate }} <small class="muted">{{ f.rate_name }}</small></span>{% elif not forloop.first %}<span class="fn-rate muted">—</span>{% endif %}
+      </div>{% endfor %}
+    </div>
+    <p class="hint">Сколько людей дошло от показа до покупки. Переходы из показов (CTR) у хорошей поисковой рекламы — 3–10%; обращения из переходов зависят от сайта.</p>
+  </article>
+  {% if by_network %}<article>
+    <h3>Где тратится бюджет</h3>
+    <div class="split" role="img" aria-label="{% for n in by_network %}{{ n.name }} {{ n.pct }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+      {% for n in by_network %}{% if n.pct %}<i class="{{ n.key }}" style="width:{{ n.pct }}%" title="{{ n.name }}: {{ n.cost|floatformat:'0g' }} ₽ ({{ n.pct }}%)"></i>{% endif %}{% endfor %}
+    </div>
+    <ul class="split-legend">{% for n in by_network %}<li><span class="sw {{ n.key }}"></span>{{ n.name }} <b class="num">{{ n.cost|floatformat:"0g" }} ₽</b> <span class="muted">{{ n.pct }}%</span></li>{% endfor %}</ul>
+    <p class="hint">Площадки на сайтах без обращений сервис каждый день отключает сам.</p>
+  </article>{% endif %}
+</div>
+
+{% if by_group %}
+<article>
+  <h3>По услугам</h3>
+  <div class="table-wrap"><table class="by-group">
+    <thead><tr><th>Услуга</th><th>Расход</th><th class="r">Переходы</th><th class="r">Цена перехода</th><th class="r">Обращения</th></tr></thead>
+    <tbody>{% for g in by_group %}<tr>
+      <td>{{ g.name|capfirst|truncatechars:60 }}</td>
+      <td><div class="gbar"><i style="width:{{ g.bar }}%"></i><span class="num">{{ g.cost|floatformat:"0g" }} ₽</span></div></td>
+      <td class="r num">{{ g.clicks }}</td><td class="r num">{% if g.cpc %}{{ g.cpc }} ₽{% else %}—{% endif %}</td><td class="r num">{{ g.requests }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+</article>
+{% endif %}
+{% endif %}
 {% endblock %}

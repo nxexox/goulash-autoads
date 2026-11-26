@@ -1,0 +1,10 @@
+{# the owner changed what the generated queries or ads depend on: say so, recompute only on «Обновить» #}
+{% if business.stale %}
+<article class="stale-note" role="status">
+  <svg class="i"><use href="#i-alert"/></svg>
+  <div><b>Данные изменились — {% if business.stale == "queries" %}запросы и объявления{% else %}объявления{% endif %} стоит обновить.</b>
+    Пока показаны прежние. Нажмите «Обновить», когда закончите правки: {% if business.stale == "queries" %}заново подберём запросы и бюджет по услугам — 2–4 минуты{% else %}допишем объявления для новых услуг — 1–3 минуты{% endif %}. Уже готовые тексты и ваши правки сохраним.</div>
+  <form method="post" action="{% url 'business_refresh' business.pk %}">{% csrf_token %}
+    <button type="submit" class="sm"><svg class="i"><use href="#i-refresh"/></svg>Обновить</button></form>
+</article>
+{% endif %}

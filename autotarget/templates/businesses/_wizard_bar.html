@@ -1,0 +1,17 @@
+{% comment %} the wizard's bottom bar, always in view: back, save (stays on the step), history, and the one main button.
+   form_id, back_url, back_label, next_label; history: «profile» | «ads»; encoding: hx-encoding for file forms;
+   next_form: another form the main button submits (default: form_id with act=next) {% endcomment %}
+<div class="wizbar" role="toolbar" aria-label="Действия шага">
+  <div class="wizbar-in">
+    <a href="{{ back_url }}" class="btn secondary back"><span aria-hidden="true">←</span><span class="hide-m">{{ back_label|default:"Назад" }}</span></a>
+    <span class="wizbar-gap"></span>
+    {% if history %}<button type="button" class="secondary" title="Прежние версии и возврат к ним"
+        hx-get="{% url 'business_history' business.pk history %}?back={{ request.path|urlencode }}" hx-target="#history-body" hx-swap="innerHTML"
+        hx-on::after-request="document.getElementById('history').showModal()"><svg class="i"><use href="#i-clock"/></svg><span>История</span></button>{% endif %}
+    <button type="button" class="save" data-save title="Сохранить и остаться на этом шаге — ничего не пересчитывается"
+        hx-post="{{ request.path }}" hx-include="#{{ form_id }}" hx-vals='{"act": "save"}' hx-target="main" hx-select="main" hx-swap="outerHTML"
+        {% if encoding %}hx-encoding="{{ encoding }}"{% endif %}>Сохранить</button>
+    {% if next_form %}<button type="submit" class="next" form="{{ next_form }}" {% if next_disabled %}disabled title="{{ next_disabled }}"{% endif %}>{{ next_label }}</button>
+    {% else %}<button type="submit" class="next" form="{{ form_id }}" name="act" value="next">{{ next_label }} <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>{% endif %}
+  </div>
+</div>

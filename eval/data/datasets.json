@@ -1,0 +1,90 @@
+[
+  {
+    "name": "Google Ads — Data Analytics Course",
+    "url": "https://raw.githubusercontent.com/Nwachukwu-Chinenye/Google-Ads-Datasets/main/data/GoogleAds_DataAnalytics_Sales_Uncleaned.csv",
+    "description": "CSV в формате рекламного отчёта. Подходит для проверки расчёта CPA и рекомендаций по паузе объявлений или фраз. Происхождение как реальной выгрузки Google Ads не подтверждено.",
+    "schema": {
+      "format": "CSV",
+      "row": "Строка статистики с идентификатором объявления, датой, ключевой фразой, регионом и устройством.",
+      "fields": ["Ad_ID", "Campaign_Name", "Clicks", "Impressions", "Cost", "Leads", "Conversions", "Conversion Rate", "Sale_Amount", "Ad_Date", "Location", "Device", "Keyword"],
+      "missing": ["ID группы", "текст объявления", "фактический поисковый запрос", "история ставок, бюджетов и правок"]
+    },
+    "volume": {
+      "rows": 2600,
+      "columns": 13
+    },
+    "period": {
+      "start": null,
+      "end": null,
+      "description": "Ноябрь 2024 года по описанию кампании и просмотренным строкам. Точные границы не проверены."
+    }
+  },
+  {
+    "name": "Tencent KDD Cup 2012 — Track 2",
+    "url": "https://kdd.org/kdd-cup/view/kdd-cup-2012-track-2",
+    "description": "Реальные логи поисковой рекламы Tencent Soso. Подходят для моделирования CTR по запросу, объявлению и позиции.",
+    "schema": {
+      "format": "Табличные логи и отдельные словари токенов",
+      "row": "Агрегированные показы и клики для сочетания пользователя, поискового запроса, объявления и позиции.",
+      "fields": ["Click", "Impression", "DisplayURL", "AdID", "AdvertiserID", "Depth", "Position", "QueryID", "KeywordID", "TitleID", "DescriptionID", "UserID"],
+      "notes": "Запросы, ключевые фразы, заголовки и описания представлены обезличенными токенами.",
+      "missing": ["расход", "конверсии", "бюджет", "история правок"]
+    },
+    "volume": {
+      "impressions_approx": 235000000,
+      "source_url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2022/08/KDD2022_CaremaReady_0611.pdf"
+    },
+    "period": {
+      "start": null,
+      "end": null,
+      "description": "Данные опубликованы для конкурса 2012 года. Точные даты сбора и длительность периода не подтверждены."
+    }
+  },
+  {
+    "name": "Criteo Attribution Modeling for Bidding Dataset",
+    "url": "https://ailab.criteo.com/criteo-attribution-modeling-bidding-dataset/",
+    "description": "Обезличенная история реальных показов медийной рекламы. Подходит для проверки правил с учётом расходов, атрибуции и задержки конверсий. Лицензия ограничивает использование некоммерческими целями.",
+    "schema": {
+      "format": "TSV.gz",
+      "row": "Один показ рекламного баннера пользователю.",
+      "fields": ["timestamp", "uid", "campaign", "conversion", "conversion_timestamp", "conversion_id", "attribution", "click", "click_pos", "click_nb", "cost", "cpo", "time_since_last_click", "cat1–cat9"],
+      "notes": "Поля стоимости преобразованы. Время отсчитывается от первого показа.",
+      "missing": ["поисковые запросы", "тексты объявлений", "исходные ставки и бюджеты", "журнал изменений"]
+    },
+    "volume": {
+      "impressions_approx": 16500000,
+      "conversions_approx": 45000,
+      "campaigns_approx": 700,
+      "compressed_size": "623 МБ",
+      "uncompressed_size": "2,4 ГБ"
+    },
+    "period": {
+      "start": null,
+      "end": null,
+      "duration_days": 30,
+      "description": "Выборка за 30 дней реального трафика. Календарные даты не опубликованы. Для конверсии отдельно применяется окно до 30 дней после показа."
+    }
+  },
+  {
+    "name": "Paid Ads Performance Analysis — Rafael Hantoush",
+    "url": "https://rstudio-pubs-static.s3.amazonaws.com/106503_de501145c614440f945887a2f0b736ac.html",
+    "download_url": "https://drive.google.com/open?id=0ByO76VsqFyByVERGaElYMF9nVkk",
+    "description": "Обезличенный пример отчёта по платному поиску интернет-магазина. Близок к отчёту Директа по группам и ключевым фразам. Ссылка на CSV перенаправила на вход в Google, доступ к файлу не подтверждён.",
+    "schema": {
+      "format": "CSV по описанию автора",
+      "row": "Строка статистики по группе, ключевой фразе, типу соответствия, аккаунту и дате.",
+      "fields": ["name", "keyword_text", "keyword_match_type", "account", "impressions", "position", "conversions", "cost", "value_conversion", "clicks", "start_date"],
+      "notes": "Из имени группы автор выделяет город, посадочную страницу и тему ключевых фраз.",
+      "missing": ["ID и текст объявления", "история настроек и правок"]
+    },
+    "volume": {
+      "rows": null,
+      "description": "Полный объём не подтверждён. В опубликованном отчёте есть примеры строк."
+    },
+    "period": {
+      "start": null,
+      "end": null,
+      "description": "В примере есть строки от 13 августа 2014 года. Полный период неизвестен. Анализ опубликован в сентябре 2015 года."
+    }
+  }
+]

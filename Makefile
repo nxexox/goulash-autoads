@@ -2,9 +2,9 @@ VENV ?= .venv
 PY := $(VENV)/bin/python
 PYTHON312 ?= $(shell pyenv prefix 3.12.4 2>/dev/null)/bin/python3.12
 PORT ?= 8000
-SRC := autotarget tests scripts
+SRC := autotarget tests scripts simulator
 
-.PHONY: venv db migrate run worker lint fmt test check probes probes-write
+.PHONY: venv db migrate run worker lint fmt test check probes probes-write sim backtest
 
 $(PY):
 	$(PYTHON312) -m venv $(VENV)
@@ -52,3 +52,9 @@ probes-write: $(PY)  ## creates test objects in the developer account (no modera
 	$(PY) -m scripts.probes.direct_campaign_write
 	$(PY) -m scripts.probes.direct_structure
 	$(PY) -m scripts.probes.metrika_audience
+
+sim: $(PY)  ## Direct simulator on :8765 (manual clock: POST /sim/advance), docs/SIMULATOR.md
+	$(PY) -m simulator --scenario simulator/scenarios/$(or $(SCENARIO),sendonate).json --manual
+
+backtest: $(PY)  ## guard + daily loop on the simulator, BUSINESS=8 DAYS=14 BUDGET=7000 SEEDS="1 2 3"
+	$(PY) manage.py sim_backtest --business $(or $(BUSINESS),8) --days $(or $(DAYS),14) --budget $(or $(BUDGET),7000) --seeds $(or $(SEEDS),1 2 3)

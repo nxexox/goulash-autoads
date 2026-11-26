@@ -98,7 +98,7 @@ def search_queries_definition(campaign_id: int, goal_id: int | None) -> dict:
 
 def placements_definition(campaign_id: int, goal_id: int | None) -> dict:
     """Sites and apps of the ad network, last 14 days."""
-    fields = ["Placement", "Impressions", "Clicks", "Cost"]
+    fields = ["Placement", "Impressions", "Clicks", "Cost"]  # clicks and shows: the CTR rule of the daily loop
     definition = {
         "SelectionCriteria": {
             "Filter": [

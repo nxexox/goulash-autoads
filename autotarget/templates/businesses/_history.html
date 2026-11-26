@@ -1,0 +1,22 @@
+<header class="drawer-head">
+  <h3>{% if kind == "profile" %}История описания{% else %}История объявлений{% endif %}</h3>
+  <button type="button" class="ghost sm" onclick="this.closest('dialog').close()">Закрыть</button>
+</header>
+<p class="hint">Возврат не стирает историю: прежняя версия сохраняется как новая, а текущая остаётся в списке.</p>
+{% for e in entries %}
+  <div class="hist-item{% if e.current %} current{% endif %}">
+    <div class="hist-meta"><span class="chip{% if e.who == 'Вы' %} ok{% endif %}">{{ e.who }}</span>
+      <time>{{ e.when|date:"d.m.Y H:i" }}</time>{% if e.current %}<span class="chip">сейчас</span>{% endif %}</div>
+    <b>{{ e.title }}</b>
+    {% if e.details %}<ul>{% for d in e.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+    {% if not e.current %}
+      <form method="post" action="{% url 'business_history_restore' business.pk kind e.id %}"
+            data-confirm-title="Вернуть эту версию?" data-confirm="Она станет текущей и сохранится как новая версия. Прежние версии останутся в истории.">
+        {% csrf_token %}<input type="hidden" name="back" value="{{ back }}">
+        <button type="submit" class="secondary sm">Вернуть эту версию</button>
+      </form>
+    {% endif %}
+  </div>
+{% empty %}
+  <p class="muted">Пока здесь пусто: версии появятся, когда сервис что-то составит или вы что-то измените.</p>
+{% endfor %}

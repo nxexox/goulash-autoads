@@ -8,9 +8,10 @@ import math
 import re
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from decimal import Decimal
+from functools import cache, lru_cache
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +29,7 @@ MAX_CANDIDATES = 800  # most frequent tails after the prefilter; keeps the judge
 JUDGE_BATCH = 100
 JUDGE_PARALLEL = 4  # batches in flight; Flash answers a batch in ~25 s
 MIN_COUNT = 10  # monthly shows; rarer tails are covered by broader phrases and autotargeting
+MIN_LEARN_CLICKS = 30  # per period: fewer clicks than this and the strategy has nothing to learn from
 MIN_GROUP_CLICKS = 10  # monthly; a group with fewer clicks never gathers enough data to learn from
 MAX_WORDS = 7  # Direct limit for a keyword
 FORECAST_PHRASES = 100  # Live 4 limit
@@ -295,16 +297,27 @@ def negative_words(
     the business's own services (held-out: 6.4% → 0.9% good queries killed, docs/EVAL.md)."""
     own = set()
     for text in services_of(profile or {}) + [((profile or {}).get("activity") or {}).get("text", "")]:
-        own |= {_stem(w) for w in words_of(text or "")}
-    good_stems = {_stem(w) for j in judged if j.label != "irrelevant" for w in words_of(j.phrase)}
+        own |= {_stem(w) for w in words_of(text or "")} | {_lemma(w) for w in words_of(text or "")}
+    good_words = [w for j in judged if j.label != "irrelevant" for w in words_of(j.phrase)]
+    # the crude stem alone missed «стрим» against «стрима» (стр / стри) and the daily loop blocked the business's
+    # main queries in the simulator; Direct excludes every form, so the lemma protects too
+    good_stems = {_stem(w) for w in good_words} | {_lemma(w) for w in good_words}
     phrases: dict[str, set] = defaultdict(set)
     waste: Counter[str] = Counter()
     for j in judged:
         if j.label != "irrelevant" or j.reason == "редкий запрос":
             continue
         for w in words_of(j.phrase):
-            stem = _stem(w)
-            if stem in good_stems or stem in own or w in NEVER_NEGATIVE or len(w) < 3 or w.isdigit():
+            stem, lemma = _stem(w), _lemma(w)
+            if (
+                stem in good_stems
+                or stem in own
+                or lemma in good_stems
+                or lemma in own
+                or w in NEVER_NEGATIVE
+                or len(w) < 3
+                or w.isdigit()
+            ):
                 continue
             phrases[w].add(j.phrase)
             waste[w] += j.count
@@ -329,10 +342,11 @@ def explain_negatives(words: list[str], judged: list[Judged], examples: int = 2)
 def groups(judged: list[Judged], negatives: list[str]) -> dict[str, list[Judged]]:
     """Relevant phrases by service. A phrase containing a negative word (any form) is dropped: Direct would
     never show it and rejects such a keyword together with the negative word."""
-    blocked = {_stem(w) for w in negatives}
+    blocked = {_stem(w) for w in negatives} | {_lemma(w) for w in negatives}
     by_service: dict[str, list[Judged]] = defaultdict(list)
     for j in judged:
-        if j.label == "relevant" and j.service and not {_stem(w) for w in words_of(j.phrase)} & blocked:
+        forms = {_stem(w) for w in words_of(j.phrase)} | {_lemma(w) for w in words_of(j.phrase)}
+        if j.label == "relevant" and j.service and not forms & blocked:
             by_service[j.service].append(j)
     return {s: sorted(items, key=lambda j: -j.count) for s, items in by_service.items()}
 
@@ -351,27 +365,37 @@ class Selection:
     selected: list[str]
     reserve: dict[str, str]  # service -> why it is not advertised
     recommended: Decimal  # budget that covers every viable group for the period
+    allocation: dict[str, Decimal] = field(default_factory=dict)  # selected service -> its share of the budget
+    clicks: dict[str, int] = field(default_factory=dict)  # selected service -> clicks that share buys
 
 
 def select(forecasts: list[GroupForecast], budget: Decimal, days: int, excluded: set[str] = frozenset()) -> Selection:
     """Groups with the cheapest clicks first while the budget covers them. A group that would get less than a
-    third of its demand, or has too few clicks to learn from, stays in reserve with the reason."""
+    third of its demand, or has too few clicks to learn from, stays in reserve with the reason. The best viable
+    group is always taken, however small the budget: the owner's limit is the owner's choice, an empty campaign
+    is not (the screen says how few clicks it buys). Each selected group gets its share of the budget, the shares
+    sum to at most the budget."""
     scale = Decimal(days) / Decimal(30)
+    ranked = sorted(forecasts, key=lambda g: -g.clicks_per_ruble)
     selected, reserve, left, recommended = [], {}, budget, Decimal(0)
-    for g in sorted(forecasts, key=lambda g: -g.clicks_per_ruble):
+    allocation, clicks = {}, {}
+    for g in ranked:
         need = g.budget * scale
         if g.service in excluded:
             reserve[g.service] = "выключено вами"
         elif g.clicks < MIN_GROUP_CLICKS:
             reserve[g.service] = "мало запросов"
-        elif left >= need / 3:
+        elif left >= need / 3 or not selected:
             selected.append(g.service)
+            reserve.pop(g.service, None)
+            allocation[g.service] = min(left, need).quantize(Decimal("1"))
+            clicks[g.service] = int(float(allocation[g.service]) * g.clicks_per_ruble)
             left -= min(left, need)
             recommended += need
         else:
             reserve[g.service] = "не хватает бюджета"
             recommended += need
-    return Selection(selected, reserve, recommended.quantize(Decimal("1"), rounding="ROUND_UP"))
+    return Selection(selected, reserve, recommended.quantize(Decimal("1"), rounding="ROUND_UP"), allocation, clicks)
 
 
 def normalize(phrase: str) -> str:
@@ -386,6 +410,19 @@ def round_budget(value: Decimal) -> Decimal:
     """Budget suggestions in round numbers people choose: 1 000 ₽ steps up to 50 000, then 5 000."""
     step = 1000 if value <= 50_000 else 5000
     return Decimal(math.ceil(float(value) / step) * step)
+
+
+@cache
+def _morph():
+    import pymorphy3
+
+    return pymorphy3.MorphAnalyzer()
+
+
+@lru_cache(maxsize=50_000)
+def _lemma(word: str) -> str:
+    """The dictionary form, «=» marks it so it never equals a crude stem by accident."""
+    return "=" + _morph().parse(word.lower().replace("ё", "е"))[0].normal_form.replace("ё", "е")
 
 
 def _stem(word: str) -> str:

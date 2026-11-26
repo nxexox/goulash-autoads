@@ -1,0 +1,23 @@
+{"site": "fitnesshouse", "note": "Сеть (72 клуба, 15 городов); описан Санкт-Петербург — город по умолчанию. На сайте нет ни цен абонементов, ни адресов клубов СПб в обойдённых страницах (цены только через звонок/pro.fitnesshouse.ru); состав абонемента взят со страницы акций Казани, он общий для сети.", "facts": [
+  {"cat": "activity", "quote": "Абонемент в фитнес-клуб с бассейном | Фитнес Хаус всё включено тренажерный зал, бассейн, групповые занятия фитнесом в Санкт-Петербурге", "on_crawl": true},
+  {"cat": "service", "quote": "Водный комплекс", "on_crawl": true},
+  {"cat": "service", "quote": "СПА-зона", "on_crawl": true},
+  {"cat": "service", "quote": "Групповые программы", "on_crawl": true},
+  {"cat": "service", "quote": "Тренажерный зал", "on_crawl": true},
+  {"cat": "service", "quote": "Услуги персонального тренера", "on_crawl": true},
+  {"cat": "service", "quote": "Секции для детей", "on_crawl": true},
+  {"cat": "service", "quote": "Мастер-классы", "on_crawl": true},
+  {"cat": "city", "quote": "Санкт-Петербург » Расписание занятий", "on_crawl": true},
+  {"cat": "address", "quote": "Крестовский", "on_crawl": false},
+  {"cat": "address", "quote": "Бульвар Новаторов", "on_crawl": false},
+  {"cat": "hours", "quote": "c 7.00 до 00.00", "on_crawl": false},
+  {"cat": "contact", "quote": "Запись на экскурсию", "on_crawl": true},
+  {"cat": "contact", "quote": "Заказать обратный звонок, чтобы узнать стоимость абонемента", "on_crawl": false},
+  {"cat": "contact", "quote": "Купить сейчас", "on_crawl": true},
+  {"cat": "area", "quote": "В Санкт-Петербурге появляются два новых фитнес-клуба Fitness House в ТЦ \"Охта Молл\" и на улице Салова", "on_crawl": true},
+  {"cat": "advantage", "quote": "Оформить подписку с первоначальным платежом 1 рубль можно через менеджера коммерческого отдела клуба", "on_crawl": true},
+  {"cat": "advantage", "quote": "Стартовый пакет тренировок", "on_crawl": true},
+  {"cat": "advantage", "quote": "30 июня 2007 г. открывается первый Fitness House на Стрелке Васильевского острова", "on_crawl": true},
+  {"cat": "advantage", "quote": "По результатам премии «Рейтинг брендов Петербурга»", "on_crawl": true},
+  {"cat": "advantage", "quote": "72 клуба федеральной сети", "on_crawl": false}
+]}

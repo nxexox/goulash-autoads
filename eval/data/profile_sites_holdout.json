@@ -1,0 +1,13 @@
+[
+ {"id": "doctorvet", "url": "https://doctorvet.ru/", "kind": "local"},
+ {"id": "welcomevet", "url": "https://welcomevet.ru/", "kind": "local"},
+ {"id": "laluna-ufa", "url": "https://laluna-ufa.ru/", "kind": "local"},
+ {"id": "perchini", "url": "https://perchini.ru/", "kind": "local"},
+ {"id": "formulaokna", "url": "https://formulaokna.ru/", "kind": "local"},
+ {"id": "js-service", "url": "https://js-service.ru/", "kind": "local"},
+ {"id": "dulito", "url": "https://dulito.ru/", "kind": "local"},
+ {"id": "adini", "url": "https://adini.ru/", "kind": "local"},
+ {"id": "gazelkin", "url": "https://gazelkin.ru/", "kind": "local"},
+ {"id": "topgun", "url": "https://топган.рф/", "kind": "local"},
+ {"id": "ruclima", "url": "https://ruclima.ru/", "kind": "shop"}
+]

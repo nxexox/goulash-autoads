@@ -43,7 +43,7 @@ def test_seeds_are_normalized_deduplicated_and_tied_to_services():
 
 
 class FakeWordstat:
-    def __init__(self):
+    def __init__(self, *_args, **_kwargs):
         self.calls = []
 
     def top_requests(self, phrase, regions):
@@ -264,3 +264,23 @@ def test_judge_keeps_the_reason_class_and_negative_words_explain_themselves():
     details = sm.explain_negatives(["секс"], judged + [Judged("секс видео", 500, "irrelevant", None, "", "adult")])
     assert details["секс"] == ("adult", ["секс видео", "маникюр секс"])
     assert "c" in sm.Verdict.model_json_schema()["required"]  # AI Studio rejects optional fields
+
+
+def test_a_small_budget_still_takes_the_best_group_and_splits_the_budget():
+    selection = sm.select(forecasts(), Decimal("1500"), 30)
+    assert selection.selected == ["Маникюр"] and selection.allocation == {"Маникюр": Decimal("1500")}
+    assert 0 < selection.clicks["Маникюр"] < 1500
+    big = sm.select(forecasts(), Decimal("100000"), 30)
+    assert sum(big.allocation.values()) <= Decimal("100000") and set(big.allocation) == set(big.selected)
+
+
+def test_negative_words_protect_kept_words_by_lemma_too():
+    """Found by the simulator: the crude stem gave «стр» for «стрим» and «стри» for «стрима», so the daily loop
+    made «стрим» a negative word and Direct cut every «донаты для стрима»."""
+    judged = [
+        Judged("донаты для стрима", 1, "relevant", "kept"),
+        Judged("стрим игра", 5, "irrelevant", None),
+        Judged("стрим фото", 5, "irrelevant", None),
+    ]
+    negatives = sm.negative_words(judged, min_count=1, min_phrases=1)
+    assert "стрим" not in negatives and "игра" in negatives

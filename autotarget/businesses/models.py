@@ -20,17 +20,23 @@ class Business(models.Model):
     )
 
     class Mode(models.TextChoices):
-        AUTO = "auto", "Быстрый"
+        AUTO = "auto", "Простой"
         EXPERT = "expert", "Эксперт"
 
     site_url = models.URLField()
     name = models.CharField(max_length=255, blank=True)
-    mode = models.CharField(max_length=8, choices=Mode, default=Mode.EXPERT)
+    mode = models.CharField(max_length=8, choices=Mode, default=Mode.AUTO)
     brief = models.JSONField(
         default=dict, blank=True, help_text="Quick mode answers: city, budget, result; the service chooses the rest"
     )
     stage = models.CharField(max_length=16, choices=Stage, default=Stage.COLLECTING)
     is_demo = models.BooleanField(default=False, help_text="Statistics are demo data and marked so in the UI")
+    stale = models.CharField(
+        max_length=8,
+        blank=True,
+        choices=[("queries", "Запросы и объявления"), ("ads", "Объявления")],
+        help_text="The owner changed what the generated queries/ads depend on; nothing is recomputed until «Обновить»",
+    )
     ad_settings = models.JSONField(
         default=dict, blank=True, help_text="Owner's choices: regions, placements, schedule, goal, budget, period"
     )
@@ -51,6 +57,7 @@ class Profile(models.Model):
     version = models.PositiveIntegerField()
     data = models.JSONField()
     edited_by_user = models.BooleanField(default=False)
+    restored_from = models.PositiveIntegerField(null=True, blank=True, help_text="Version this one was rolled back to")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

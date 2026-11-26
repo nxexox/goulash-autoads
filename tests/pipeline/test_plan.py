@@ -68,3 +68,20 @@ def test_summary_is_plain_language(business):
 )
 def test_plural(n, expected):
     assert plan.plural(n, "услугу", "услуги", "услуг") == expected
+
+
+def test_the_main_directory_point_goes_with_the_ads(business):
+    from autotarget.businesses.models import Profile
+    from autotarget.engine import payloads
+
+    points = [
+        {"id": 2, "name": "Небо", "address": "Ереванская улица, 24", "checked": False, "main": False},
+        {"id": 1, "name": "Небо", "address": "улица Кузнецова, 2Б", "checked": True, "main": True},
+    ]
+    Profile.objects.create(business=business, version=1, data={"organizations": points})
+    p = plan.build(business)
+    assert p["organization"] == {"id": 1, "name": "Небо", "address": "улица Кузнецова, 2Б"}
+    assert plan.summary(p)[-1] == "Под объявлениями покажем вашу карточку из Яндекс Карт: Небо, улица Кузнецова, 2Б."
+    ad = payloads.ad(p["groups"][0], 10, None, [], [], p["organization"]["id"])
+    assert ad["ResponsiveAd"]["BusinessId"] == 1
+    assert "BusinessId" not in payloads.ad(p["groups"][0], 10, None, [], [])["ResponsiveAd"]

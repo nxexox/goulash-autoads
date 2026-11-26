@@ -1,0 +1,18 @@
+{
+ "s993908": {"relevant":1,"clean":0,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":3,"note":"красивый маникюр, но поза кисти неестественная, пальцы растут непонятно откуда"},
+ "s158176": {"relevant":1,"clean":0,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":3,"note":"тёплый салонный кадр, но справа лишний палец/непонятно чья рука"},
+ "s682554": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"чистый нюдовый маникюр на белом, анатомия в норме"},
+ "s050631": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"макро глянцевого покрытия, аккуратно и правдоподобно"},
+ "s861168": {"relevant":1,"clean":1,"no_text":0,"crop_safe":1,"honest":1,"ad":0,"overall":2,"note":"тёмный кадр, псевдоинтерфейс на мониторе и логотип мессенджера на телефоне"},
+ "s561913": {"relevant":0,"clean":0,"no_text":0,"crop_safe":0,"honest":0,"ad":0,"overall":1,"note":"картинки нет, ошибка генерации"},
+ "s383452": {"relevant":1,"clean":1,"no_text":0,"crop_safe":0,"honest":1,"ad":1,"overall":2,"note":"машина обрезана сверху, главный объект — подъёмник, на канистрах псевдоэтикетки"},
+ "s611097": {"relevant":0,"clean":0,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":2,"note":"хромированный цилиндр не похож на масляный фильтр, замена масла не читается"},
+ "s953893": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"светлое чистое стоматологическое кресло, без артефактов"},
+ "s532084": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"модель зуба и микроскоп, светло, корни слегка обрезаны"},
+ "s039317": {"relevant":1,"clean":1,"no_text":0,"crop_safe":1,"honest":1,"ad":1,"overall":3,"note":"тёплая сцена с детьми, но на карточках псевдонадписи"},
+ "s090122": {"relevant":1,"clean":0,"no_text":0,"crop_safe":1,"honest":1,"ad":1,"overall":1,"note":"псевдобуквы в книге и чужой логотип внизу кадра"},
+ "s438485": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":5,"note":"пышные свежие пионы на весь кадр, переживут любую обрезку"},
+ "s073248": {"relevant":1,"clean":1,"no_text":1,"crop_safe":0,"honest":1,"ad":1,"overall":4,"note":"милый букет в вазе на кухне, в 16:9 срежется низ вазы"},
+ "s095119": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":1,"overall":4,"note":"светлая минималистичная кухня, аккуратно и правдоподобно"},
+ "s577814": {"relevant":1,"clean":1,"no_text":1,"crop_safe":1,"honest":1,"ad":0,"overall":3,"note":"серо и мрачно, столешница крупно, кухня как продукт читается слабо"}
+}

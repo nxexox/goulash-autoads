@@ -58,7 +58,7 @@ def test_daily_loop_applies_negatives_keywords_and_site_exclusions(business, pla
     business.save()
     GROUP[0] = str(business.platform_objects.get(kind="ad_group", local_key="group-1").platform_id)
     monkeypatch.setattr(tasks, "ReportsClient", FakeReports)
-    monkeypatch.setattr(clients, "llm_client", FakeLlm)
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: FakeLlm())
     from autotarget.businesses.models import Profile
 
     Profile.objects.create(business=business, version=1, data={"name": "НЕБО", "services": [{"name": "маникюр"}]})
@@ -72,6 +72,6 @@ def test_daily_loop_applies_negatives_keywords_and_site_exclusions(business, pla
     assert any(k["Keyword"] == "маникюр рядом недорого" for k in direct.added("keywords"))
     assert NegativeKeyword.objects.filter(phrase="руками", source="loop").exists()
     codes = set(ChangeLog.objects.filter(actor="system").values_list("reason_code", flat=True))
-    assert codes == {"loop_negatives", "loop_sites", "loop_keywords"}
+    assert codes == {"loop_negatives_v2", "loop_sites_v2", "loop_keywords", "loop_review"}
 
     assert tasks.daily_loop(business).negatives == []  # the next day the same queries are not judged again

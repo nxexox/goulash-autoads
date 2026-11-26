@@ -1,0 +1,22 @@
+{"site": "formulaokna", "note": "Адреса, часов работы и цен на сайте нет; акции датированы 2020 годом.", "facts": [
+  {"cat": "activity", "quote": "Производственная компания «Формула окна»", "on_crawl": true},
+  {"cat": "service", "quote": "Окна ПВХ, деревянные окна, алюминиевые конструкции", "on_crawl": true},
+  {"cat": "service", "quote": "Остекление балконов и лоджий", "on_crawl": true},
+  {"cat": "service", "quote": "Утепление и отделка балконов", "on_crawl": true},
+  {"cat": "service", "quote": "Двери ПВХ, деревянные двери", "on_crawl": true},
+  {"cat": "service", "quote": "Входные алюминиевые двери", "on_crawl": true},
+  {"cat": "service", "quote": "HS-порталы, PSK-порталы", "on_crawl": true},
+  {"cat": "service", "quote": "Многокамерный профиль Kaleva Profi (класс А)", "on_crawl": true},
+  {"cat": "service", "quote": "Система откосов замкнутого цикла Qunell без пены и герметиков", "on_crawl": true},
+  {"cat": "city", "quote": "Изготовление, установка и продажа пластиковых окон в Москве и МО", "on_crawl": false},
+  {"cat": "contact", "quote": "Вызов замерщика", "on_crawl": true},
+  {"cat": "contact", "quote": "Заказать обратный звонок", "on_crawl": true},
+  {"cat": "contact", "quote": "Email: info@formulaokna.ru", "on_crawl": true},
+  {"cat": "area", "quote": "доставка светопрозрачных конструкций по Москве и Московской области", "on_crawl": true},
+  {"cat": "advantage", "quote": "0 рублей за услуги мастера-замерщика при заключении договора в день визита", "on_crawl": true},
+  {"cat": "advantage", "quote": "Получите несгораемую скидку на второй и последующие заказы", "on_crawl": true},
+  {"cat": "advantage", "quote": "В каждое окно устанавливаем теплую дистанционную рамку бесплатно", "on_crawl": true},
+  {"cat": "advantage", "quote": "компетенции, приобретенные за 15-летний срок работы в индустрии", "on_crawl": true},
+  {"cat": "advantage", "quote": "Сделать заказ у официального партнера Veka и Kaleva", "on_crawl": true},
+  {"cat": "advantage", "quote": "Стоимость доставки включена в смету проекта.", "on_crawl": true}
+]}

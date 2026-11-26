@@ -40,12 +40,17 @@ def test_stops_when_next_hour_could_reach_the_limit(business):
 
 
 def test_fast_spending_today_raises_the_margin(business):
-    spend(business, 25, "360")  # 30 ₽/hour today
+    spend(business, 25, "300")  # 25 ₽/hour today
     verdict = guard.check(business, NOW)
-    assert verdict.next_hour_max == Decimal(60)
-    assert guard.check(business, NOW).must_stop is False
-    spend(business, 24, "90")
-    assert guard.check(business, NOW).must_stop  # 450 + 60 ≥ 500
+    assert verdict.next_hour_max == Decimal(125)  # × (2 + 3 hours the reports lag behind)
+    assert verdict.must_stop is False
+    spend(business, 24, "80")
+    assert guard.check(business, NOW).must_stop  # 380 + 125 ≥ 500
+
+
+def test_recent_rate_counts_a_busy_afternoon(business):
+    spend(business, 25, "60")  # 5 ₽/hour on average since midnight, but 30 ₽/hour lately
+    assert guard.check(business, NOW, recent_rate=Decimal(30)).next_hour_max == Decimal(150)
 
 
 def test_lowering_the_budget_below_spent_stops_at_once(business):

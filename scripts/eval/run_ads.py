@@ -49,6 +49,22 @@ profiles = {b["id"]: b["profile"] for b in businesses()}
 
 
 def run(t: dict) -> dict:
+    try:
+        return _run(t)
+    except Exception as exc:  # one broken task must not lose the whole paid run
+        return {
+            "task": t["task"],
+            "titles": [],
+            "texts": [],
+            "score": 0,
+            "rules_ok": False,
+            "calls": 0,
+            "cost": 0.0,
+            "error": repr(exc)[:300],
+        }
+
+
+def _run(t: dict) -> dict:
     profile = profiles[t["business"]]
     if variant:
         r = variant.write(t, profile, llm, args.writer, args.judge)
@@ -57,6 +73,7 @@ def run(t: dict) -> dict:
     usages = r.usage
     # writer and judge calls alternate in write_ad; price each by its model
     price = sum(cost(args.writer if i % 2 == 0 else args.judge, u) for i, u in enumerate(usages))
+    price = getattr(r, "cost_rub", price)  # variants that price every call by its model
     return {
         "task": t["task"],
         "titles": r.titles,

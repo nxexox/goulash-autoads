@@ -38,3 +38,9 @@ def ok(payload: dict | None = None, *, status: int = 200, headers: dict | None =
     if text is not None:
         return httpx.Response(status, text=text, headers=headers)
     return httpx.Response(status, json=payload or {}, headers=headers)
+
+
+@pytest.fixture(autouse=True)
+def no_paid_pictures(settings):
+    """Image generation is on by default in the service; tests that need it turn it on themselves."""
+    settings.IMAGES_PER_GROUP = 0

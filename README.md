@@ -6,6 +6,17 @@
 Статус: каркас сервиса (модели, клиенты API, воркер, мастер-заглушка). Шаги конвейера — следующими итерациями.
 Архитектура и решения — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Документация для передачи
+
+- [docs/DEPLOY.md](docs/DEPLOY.md) — развёртывание на своём сервере, `.env`, OAuth-приложение, AI Studio, обновление,
+  бэкап и восстановление, замена ключей
+- [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — внешние сервисы, тарифы и квоты, Python-пакеты и лицензии, фронтенд, образы
+- [docs/MODELS_AND_PROMPTS.md](docs/MODELS_AND_PROMPTS.md) — модели и промпты по шагам, какие данные уходят в LLM,
+  как их поменять
+- [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — известные ограничения
+- [docs/TESTING.md](docs/TESTING.md) — автотесты, демо-данные, сценарий приёмки, замеры качества
+- [docs/EVAL.md](docs/EVAL.md) — замеры качества, [docs/MARKING.md](docs/MARKING.md) — маркировка рекламы
+
 ## Быстрый старт (локально)
 
 ```

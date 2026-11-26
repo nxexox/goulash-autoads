@@ -1,0 +1,96 @@
+{
+ "site": "fitnesshouse",
+ "facts": [
+  {
+   "cat": "activity",
+   "quote": "Абонемент в фитнес-клуб с бассейном",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "тренажерный зал, бассейн, групповые занятия фитнесом в Санкт-Петербурге",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Водный комплекс",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "СПА-зона",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Групповые программы",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Услуги персонального тренера",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Секции для детей",
+   "on_crawl": true
+  },
+  {
+   "cat": "city",
+   "quote": "Санкт-Петербург » Расписание занятий",
+   "on_crawl": true
+  },
+  {
+   "cat": "address",
+   "quote": "ул. Генерала Кныша, д. 2 А",
+   "on_crawl": false
+  },
+  {
+   "cat": "address",
+   "quote": "ул. Главная, 60",
+   "on_crawl": false
+  },
+  {
+   "cat": "address",
+   "quote": "г. Кудрово, Европейский пр. 21, стр.1, лит.В",
+   "on_crawl": false
+  },
+  {
+   "cat": "hours",
+   "quote": "пн-пт 07:00-23:00",
+   "on_crawl": false
+  },
+  {
+   "cat": "contact",
+   "quote": "Запись на экскурсию",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "Заявка отправлена в клуб!Ваш менеджер перезвонит в ближайшее время",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "https://t.me/FHclub",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Стартовый пакет тренировок",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "открывается первый Fitness House на Стрелке Васильевского острова",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "В 54 клубах полностью обновлен дизайн",
+   "on_crawl": true
+  }
+ ],
+ "note": "Сеть; на обходе нет адресов, часов и цен клубов СПб (цены не публикуются, «узнать стоимость в мессенджерах»). Адреса и часы взяты со страницы club.html."
+}

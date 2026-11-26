@@ -1,0 +1,23 @@
+{"site": "rostov-cveti", "facts": [
+  {"cat": "activity", "quote": "Свежие букеты с доставкой 24/7 — порадуйте близких прямо сейчас", "on_crawl": true},
+  {"cat": "service", "quote": "25 роз 5 900 ₽", "on_crawl": false},
+  {"cat": "service", "quote": "11 белых роз 2 950 ₽", "on_crawl": false},
+  {"cat": "service", "quote": "Букет из 15 роз 50 см 3 900 ₽", "on_crawl": false},
+  {"cat": "service", "quote": "Букет из 9 шарообразных хризантем 5 800 ₽", "on_crawl": false},
+  {"cat": "service", "quote": "101 роза", "on_crawl": false},
+  {"cat": "service", "quote": "В шляпной коробке", "on_crawl": false},
+  {"cat": "service", "quote": "Ночная доставка", "on_crawl": true},
+  {"cat": "address", "quote": "Ростов-на-Дону: ул. Береговая, 7", "on_crawl": true},
+  {"cat": "hours", "quote": "Круглосуточно", "on_crawl": true},
+  {"cat": "contact", "quote": "Позвоните или напишите — поможем выбрать букет и оформить доставку", "on_crawl": true},
+  {"cat": "contact", "quote": "Оформляем заказы для организаций с полным комплектом закрывающих документов", "on_crawl": true},
+  {"cat": "area", "quote": "При заказе от 4 000 ₽ — бесплатно по центру города. В другие районы — от 350 ₽", "on_crawl": true},
+  {"cat": "area", "quote": "Доставка по районам и пригородам в Ростове-на-Дону", "on_crawl": true},
+  {"cat": "area", "quote": "От 45 минут после подтверждения заказа", "on_crawl": true},
+  {"cat": "advantage", "quote": "Фото букета перед отправкой — вы одобряете или просите переделать", "on_crawl": true},
+  {"cat": "advantage", "quote": "Бесплатная замена букета, если он не соответствует ожиданиям", "on_crawl": true},
+  {"cat": "advantage", "quote": "Компенсация при задержке доставки сверх согласованного времени", "on_crawl": true},
+  {"cat": "advantage", "quote": "4.9 на Яндекс.Картах", "on_crawl": true},
+  {"cat": "advantage", "quote": "500 ₽ — доставка с 23:00 до 06:00.", "on_crawl": true},
+  {"cat": "advantage", "quote": "По СБП, картой или наличными курьеру", "on_crawl": true}
+]}

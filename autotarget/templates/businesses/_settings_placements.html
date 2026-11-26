@@ -1,0 +1,11 @@
+  <fieldset>
+    {% include "_legend.html" with icon="globe" title="Где показывать" tip="Поиск — люди уже ищут услугу, это самые горячие клиенты. Сайты и приложения — объявление с фото напоминает о вас: дешевле, но клиенты холоднее. Карты — для тех, кто рядом. Сайты, где деньги уходят без обращений, мы отключаем каждый день." %}
+    <label><input type="checkbox" checked disabled> В поиске Яндекса — тем, кто прямо сейчас ищет ваши услуги</label>
+    <label><input type="checkbox" name="network" {% if settings.placements.network %}checked{% endif %}>
+      На сайтах и в приложениях — с фото, чтобы о вас вспомнили</label>
+    {% include "_why.html" with w=why.network %}
+    <label><input type="checkbox" name="maps" {% if settings.placements.maps %}checked{% endif %}>
+      На Яндекс Картах — людям рядом с вами</label>
+    {% include "_why.html" with w=why.maps %}
+    <p class="hint">Яндекс сам распределит деньги между этими местами туда, где обращения дешевле.</p>
+  </fieldset>

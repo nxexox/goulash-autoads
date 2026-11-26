@@ -1,0 +1,25 @@
+{% load wizard %}
+{% if forecast %}
+<article class="forecast" id="forecast">
+  <div class="block-head"><h3>Чего ждать от рекламы</h3><span class="muted">за {{ forecast.days|plural:"день,дня,дней" }}, при бюджете {{ forecast.budget|floatformat:"0g" }} ₽</span></div>
+  <div class="kpis even">
+    <article class="kpi"><div class="l">Показы в поиске</div><div class="v num">≈ {{ forecast.shows|floatformat:"0g" }}</div><div class="d">наша оценка по прогнозу Яндекса</div></article>
+    <article class="kpi"><div class="l">Переходы на сайт</div><div class="v num">{{ forecast.clicks.0|floatformat:"0g" }}–{{ forecast.clicks.1|floatformat:"0g" }}</div><div class="d">≈ {{ forecast.per_day.0 }}–{{ forecast.per_day.1 }} в день · наша оценка; Яндекс даёт {{ forecast.yandex_clicks.0|floatformat:"0g" }}–{{ forecast.yandex_clicks.1|floatformat:"0g" }}</div></article>
+    <article class="kpi"><div class="l">Цена перехода</div><div class="v num">{{ forecast.click_price.0|floatformat:"0g" }}–{{ forecast.click_price.1|floatformat:"0g" }} ₽</div><div class="d">наша оценка; по прогнозу Яндекса до {{ forecast.yandex_click_price.1|floatformat:"0g" }} ₽</div></article>
+    <article class="kpi"><div class="l">Обращения</div><div class="v num">{{ forecast.requests.0 }}–{{ forecast.requests.1 }}</div><div class="d">{% if forecast.request_price %}≈ {{ forecast.request_price.0|floatformat:"0g" }}–{{ forecast.request_price.1|floatformat:"0g" }} ₽ за обращение · {% endif %}наша оценка</div></article>
+  </div>
+  {% for note in forecast.notes %}<div class="note-warn"><svg class="i"><use href="#i-alert"/></svg><div>{{ note }}</div></div>{% endfor %}
+  <details><summary>Откуда эти цифры и почему такой бюджет</summary>
+    <ul class="why-list">
+      <li><b>Откуда переходы и цена.</b> Яндекс прогнозирует спрос и цену по вашим запросам и региону, но цену считает по входу
+        в рекламный блок при ручных ставках — это верхняя граница. Автостратегия, которую мы включаем, платит за переход меньше:
+        мы закладываем 45–70% от цены прогноза. Это наша оценка: после первых 1–2 недель пересчитаем по вашей реальной статистике.</li>
+      <li><b>Обращения — наша оценка</b>, не Яндекса: обычно 2–6% посетителей сайта услуг оставляют заявку или звонят. Точную долю для вашего сайта покажет Яндекс Метрика через 1–2 недели рекламы, и цифры станут вашими.</li>
+      <li><b>Почему такой бюджет.</b> Делим его между {{ forecast.services }} из {{ forecast.services_total|plural:"услуги,услуг,услуг" }} с самым дешёвым переходом, чтобы каждая набрала достаточно переходов для обучения Яндекса.
+        Меньше ≈ {{ forecast.learn_budget|floatformat:"0g" }} ₽ — Яндексу не хватит данных, чтобы научиться приводить клиентов.
+        Показываться вообще по всем запросам всех услуг стоило бы ≈ {{ forecast.recommended|floatformat:"0g" }} ₽ — это потолок спроса, а не рекомендация.</li>
+      {% if forecast.network %}<li><b>Сайты и приложения</b> Яндекс заранее не прогнозирует: они дадут показы и переходы сверх этих цифр — обычно дешевле, но заявок с них меньше. Площадки, которые тратят деньги впустую, мы отключаем каждый день.</li>{% endif %}
+      <li>Больше {{ forecast.budget|floatformat:"0g" }} ₽ не потратим ни при каких условиях: лимит стоит и в Яндекс Директе, и в нашей проверке каждый час.</li>
+    </ul></details>
+</article>
+{% endif %}

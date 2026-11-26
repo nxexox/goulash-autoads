@@ -34,6 +34,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves /static/ under gunicorn, no separate web server needed
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -57,6 +58,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "autotarget.accounts.context_processors.reconnect",
                 "autotarget.accounts.context_processors.accounts_menu",
+                "autotarget.core.context_processors.asset_version",
             ]
         },
     }
@@ -73,7 +75,13 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+MEDIA_URL = "/media/"  # photos the owners upload for ads; served by Django (small, public: they go to ads anyway)
+MEDIA_ROOT = Path(env.str("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 STATICFILES_DIRS = [BASE_DIR / "autotarget" / "static"]
 
 LOGGING = {
@@ -100,6 +108,18 @@ AI_STUDIO_FOLDER_ID = env.str("AI_STUDIO_FOLDER_ID", default="")
 LLM_BASE_URL = env.str("LLM_BASE_URL", default="https://ai.api.cloud.yandex.net/v1")
 LLM_MODEL_FAST = env.str("LLM_MODEL_FAST", default="aliceai-llm-flash")
 LLM_MODEL_SMART = env.str("LLM_MODEL_SMART", default="yandexgpt-5.1")
+# the business profile: Qwen covered 73% of the key site facts against 61% for Pro, 3x cheaper (eval/runs/profile_blind)
+LLM_MODEL_PROFILE = env.str("LLM_MODEL_PROFILE", default="qwen3.6-35b-a3b")
+PROFILE_GAPFILL = env.bool("PROFILE_GAPFILL", default=True)  # second profile pass «what is missing»: docs/EVAL.md §6.2
+# ads «v12» (docs/EVAL.md §5.3): Pro writes the ad and rewrites marked lines, Qwen checks facts and language
+LLM_MODEL_ADS = env.str("LLM_MODEL_ADS", default="yandexgpt-5.1")
+LLM_MODEL_ADS_FALLBACK = env.str("LLM_MODEL_ADS_FALLBACK", default="qwen3.6-35b-a3b")  # when Pro gave nothing usable
+LLM_MODEL_AD_CHECK = env.str("LLM_MODEL_AD_CHECK", default="qwen3.6-35b-a3b")
+LLM_MODEL_IMAGE_SCENE = env.str("LLM_MODEL_IMAGE_SCENE", default="qwen3.6-35b-a3b")  # describes the picture
+LLM_MODEL_IMAGE = env.str("LLM_MODEL_IMAGE", default="aliceai-image-art-3.0")  # draws it, 2.23 ₽ a picture
+IMAGES_PER_GROUP = env.int("IMAGES_PER_GROUP", default=1)  # drawn for a group with no photos; 0 — off
+SPEND_LOG = env.bool("SPEND_LOG", default=True)  # every paid AI Studio call into Spend (the «Расходы» page)
+REGENERATIONS_PER_DAY = env.int("REGENERATIONS_PER_DAY", default=20)  # rewrites by button per ad account, 24 h window
 STATS_CRON = env.str("STATS_CRON", default="5 * * * *")  # statistics + budget guard; "*/10 * * * *" for a live test
 GUARD_FLOOR_RUB = env.int("GUARD_FLOOR_RUB", default=30)  # minimum reserve the budget guard keeps for the next hour
 WORDSTAT_URL = env.str("WORDSTAT_URL", default="https://searchapi.api.cloud.yandex.net/v2/wordstat")

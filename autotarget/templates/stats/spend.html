@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block content %}
+<hgroup>
+  <h1>Расходы{% if run %}: {{ run.step|lower }}{% elif business %}: {{ business.name|default:business.site_url }}{% endif %}</h1>
+  <nav class="crumbs" aria-label="Где вы">
+    <a href="{% url 'spend' %}">Все кампании</a>
+    {% if business %}<span>›</span><a href="?business={{ business.pk }}">{{ business.name|default:business.site_url|truncatechars:50 }}</a>{% endif %}
+    {% if run %}<span>›</span><span>{{ run.step }} · {{ run.started|date:"d.m.Y H:i" }}</span>{% endif %}
+  </nav>
+  <p class="muted">Работа нейросетей, веб-поиска, Wordstat и генерации картинок. Деньги на рекламу в Директе сюда не входят.</p>
+</hgroup>
+
+<article class="spend-filters">
+  <form method="get" class="filters" id="spend-filters">
+    <div class="combo" x-data="{ open: false, q: '', items: {{ businesses_json }}, pick: {{ business.pk|default:'null' }} }" @click.outside="open = false">
+      <span class="lbl">Кампания</span>
+      <input type="hidden" name="business" :value="pick ?? ''" value="{{ business.pk|default:'' }}">
+      <button type="button" class="combo-btn" @click="open = !open; $nextTick(() => $refs.q.focus())">
+        <span x-text="(items.find(i => i.pk === pick) || {}).name || 'Все кампании'">{% if business %}{{ business.name|default:business.site_url }}{% else %}Все кампании{% endif %}</span></button>
+      <div class="combo-list" x-show="open" x-cloak>
+        <input type="search" x-ref="q" x-model="q" placeholder="Найти кампанию">
+        <a href="#" @click.prevent="pick = null; open = false; $nextTick(() => $root.closest('form').submit())">Все кампании</a>
+        <template x-for="i in items.filter(i => i.name.toLowerCase().includes(q.toLowerCase()))" :key="i.pk">
+          <a href="#" x-text="i.name" :class="{ on: i.pk === pick }" @click.prevent="pick = i.pk; open = false; $nextTick(() => $root.closest('form').submit())"></a>
+        </template>
+      </div>
+    </div>
+    <label><span class="lbl">Вид работ</span>
+      <select name="stage" onchange="this.form.submit()">
+        <option value="">Все</option>
+        {% for key, name in stage_names.items %}<option value="{{ key }}" {% if filters.stage == key %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+    <label><span class="lbl">Шаг</span>
+      <select name="step" onchange="this.form.submit()">
+        <option value="">Все</option>
+        {% for key, name in step_names.items %}<option value="{{ key }}" {% if filters.step == key %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+    <label><span class="lbl">Тип</span>
+      <select name="kind" onchange="this.form.submit()">
+        <option value="">Все</option>
+        {% for key, name in kinds %}<option value="{{ key }}" {% if filters.kind == key %}selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select></label>
+    <label><span class="lbl">С</span><input type="date" name="from" value="{{ filters.from }}" onchange="this.form.submit()"></label>
+    <label><span class="lbl">По</span><input type="date" name="to" value="{{ filters.to }}" onchange="this.form.submit()"></label>
+    <label class="grow"><span class="lbl">Поиск</span><input type="search" name="q" value="{{ filters.q }}" placeholder="Кампания или модель"></label>
+    <input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="per" value="{{ per_page }}">
+    {% if batch %}<input type="hidden" name="batch" value="{{ batch }}">{% endif %}
+    <div class="actions"><button type="submit">Показать</button>{% if filters %}<a href="{% url 'spend' %}" role="button" class="secondary">Сбросить</a>{% endif %}</div>
+  </form>
+</article>
+
+<div class="kpis even">
+  <article class="kpi"><div class="l">Всего{% if business %} · {{ business.name|default:business.site_url }}{% endif %}</div><div class="v num">{{ total.cost|default:0|floatformat:2 }} ₽</div><div class="d">{{ total.calls }} операций</div></article>
+  {% for s in stages %}<article class="kpi"><div class="l">{{ s.name }}</div><div class="v num">{{ s.cost|floatformat:2 }} ₽</div></article>{% endfor %}
+</div>
+
+{% if not business and by_business %}
+<article>
+  <h3>По кампаниям</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Кампания</th><th>ID в Директе</th>{% for s in stages %}<th class="num">{{ s.name }}</th>{% endfor %}<th class="num">Всего, ₽</th></tr></thead>
+    <tbody>
+    {% for b in by_business %}
+      <tr>
+        <td>{% if b.business_id %}<a href="?business={{ b.business_id }}">{{ b.business_name|default:"без названия" }}</a>{% else %}{{ b.business_name|default:"без кампании" }} <span class="chip">удалена</span>{% endif %}</td>
+        <td class="num">{{ b.campaign_id|default:"—" }}</td>
+        {% for s in b.stages %}<td class="num">{{ s.cost|floatformat:2 }}</td>{% endfor %}
+        <td class="num"><b>{{ b.cost|floatformat:2 }}</b></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</article>
+{% endif %}
+
+<article>
+  <div class="block-head">
+    <h3>{% if batch %}Операции запуска{% elif view == "runs" %}Запуски{% else %}Все операции{% endif %}</h3>
+    <div class="seg">
+      {% if batch %}<a href="?{{ keep_no_batch }}&view=runs">← К запускам</a>{% else %}
+      <a href="?{{ query_keep }}&view=runs" {% if view == "runs" %}class="on"{% endif %}>Запуски</a>
+      <a href="?{{ query_keep }}&view=calls" {% if view == "calls" %}class="on"{% endif %}>Операции</a>{% endif %}
+    </div>
+  </div>
+  {% if view == "runs" %}<p class="hint">Запуск — одна генерация объявлений, одно «Переписать», один день оптимизации и т. п. Нажмите, чтобы увидеть его вызовы.</p>{% endif %}
+  {% if not page.object_list %}
+    <p class="muted">Ничего не найдено.</p>
+  {% else %}
+  <div class="table-wrap"><table>
+    {% if view == "runs" %}
+    <thead><tr><th>Когда</th>{% if not business %}<th>Кампания</th>{% endif %}<th>Что делали</th><th class="num">Операций</th><th class="num">₽</th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr>
+        <td class="muted">{{ r.started|date:"d.m.Y H:i" }}</td>
+        {% if not business %}<td>{{ r.business_name|default:"—" }}</td>{% endif %}
+        <td><a href="?{{ query_keep }}&view=calls&batch={{ r.batch }}{% if r.business_id and not business %}&business={{ r.business_id }}{% endif %}">{{ r.step_name }}</a></td>
+        <td class="num">{{ r.calls }}</td>
+        <td class="num">{{ r.cost|floatformat:2 }}</td>
+      </tr>{% endfor %}</tbody>
+    {% else %}
+    <thead><tr><th>Когда</th>{% if not business %}<th>Кампания</th>{% endif %}<th>Шаг</th><th>Модель</th><th class="num">Токены (вход / выход)</th><th class="num">₽</th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr>
+        <td class="muted">{{ r.created_at|date:"d.m H:i:s" }}</td>
+        {% if not business %}<td>{{ r.business_name|default:"—" }}</td>{% endif %}
+        <td>{{ r.step_name }}</td>
+        <td>{{ r.model }} <span class="muted">{{ r.get_kind_display }}</span></td>
+        <td class="num">{% if r.units %}{{ r.units }} запр.{% else %}{{ r.input_tokens }} / {{ r.output_tokens }}{% endif %}</td>
+        <td class="num">{{ r.cost|floatformat:2 }}</td>
+      </tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  <nav class="pager" aria-label="Страницы">
+    <span class="muted pager-count">{{ page.start_index }}–{{ page.end_index }} из {{ page.paginator.count }}</span>
+    <span class="pager-pages">
+      {% if page.has_previous %}<a class="pg" href="?{{ query_keep }}&view={{ view }}&page={{ page.previous_page_number }}" aria-label="Назад">←</a>{% else %}<span class="pg off">←</span>{% endif %}
+      {% for n in pages %}{% if n == ellipsis %}<span class="pg gap">…</span>{% elif n == page.number %}<span class="pg on" aria-current="page">{{ n }}</span>{% else %}<a class="pg" href="?{{ query_keep }}&view={{ view }}&page={{ n }}">{{ n }}</a>{% endif %}{% endfor %}
+      {% if page.has_next %}<a class="pg" href="?{{ query_keep }}&view={{ view }}&page={{ page.next_page_number }}" aria-label="Дальше">→</a>{% else %}<span class="pg off">→</span>{% endif %}
+    </span>
+    <label class="pager-per">Показывать по
+      <select onchange="location.href='?{{ keep_no_per }}&per=' + this.value">
+        {% for n in page_sizes %}<option value="{{ n }}" {% if n == per_page %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select></label>
+  </nav>
+  {% endif %}
+</article>
+{% endblock %}

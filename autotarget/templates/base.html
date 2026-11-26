@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}АвтоТаргет{% endblock %}</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%232563eb'/><circle cx='16' cy='16' r='8' stroke='white' stroke-width='2.5' fill='none'/><circle cx='16' cy='16' r='2.5' fill='white'/></svg>">
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <script>
     // theme before first paint: saved choice, else the system one
     try { var t = localStorage.getItem("theme"); } catch (e) {}
@@ -13,8 +13,85 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ asset_version }}">
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+  <script>
+    // the waiting screen's «thinking» line: a random phrase every 5 s; it survives the page part being redrawn
+    // every 2 s (state on window), so it animates only when the phrase really changes
+    document.addEventListener("alpine:init", () => {
+      Alpine.data("thinking", () => ({
+        text: "", until: 0, key: "", timer: null,
+        phrases() {
+          const el = document.getElementById("now-phrases");
+          try { return el ? JSON.parse(el.textContent) : []; } catch (e) { return []; }
+        },
+        init() { this.tick(); this.timer = setInterval(() => this.tick(), 1000); },
+        tick() {
+          const list = this.phrases();
+          if (!list.length) return;
+          const key = list.join("|");
+          if (key === this.key && Date.now() < this.until) return;  // the same step and the phrase is fresh
+          const options = list.filter((p) => p !== this.text);
+          this.text = options[Math.floor(Math.random() * options.length)] || list[0];
+          this.key = key;
+          this.until = Date.now() + 5000;
+          this.$el.animate([{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }],
+                           { duration: 500, easing: "ease-out" });
+        },
+        destroy() { clearInterval(this.timer); },
+      }));
+      // results: the daily chart — one metric at a time (the switch is its legend), a tooltip with every number
+      Alpine.data("dayChart", (days, metric) => ({
+        days: days.map((d) => ({ ...d, cpc: d.clicks ? d.cost / d.clicks : 0 })), metric, hover: null,
+        top() { return Math.max(...this.days.map((d) => d[this.metric]), 0); },
+        scale() {  // a round top for the axis: 1, 2, 2.5, 5 × 10^n
+          const money = this.metric === "cost" || this.metric === "cpc";
+          const t = Math.max(this.top(), money ? 0 : 2);  // counts: at least 0–1–2, no «1, 1, 0»
+          if (!t) return 1;
+          const p = Math.pow(10, Math.floor(Math.log10(t)));
+          return [1, 2, 2.5, 5, 10].map((m) => m * p).find((v) => v >= t);
+        },
+        ticks() { const s = this.scale(); return [s, s / 2, 0]; },
+        height(d) { const v = d[this.metric]; return v ? Math.max(2, (v * 100) / this.scale()) : 0; },
+        money(v) { return (v >= 100 ? Math.round(v).toLocaleString("ru-RU") : (Math.round(v * 10) / 10).toLocaleString("ru-RU")) + " ₽"; },
+        fmt(v) { return this.metric === "cost" || this.metric === "cpc" ? this.money(v) : Math.round(v).toLocaleString("ru-RU"); },
+        tipStyle() {
+          if (this.hover === null) return "";
+          const x = ((this.hover + 0.5) * 100) / this.days.length;
+          return x > 55 ? `right:${100 - x}%` : `left:${x}%`;
+        },
+      }));
+      // skeleton bars keep their pulse phase across redraws: a fresh element starts mid-breath, not from the top
+      document.addEventListener("htmx:afterSettle", () => {
+        const phase = -(performance.now() % 2400);
+        document.querySelectorAll(".ad-card .sk").forEach((el) => { el.style.animationDelay = phase + "ms"; });
+      });
+      // the waiting screen's stopwatch, from the round's first step; a joke at every milestone
+      const NOTES = [
+        [30, "Полминуты. Разминаемся"],
+        [60, "Минута — полёт нормальный"],
+        [90, "Полторы минуты. Нейросети работают внимательно"],
+        [120, "Две минуты. Делаем на совесть, а не на скорость"],
+        [180, "Три минуты. Проверяем мелочи, чтобы не пришлось переделывать"],
+        [240, "Четыре минуты. Сверяем всё с вашим сайтом — это быстрее, чем потом спорить с модерацией"],
+        [300, "Пять минут. Да, долго — знаем и работаем над этим"],
+        [420, "Семь минут. Похоже, у вас много услуг — каждой нужно своё внимание"],
+        [600, "Десять минут. Если что-то пошло не так, страница сама покажет ошибку"],
+      ];
+      Alpine.data("stopwatch", (start) => ({
+        clock: "", note: "", timer: null,
+        init() { this.tick(); this.timer = setInterval(() => this.tick(), 1000); },
+        tick() {
+          const s = Math.max(0, Math.floor((Date.now() - start) / 1000));
+          this.clock = "⏱ " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+          const hit = NOTES.filter(([t]) => s >= t).pop();
+          this.note = hit ? hit[1] : "";
+        },
+        destroy() { clearInterval(this.timer); },
+      }));
+    });
+  </script>
+  <script src="{% static 'js/alpine-3.14.9.min.js' %}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% include "_icons.html" %}
@@ -22,22 +99,45 @@
 {% with url_name=request.resolver_match.url_name %}
 <div class="app">
   <aside class="side" id="side">
-    <a class="logo" href="{% url 'business_list' %}"><span class="mark"><svg class="i"><use href="#i-target"/></svg></span>АвтоТаргет</a>
+    <a class="logo" href="{% url 'business_list' %}"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">АвтоТаргет</a>
     <div class="sec">МЕНЮ</div>
-    <a class="nav {% if url_name != 'business_new' and url_name != 'ad_accounts' %}on{% endif %}" href="{% url 'business_list' %}">
+    <a class="nav {% if url_name != 'business_new' and url_name != 'ad_accounts' and url_name != 'spend' %}on{% endif %}" href="{% url 'business_list' %}">
       <svg class="i"><use href="#i-mega"/></svg>Кампании</a>
     <a class="nav {% if url_name == 'business_new' %}on{% endif %}" href="{% url 'business_new' %}">
       <svg class="i"><use href="#i-plus"/></svg>Новая кампания</a>
     <div class="sec">НАСТРОЙКИ</div>
     <a class="nav {% if url_name == 'ad_accounts' %}on{% endif %}" href="{% url 'ad_accounts' %}">
       <svg class="i"><use href="#i-globe"/></svg>Кабинеты Директа</a>
-    <div class="note"><b>Бюджет под защитой</b>Сервис не тратит больше лимита и не повышает его сам.</div>
+    <a class="nav {% if url_name == 'spend' %}on{% endif %}" href="{% url 'spend' %}">
+      <svg class="i"><use href="#i-wallet"/></svg>Расходы</a>
+    <div class="side-foot">
+      <details class="menu up side-account">
+        <summary title="Кабинет Яндекс Директа, с которым вы работаете. Баланс обновляется раз в час">
+          <span class="k">Кабинет Директа</span>
+          <span class="acc-line"><svg class="i"><use href="#i-wallet"/></svg>
+            <span class="acc-name">{% if side_account %}{{ side_account.login }}{% else %}Все кабинеты{% endif %}</span>
+            {% if side_account and side_account.balance is not None %}<span class="acc-balance num">{{ side_account.balance|floatformat:"0g" }} ₽</span>{% endif %}
+            <svg class="i acc-chev"><use href="#i-chev"/></svg></span>
+        </summary>
+        <div class="menu-list">
+          <div class="menu-label">Кабинеты Директа</div>
+          <a href="{% url 'select_account' 0 %}" class="{% if not current_account %}on{% endif %}">Все кабинеты</a>
+          {% for a in menu_accounts %}
+            <a href="{% url 'select_account' a.pk %}" class="{% if current_account.pk == a.pk %}on{% endif %}">{{ a.login }}{% if a.balance is not None %} <span class="muted num">{{ a.balance|floatformat:"0g" }} ₽</span>{% endif %}{% if a.needs_reconnect %} <span class="chip bad">нет доступа</span>{% endif %}</a>
+          {% endfor %}
+          <hr>
+          <a href="{% url 'yandex_start' %}?connect=1"><svg class="i"><use href="#i-plus"/></svg>Подключить кабинет</a>
+          <a href="{% url 'ad_accounts' %}"><svg class="i"><use href="#i-globe"/></svg>Управлять кабинетами</a>
+        </div>
+      </details>
+      <div class="note"><b>Бюджет под защитой</b>Сервис не тратит больше лимита и не повышает его сам.</div>
+    </div>
   </aside>
 
   <div>
     <header class="top">
       <button class="ib menu-btn" aria-label="Меню" onclick="document.getElementById('side').classList.toggle('open')"><svg class="i"><use href="#i-menu"/></svg></button>
-      <a class="logo" href="{% url 'business_list' %}"><span class="mark"><svg class="i"><use href="#i-target"/></svg></span></a>
+      <a class="logo" href="{% url 'business_list' %}"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32"></a>
       <form class="search" method="get" action="{% url 'business_list' %}" role="search">
         <svg class="i"><use href="#i-search"/></svg>
         <input type="search" name="q" id="q" value="{{ request.GET.q }}" placeholder="Найти кампанию по названию или сайту" aria-label="Поиск">
@@ -46,13 +146,14 @@
       <div class="sp"></div>
       <details class="menu">
         <summary class="pill" title="Кабинет Яндекс Директа"><svg class="i" style="width:16px;color:var(--muted)"><use href="#i-globe"/></svg>
-          <span class="hide-m">{% if current_account %}{{ current_account.login }}{% else %}Все кабинеты{% endif %}</span>
+          {% if current_account and current_account.balance is not None %}<span class="num bal-m" title="Деньги на счёте Директа">{{ current_account.balance|floatformat:"0g" }} ₽</span>{% endif %}
+          <span class="hide-m">{% if current_account %}{{ current_account.login }}{% if current_account.balance is not None %} · <span class="num" title="Деньги на счёте Директа">{{ current_account.balance|floatformat:"0g" }} ₽</span>{% endif %}{% else %}Все кабинеты{% endif %}</span>
           <svg class="i" style="width:14px;transform:rotate(90deg);color:var(--muted)"><use href="#i-chev"/></svg></summary>
         <div class="menu-list">
           <div class="menu-label">Кабинеты Директа</div>
           <a href="{% url 'select_account' 0 %}" class="{% if not current_account %}on{% endif %}">Все кабинеты</a>
           {% for a in menu_accounts %}
-            <a href="{% url 'select_account' a.pk %}" class="{% if current_account.pk == a.pk %}on{% endif %}">{{ a.login }}{% if a.needs_reconnect %} <span class="chip bad">нет доступа</span>{% endif %}</a>
+            <a href="{% url 'select_account' a.pk %}" class="{% if current_account.pk == a.pk %}on{% endif %}">{{ a.login }}{% if a.balance is not None %} <span class="muted num">{{ a.balance|floatformat:"0g" }} ₽</span>{% endif %}{% if a.needs_reconnect %} <span class="chip bad">нет доступа</span>{% endif %}</a>
           {% endfor %}
           <hr>
           <a href="{% url 'yandex_start' %}?connect=1"><svg class="i"><use href="#i-plus"/></svg>Подключить кабинет</a>
@@ -99,8 +200,8 @@
   <svg class="i"><use href="#i-edit"/></svg>
   <span>Есть несохранённые изменения: <b id="unsaved-what"></b></span>
   <button type="button" class="ghost sm" onclick="unsavedDiscard()">Отменить</button>
-  <button type="button" class="sm" onclick="unsavedSave()">Сохранить</button>
 </div>
+<dialog id="history" class="drawer" onclick="if (event.target === this) this.close()"><div id="history-body"></div></dialog>
 <dialog id="confirm" class="confirm">
   <form method="dialog">
     <h3 id="confirm-title"></h3>
@@ -115,7 +216,12 @@
   // unsaved changes: a form marked data-watch is compared with its state at load; the bar shows until saved.
   // Independent of how the form is sent, so it keeps working when saving moves to fetch().
   var leaving = false;
-  function formState(f) { return new URLSearchParams(new FormData(f)).toString(); }
+  // row counters (`services-count`) only grow: an added and then removed row is not a change
+  function formState(f) {
+    var d = new FormData(f), q = new URLSearchParams();
+    d.forEach(function (v, k) { if (!/-count$/.test(k)) q.append(k, typeof v === "string" ? v : v.name); });
+    return q.toString();
+  }
   function dirtyForms() { return [].filter.call(document.querySelectorAll("form[data-watch]"), function (f) { return f.dataset.initial !== undefined && formState(f) !== f.dataset.initial; }); }
   function unsavedCheck() {
     var dirty = dirtyForms(), bar = document.getElementById("unsaved");
@@ -125,11 +231,20 @@
     document.body.classList.toggle("has-unsaved", !!dirty.length);
     document.getElementById("unsaved-what").textContent = dirty.map(function (f) { return f.dataset.watch; }).join(", ");
   }
-  function unsavedSave() { var f = dirtyForms()[0]; if (f) f.requestSubmit(); }
   function unsavedDiscard() { leaving = true; location.reload(); }
   window.unsavedCheck = unsavedCheck;  // for widgets that change fields from code (chips, region picker)
-  document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll("form[data-watch]").forEach(function (f) { f.dataset.initial = formState(f); });
+  function unsavedReset() {
+    // the chips editor writes words in its own order: take that order as the baseline, or add+remove looks like a change
+    document.querySelectorAll("[data-neg-editor]").forEach(negSync);
+    document.querySelectorAll("form[data-watch]").forEach(function (f) { f.dataset.initial = formState(f); }); unsavedCheck(); }
+  document.addEventListener("DOMContentLoaded", unsavedReset);
+  // the step's «Сохранить» swaps <main> without a reload: what is on the page now is the saved state
+  document.addEventListener("htmx:afterSettle", function (e) {
+    var by = e.detail && e.detail.requestConfig && e.detail.requestConfig.elt;
+    if (!by || !by.hasAttribute("data-save")) return;
+    unsavedReset();
+    if (window.whyUpdate) whyUpdate();
+    document.querySelectorAll("[data-budget]").forEach(budgetMin);
   });
   ["input", "change"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("form[data-watch]")) unsavedCheck(); }); });
   document.addEventListener("submit", function (e) {  // after every other handler: a cancelled confirm is not leaving
@@ -152,6 +267,15 @@
     };
     dialog.showModal();
   });
+  // phone menu: a tap outside it or Esc closes it
+  document.addEventListener("click", function (e) {
+    var side = document.getElementById("side");
+    if (side && side.classList.contains("open") && !side.contains(e.target) && !e.target.closest(".menu-btn")) side.classList.remove("open");
+  });
+  document.addEventListener("keydown", function (e) {
+    var side = document.getElementById("side");
+    if (e.key === "Escape" && side) side.classList.remove("open");
+  });
   function toggleTheme() {
     var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
@@ -166,7 +290,8 @@
     var min = Math.max(300, 50 * days);
     input.min = min;
     var hint = form.querySelector("[data-min-hint]");
-    if (hint) hint.textContent = "Минимум " + min.toLocaleString("ru-RU") + " ₽ на " + days + " дн.: Яндекс требует от 300 ₽ на срок и от 50 ₽ в день.";
+    var dw = days % 10 == 1 && days % 100 != 11 ? "день" : days % 10 >= 2 && days % 10 <= 4 && (days % 100 < 10 || days % 100 >= 20) ? "дня" : "дней";
+    if (hint) hint.textContent = "Минимум " + min.toLocaleString("ru-RU") + " ₽ на " + days + " " + dw + ": Яндекс требует от 300 ₽ на весь срок и от 50 ₽ в день.";
     input.setCustomValidity(input.value && +input.value < min ? "Минимум " + min.toLocaleString("ru-RU") + " ₽ на этот срок" : "");
   }
   function budgetFor(el) { return el.form && el.form.querySelector("[data-budget]"); }
@@ -244,6 +369,7 @@
       w.classList.toggle("is-changed", changed);
     });
   }
+  window.whyUpdate = whyUpdate;
   document.addEventListener("DOMContentLoaded", function () { whyUpdate(); });
   ["input", "change"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.form) whyUpdate(e.target.form); }); });
   document.addEventListener("click", function (e) {

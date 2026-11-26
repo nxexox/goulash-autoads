@@ -1,0 +1,110 @@
+{
+ "a077028": {
+  "run": "ads_v7b_fail",
+  "task": "nebo:оформление бровей"
+ },
+ "a526363": {
+  "run": "ads_v7b_fail",
+  "task": "pilki:Коррекция бровей"
+ },
+ "a500733": {
+  "run": "ads_v7b_fail",
+  "task": "autoservice:Ремонт тормозной системы"
+ },
+ "a610405": {
+  "run": "ads_v7b_fail",
+  "task": "autoservice:Замена ГРМ"
+ },
+ "a064398": {
+  "run": "ads_v7b_fail",
+  "task": "dentist:Профессиональная чистка зубов"
+ },
+ "a964034": {
+  "run": "ads_v7b_fail",
+  "task": "dentist:Детская стоматология"
+ },
+ "a028689": {
+  "run": "ads_v7b_fail",
+  "task": "dentist:Удаление зуба"
+ },
+ "a450292": {
+  "run": "ads_v7b_fail",
+  "task": "english_kids:Подготовка к ОГЭ по английскому"
+ },
+ "a853850": {
+  "run": "ads_v7b_fail",
+  "task": "flowers:Корпоративные букеты"
+ },
+ "a073573": {
+  "run": "ads_v7b_fail",
+  "task": "furniture:Гардеробные на заказ"
+ },
+ "a863582": {
+  "run": "ads_v7b_fail",
+  "task": "furniture:Детская мебель на заказ"
+ },
+ "a798015": {
+  "run": "ads_v7b_fail",
+  "task": "plumber:Замена смесителя"
+ },
+ "a085837": {
+  "run": "ads_v7b_fail",
+  "task": "plumber:Прочистка канализации"
+ },
+ "a190915": {
+  "run": "ads_v7b_fail",
+  "task": "plumber:Разводка труб в квартире"
+ },
+ "a691754": {
+  "run": "ads_v7b_fail",
+  "task": "fitness:Стретчинг"
+ },
+ "a383083": {
+  "run": "ads_v7b_fail",
+  "task": "crm_saas:Напоминания клиентам о записи"
+ },
+ "a795957": {
+  "run": "ads_v7b_fail",
+  "task": "tires:Балансировка колёс"
+ },
+ "a624929": {
+  "run": "ads_v7b_fail",
+  "task": "vet:УЗИ для животных"
+ },
+ "a390344": {
+  "run": "ads_v7b_fail",
+  "task": "bankruptcy:Защита от коллекторов"
+ },
+ "a730546": {
+  "run": "ads_v7b_fail",
+  "task": "renovation:Ремонт ванной комнаты"
+ },
+ "a596537": {
+  "run": "ads_v7b_fail",
+  "task": "cakes:Свадебные торты"
+ },
+ "a719401": {
+  "run": "ads_v7b_fail",
+  "task": "cakes:Капкейки и десерты"
+ },
+ "a617363": {
+  "run": "ads_v7b_fail",
+  "task": "grooming:Тримминг"
+ },
+ "a285987": {
+  "run": "ads_v7b_fail",
+  "task": "pc_repair:Чистка ноутбука от пыли"
+ },
+ "a354114": {
+  "run": "ads_v7b_fail",
+  "task": "packaging:Коробки с логотипом"
+ },
+ "a127402": {
+  "run": "ads_v7b_fail",
+  "task": "packaging:Упаковка для маркетплейсов"
+ },
+ "a313130": {
+  "run": "ads_v7b_fail",
+  "task": "psychologist:Семейная консультация"
+ }
+}

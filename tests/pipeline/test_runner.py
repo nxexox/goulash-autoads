@@ -66,3 +66,19 @@ def test_progress_uses_typical_duration_and_never_claims_done():
     assert progress(running, now) == 50
     assert progress(running, now + timedelta(minutes=5)) == 95  # slower than usual: wait at 95%
     assert progress(None, now) == 0
+
+
+def test_temporary_api_error_tells_the_owner_to_try_later(db):
+    from autotarget.accounts.models import User
+    from autotarget.businesses.models import Business
+    from autotarget.core.http import ApiError
+    from autotarget.pipeline import runner
+
+    business = Business.objects.create(user=User.objects.create(username="t"), site_url="https://x.ru/")
+    try:
+        with runner.step(business, "create", {}):
+            raise ApiError("direct", "adextensions.add: Сервис временно недоступен", code=1000, retryable=True)
+    except ApiError:
+        pass
+    run = business.step_runs.get(step="create")
+    assert run.status == "failed" and run.error == runner.TEMPORARY

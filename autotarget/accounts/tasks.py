@@ -29,6 +29,7 @@ def setup_tracking(business_id: int) -> None:
     """Counter and goals for a business site, then the account's Metrika list is refreshed and a goal picked."""
     business = Business.objects.select_related("ad_account").get(pk=business_id)
     account = business.ad_account
+    services.refresh_balance(account)
     metrika = clients.metrika_client(services.access_token(account, clients.oauth_client()))
     profile = business.profiles.first().data
     with step(business, "tracking", {"site": business.site_url}) as run:

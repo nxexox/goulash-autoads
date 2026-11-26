@@ -1,0 +1,122 @@
+{
+ "a273328": {
+  "run": "ads_v9mix_ho",
+  "task": "plumber:Разводка труб в квартире"
+ },
+ "a387217": {
+  "run": "ads_v9mix_ho",
+  "task": "cleaning:Химчистка диванов"
+ },
+ "a692611": {
+  "run": "ads_v9mix_ho",
+  "task": "plumber:Прочистка канализации"
+ },
+ "a257305": {
+  "run": "ads_v5_ho",
+  "task": "grooming:Тримминг"
+ },
+ "a309333": {
+  "run": "ads_base_ho",
+  "task": "dentist:Профессиональная чистка зубов"
+ },
+ "a656806": {
+  "run": "ads_v5_ho",
+  "task": "packaging:Коробки с логотипом"
+ },
+ "a009566": {
+  "run": "ads_base_ho",
+  "task": "packaging:Коробки с логотипом"
+ },
+ "a565023": {
+  "run": "ads_v5_ho",
+  "task": "plumber:Прочистка канализации"
+ },
+ "a376778": {
+  "run": "ads_v5_ho",
+  "task": "vet:УЗИ для животных"
+ },
+ "a252310": {
+  "run": "ads_v9mix_ho",
+  "task": "vet:УЗИ для животных"
+ },
+ "a037788": {
+  "run": "ads_base_ho",
+  "task": "vet:УЗИ для животных"
+ },
+ "a705474": {
+  "run": "ads_v5_ho",
+  "task": "flowers:Цветы в коробке"
+ },
+ "a852442": {
+  "run": "ads_v9mix_ho",
+  "task": "flowers:Цветы в коробке"
+ },
+ "a031520": {
+  "run": "ads_base_ho",
+  "task": "flowers:Цветы в коробке"
+ },
+ "a815127": {
+  "run": "ads_base_ho",
+  "task": "plumber:Прочистка канализации"
+ },
+ "a984074": {
+  "run": "ads_v9mix_ho",
+  "task": "packaging:Коробки с логотипом"
+ },
+ "a367043": {
+  "run": "ads_base_ho",
+  "task": "plumber:Разводка труб в квартире"
+ },
+ "a189659": {
+  "run": "ads_base_ho",
+  "task": "dentist:Детская стоматология"
+ },
+ "a065434": {
+  "run": "ads_v5_ho",
+  "task": "flowers:Корпоративные букеты"
+ },
+ "a485141": {
+  "run": "ads_v5_ho",
+  "task": "plumber:Разводка труб в квартире"
+ },
+ "a521243": {
+  "run": "ads_v5_ho",
+  "task": "cleaning:Химчистка диванов"
+ },
+ "a916696": {
+  "run": "ads_base_ho",
+  "task": "grooming:Тримминг"
+ },
+ "a087676": {
+  "run": "ads_v5_ho",
+  "task": "dentist:Детская стоматология"
+ },
+ "a169144": {
+  "run": "ads_base_ho",
+  "task": "cleaning:Химчистка диванов"
+ },
+ "a960270": {
+  "run": "ads_v9mix_ho",
+  "task": "grooming:Тримминг"
+ },
+ "a258254": {
+  "run": "ads_base_ho",
+  "task": "flowers:Корпоративные букеты"
+ },
+ "a967421": {
+  "run": "ads_v9mix_ho",
+  "task": "flowers:Корпоративные букеты"
+ },
+ "a937421": {
+  "run": "ads_v9mix_ho",
+  "task": "dentist:Детская стоматология"
+ },
+ "a456460": {
+  "run": "ads_v5_ho",
+  "task": "dentist:Профессиональная чистка зубов"
+ },
+ "a842952": {
+  "run": "ads_v9mix_ho",
+  "task": "dentist:Профессиональная чистка зубов"
+ }
+}

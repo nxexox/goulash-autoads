@@ -57,3 +57,43 @@ class Sale(models.Model):
 
     def __str__(self):
         return f"{self.date} {self.amount or ''}"
+
+
+class SimRun(models.Model):
+    """One simulator run shown in the cabinet: live progress, a stop button, and the result for «Как отработает»."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Идёт"
+        DONE = "done", "Завершена"
+        STOPPED = "stopped", "Остановлена"
+        FAILED = "failed", "Ошибка"
+
+    business = models.ForeignKey("businesses.Business", on_delete=models.CASCADE, related_name="sim_runs")
+    source = models.ForeignKey(
+        "businesses.Business", on_delete=models.SET_NULL, null=True, blank=True, related_name="sim_sources"
+    )  # the real campaign this one copies
+    variant = models.CharField(max_length=32, default="base")
+    status = models.CharField(max_length=8, choices=Status, default=Status.RUNNING)
+    days = models.PositiveIntegerField(default=15)
+    pace = models.FloatField(default=0)  # real seconds per virtual hour; 0 — as fast as it computes
+    progress = models.FloatField(default=0)  # 0..1
+    virtual_now = models.DateTimeField(null=True, blank=True)
+    stop_requested = models.BooleanField(default=False)
+    result = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.business_id} {self.variant} {self.status}"
+
+    def eta(self):
+        from django.utils import timezone
+
+        if self.status != self.Status.RUNNING or not self.progress:
+            return None
+        elapsed = timezone.now() - self.started_at
+        return self.started_at + elapsed / self.progress

@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% load wizard %}
 {% block content %}
 {% if not view.cards %}
   {# first visit: one question — the site #}
   <section class="empty">
-    <div class="logo"><span class="mark"><svg class="i" style="width:24px;height:24px"><use href="#i-target"/></svg></span></div>
+    <div class="logo"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="48" height="48"></div>
     <h1>Запустим рекламу в Яндексе</h1>
     <p class="lead">Укажите сайт — мы изучим бизнес, подберём запросы и подготовим объявления. Ничего не запустится
       без вашего подтверждения.</p>
@@ -24,13 +25,14 @@
 
   {% with main=view.todos.0 %}
   {% if main %}
-    <article class="hero {{ main.level }}">
+    <article class="hero {{ main.level }} hide-host">
       <div>
         <span class="chip dot {{ main.level }}">{% if main.level == "bad" %}Требует внимания{% elif main.level == "warn" %}Нужно ваше решение{% else %}Следующий шаг{% endif %}</span>
         <h2>{{ main.title }}</h2>
         <p>{{ main.text }}</p>
       </div>
-      <a href="{{ main.url }}" role="button" class="lg" {% if main.url|slice:":4" == "http" %}target="_blank" rel="noopener"{% endif %}>{{ main.action }}</a>
+      <div class="hero-actions"><a href="{{ main.url }}" role="button" class="lg" {% if main.url|slice:":4" == "http" %}target="_blank" rel="noopener"{% endif %}>{{ main.action }}</a>
+        <form method="post" action="{% url 'hide_todo' %}" class="inline" hx-post="{% url 'hide_todo' %}" hx-target="closest .hide-host" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="key" value="{{ main.key }}"><button type="submit" class="link muted sm" title="Убрать из списка навсегда">Скрыть</button></form></div>
     </article>
   {% endif %}
   {% endwith %}
@@ -50,22 +52,24 @@
   {% endif %}
 
   {% if view.todos|length > 1 %}
-  <article class="todo">
+  <article class="todo" x-data="{ all: false }">
     <header><h3 style="margin:0">Ещё дела</h3><span class="muted">{{ view.todos|length|add:"-1" }}</span></header>
     {% for t in view.todos|slice:"1:" %}
-      <div class="it">
+      <div class="it hide-host" {% if forloop.counter > 2 %}x-show="all" x-cloak{% endif %}>
         <div class="ic {{ t.level }}"><svg class="i"><use href="{% if t.level == 'bad' %}#i-alert{% elif t.level == 'warn' %}#i-help{% else %}#i-chev{% endif %}"/></svg></div>
         <div class="t"><b>{{ t.title }}</b><span>{{ t.text }}</span></div>
         <a href="{{ t.url }}" role="button" class="secondary sm" {% if t.url|slice:":4" == "http" %}target="_blank" rel="noopener"{% endif %}>{{ t.action }}</a>
+        <form method="post" action="{% url 'hide_todo' %}" class="inline" hx-post="{% url 'hide_todo' %}" hx-target="closest .hide-host" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="key" value="{{ t.key }}"><button type="submit" class="link muted sm" title="Убрать из списка навсегда">Скрыть</button></form>
       </div>
     {% endfor %}
+    {% if view.todos|length > 3 %}<button type="button" class="link" @click="all = !all" x-text="all ? 'Свернуть' : 'Показать ещё {{ view.todos|length|add:"-3" }}'">Показать ещё {{ view.todos|length|add:"-3" }}</button>{% endif %}
   </article>
   {% endif %}
 
   <article class="list">
     <div class="toolbar">
       <nav class="seg" aria-label="Фильтр">
-        {% for key, title, count in tabs %}<a href="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="{% if key == tab %}on{% endif %}">{{ title }} {{ count }}</a>{% endfor %}
+        {% for key, title, count in tabs %}<a href="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="{% if key == tab %}on{% endif %}" hx-get="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" hx-target="article.list" hx-select="article.list" hx-swap="outerHTML" hx-push-url="true">{{ title }} {{ count }}</a>{% endfor %}
       </nav>
       {% if query %}<span class="muted">Поиск: «{{ query }}» · <a href="?tab={{ tab }}">сбросить</a></span>{% endif %}
     </div>
@@ -76,18 +80,22 @@
       {% for c in cards %}
         <tr>
           <td><a class="camp" href="{{ c.url }}"><span class="fav" style="background:{{ c.color }}">{{ c.business|stringformat:"s"|slice:":1" }}</span>
-            <span><b>{{ c.business }}</b><small>{{ c.site }}</small></span></a></td>
+            <span><b>{% if c.business.ad_settings.simulated %}<span class="chip sim">Симуляция</span> {% endif %}{{ c.business }}</b><small>{{ c.site }}</small></span></a></td>
           <td><span class="chip dot {{ c.tone }}">{{ c.status|capfirst }}</span>
+            {% if c.sim_progress is not None %}<div class="mini sim-mini"><div class="x num"><span>{{ c.note }}</span></div><div class="bar sm sim"><i style="width:{{ c.sim_progress }}%"></i></div></div>{% endif %}
             {% if c.step %}<div class="steps-mini">{% for i in "1234" %}<i class="{% if forloop.counter < c.step %}f{% endif %}"></i>{% endfor %}</div>{% endif %}</td>
           <td class="hide-m">
             {% if c.spent is not None and c.budget %}
-              <div class="mini"><div class="x num"><span>{{ c.spent|floatformat:"0g" }} ₽</span><span>из {{ c.budget|floatformat:"0g" }}</span></div>
+              <div class="mini"><div class="x num"><span>{{ c.spent|floatformat:"0g" }} ₽</span><span>из {{ c.budget|floatformat:"0g" }} ₽</span></div>
                 <div class="bar sm {% if c.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ c.spent_share }}%"></i></div></div>
             {% elif c.tone == "run" %}<div class="shim" style="width:140px"></div><small class="muted">{{ c.note }}</small>
-            {% else %}<span class="muted">{{ c.note|capfirst }}</span>{% endif %}</td>
+            {% else %}<span class="muted note-cell">{{ c.note|capfirst }}</span>{% endif %}</td>
           <td class="r num hide-m">{% if c.requests is not None %}{{ c.requests }}{% else %}<span class="faint">—</span>{% endif %}</td>
           <td class="r num hide-m">{% if c.cost_per_request %}{{ c.cost_per_request|floatformat:"0g" }} ₽{% else %}<span class="faint">—</span>{% endif %}</td>
-          <td class="r"><a href="{{ c.url }}" role="button" class="{% if c.action == 'Запустить' or c.action == 'Проверить и создать' %}{% else %}secondary{% endif %} sm">{{ c.action }}</a></td>
+          <td class="r nowrap"><a href="{{ c.url }}" role="button" class="secondary sm">{{ c.action }}</a>
+            <form method="post" action="{% url 'business_delete' c.business.pk %}" class="inline"
+                  onsubmit="return confirm('{% if c.step %}Удалить черновик «{{ c.business|escapejs }}»? Его можно будет завести заново.{% else %}Удалить «{{ c.business|escapejs }}»? В Директе кампания будет удалена, а если по ней уже были показы — остановлена и отправлена в архив. Статистика в сервисе пропадёт.{% endif %}')">
+              {% csrf_token %}<button class="icon-btn danger" title="Удалить кампанию" aria-label="Удалить кампанию"><svg class="i"><use href="#i-trash"/></svg></button></form></td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="muted">Ничего не нашли.</td></tr>

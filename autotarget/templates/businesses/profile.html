@@ -13,10 +13,20 @@
 {% endif %}
 {% for error in editor.errors %}<article role="alert">{{ error }}</article>{% endfor %}
 
-{% include "businesses/_next.html" with now="Проверяете, правильно ли мы поняли ваш бизнес" next="Подберём запросы, по которым вас ищут, и посчитаем бюджет — 2–4 минуты" %}
+{% include "businesses/_stale.html" %}
+{% include "businesses/_next.html" with now="Проверяете, правильно ли мы поняли ваш бизнес" next="Подберём запросы, по которым вас ищут, и поделим ваш бюджет между услугами — 2–4 минуты" %}
 
-<form method="post" class="blocks" data-watch="описание бизнеса">
+{% include "businesses/_done_in.html" %}
+<form method="post" class="blocks" id="wizard-form" data-watch="описание бизнеса">
   {% csrf_token %}
+  <button type="submit" name="act" value="save" class="vh" tabindex="-1" aria-hidden="true">Сохранить</button>{# Enter in a field saves and stays #}
+  <div class="block-head tools-row">
+    <span class="muted">Правки не пересчитывают запросы, пока вы сами не нажмёте «Обновить» или «Дальше».</span>
+    <button type="submit" class="tool" formaction="{% url 'business_rewrite' business.pk 'profile' %}" {% if not rewrites_left %}disabled{% endif %}
+            title="{% if rewrites_left %}Заново изучим сайт и составим описание — минуту-две. Осталось попыток на сутки: {{ rewrites_left }}{% else %}Лимит на сутки исчерпан{% endif %}"
+            onclick="return confirm('Заново изучим сайт и составим описание. Ваши несохранённые правки на этой странице пропадут, прежнее описание останется в истории.')">
+      <svg class="i"><use href="#i-refresh"/></svg>Составить заново <span class="count">{{ rewrites_left }}</span></button>
+  </div>
   <fieldset>
     <label>Название
       <input type="text" name="name" value="{{ editor.name }}" required>
@@ -30,18 +40,8 @@
 
   <fieldset>
     {% include "_legend.html" with icon="mega" title="Услуги, которые рекламируем" tip="Из услуг получаются группы объявлений и запросы. Лишняя услуга — лишние расходы, пропущенная — потерянные клиенты." %}
-    <p class="hint">Снимите галочку с того, что рекламировать не нужно. Цены попадут в объявления — проверьте их.</p>
-    <input type="hidden" name="services-count" value="{{ editor.lists.services|length }}">
-    {% for row in editor.lists.services %}
-      <div class="row-item service {% if row.is_assumption %}is-assumption{% endif %}">
-        {% if row.source or row.text %}<input type="checkbox" name="services-{{ row.index }}-keep" {% if row.keep %}checked{% endif %} aria-label="Рекламировать">
-        {% else %}<input type="hidden" name="services-{{ row.index }}-keep" value="on"><span class="new-mark">+</span>{% endif %}
-        <input type="text" name="services-{{ row.index }}-text" value="{{ row.text }}" placeholder="{% if not row.text %}Ещё услуга{% endif %}">
-        <input type="text" name="services-{{ row.index }}-price" value="{{ row.price }}" placeholder="Цена, например от 1 500 ₽">
-        <input type="hidden" name="services-{{ row.index }}-source" value="{{ row.source|default:'' }}">
-        {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% elif row.source %}<span class="chip" title="{{ row.source }}">с сайта</span>{% else %}<span></span>{% endif %}
-      </div>
-    {% endfor %}
+    <p class="hint">Уберите значком корзины то, что рекламировать не нужно. Цены попадут в объявления — проверьте их.</p>
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.services key="services" count=editor.counts.services price=True add_label="Добавить услугу" placeholder="Название услуги" %}
   </fieldset>
 
   <fieldset>
@@ -54,42 +54,60 @@
     </div>
     {% with row=editor.facts.service_area %}<label>Как обслуживаете клиентов {% if row.is_assumption %}<span class="chip assumption">проверьте</span>{% endif %}
       <input type="text" name="service_area" value="{{ row.text }}" placeholder="В салоне, выезд на дом, доставка по городу…"></label>{% endwith %}
-    <p class="hint">Рекламу покажем людям в этом городе. Район и метро добавим в объявления.</p>
+    {% if editor.facts.city.text %}<p class="hint">Рекламу покажем людям в этом городе. Район и метро добавим в объявления.</p>
+    {% else %}<p class="hint">Город не указан — на шаге «Реклама и бюджет» поставим «Вся Россия» (так и нужно онлайн-сервису).
+      Если работаете в одном городе, впишите его: реклама станет точнее и дешевле.</p>{% endif %}
+    {% if points %}
+    <div class="points">
+      <p><b>Ваши точки в справочнике Яндекса</b> — отметьте те, что рекламируем. Первая — главная: её адрес и
+        карточку покажем в объявлениях.</p>
+      {% for p in points %}
+      <label class="check"><input type="checkbox" name="point-{{ p.id }}" {% if p.checked %}checked{% endif %}>
+        {{ p.name }}: {% if p.city %}{{ p.city }}{% if p.address %}, {% endif %}{% endif %}{{ p.address|default:"без адреса — выезд" }}
+        <span class="muted">{{ p.rubric }}</span>
+        {% if p.main %}<span class="chip">главная</span>{% elif not p.checked %}<span class="chip assumption">другой город — возможно, не ваша</span>{% endif %}
+        {% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener" class="muted">на Картах</a>{% endif %}
+      </label>
+      {% endfor %}
+    </div>
+    {% endif %}
   </fieldset>
 
+  {% if business.mode != "expert" %}<details class="more-box">
+    <summary>Ещё о бизнесе: чем вы лучше, кто ваши клиенты, чего не делаете — мы заполнили сами, можно не трогать</summary>{% endif %}
   <fieldset>
     {% include "_legend.html" with icon="minus" title="Чего вы не делаете" tip="Станет словами-исключениями: если человек ищет то, чего у вас нет, реклама ему не покажется." %}
     <p class="hint">По таким запросам рекламу показывать не будем — это экономит бюджет. Например: «обучение»,
       «выезд на дом», «продажа материалов».</p>
-    {% include "businesses/_fact_rows.html" with rows=editor.lists.not_offered key="not_offered" placeholder="Чего ещё вы не делаете" %}
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.not_offered key="not_offered" count=editor.counts.not_offered add_label="Добавить, чего не делаете" placeholder="Чего вы не делаете" %}
   </fieldset>
 
   <fieldset>
     {% include "_legend.html" with icon="shield" title="Чем вы лучше других" tip="Попадёт в тексты объявлений и короткие факты под ними. Нужны факты, а не «качественно и недорого»: слова «лучший» и «самый» Яндекс не пропускает." %}
     <p class="hint">Конкретные факты для объявлений: стаж, гарантия, стерилизация, парковка.</p>
-    {% include "businesses/_fact_rows.html" with rows=editor.lists.advantages key="advantages" placeholder="Ещё преимущество" %}
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.advantages key="advantages" count=editor.counts.advantages add_label="Добавить преимущество" placeholder="Например: гарантия 1 год" %}
   </fieldset>
 
   <fieldset>
     {% include "_legend.html" with icon="user" title="Кто ваши клиенты" tip="Помогает писать тексты на языке клиентов и отсеивать чужие запросы." %}
-    {% include "businesses/_fact_rows.html" with rows=editor.lists.audience key="audience" placeholder="Ещё группа клиентов" %}
+    {% include "businesses/_fact_rows.html" with rows=editor.lists.audience key="audience" count=editor.counts.audience add_label="Добавить группу клиентов" placeholder="Например: родители школьников" %}
   </fieldset>
+  {% if business.mode != "expert" %}</details>{% endif %}
 
-  {% if contacts.phones or contacts.booking or contacts.messengers %}
   <details>
-    <summary>Как с вами связаться — нашли на сайте</summary>
-    <ul>
-      {% for phone in contacts.phones %}<li>Телефон: {{ phone }}</li>{% endfor %}
-      {% for url in contacts.booking %}<li>Онлайн-запись: {{ url|truncatechars:60 }}</li>{% endfor %}
-      {% for url in contacts.messengers %}<li>{{ url }}</li>{% endfor %}
-    </ul>
+    <summary>Как с вами связаться{% if contacts.phones or contacts.booking or contacts.messengers %} — нашли на сайте, можно поправить{% endif %}</summary>
+    <input type="hidden" name="contacts-form" value="1">
+    <p class="hint">По одному на строку. Отсюда берутся призыв в объявлениях («Запишитесь онлайн», «Напишите в Telegram») и визитка.</p>
+    <div class="grid contacts-edit">
+      <label>Телефоны<textarea name="contacts-phones" rows="3" placeholder="+7 900 000-00-00">{% for x in contacts.phones %}{{ x }}
+{% endfor %}</textarea></label>
+      <label>Онлайн-запись<textarea name="contacts-booking" rows="3" placeholder="https://…yclients.com/company/…">{% for x in contacts.booking %}{{ x }}
+{% endfor %}</textarea></label>
+      <label>Мессенджеры и соцсети<textarea name="contacts-messengers" rows="3" placeholder="https://t.me/…">{% for x in contacts.messengers %}{{ x }}
+{% endfor %}</textarea></label>
+    </div>
   </details>
-  {% endif %}
 
-  <div class="actions">
-    <button type="submit">Дальше: подобрать запросы <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
-    <span class="muted">{% if business.stage != "profile" %}После сохранения мы заново подберём запросы и объявления —
-      это займёт пару минут.{% else %}Описание можно будет поправить позже.{% endif %}</span>
-  </div>
 </form>
+{% url 'business_list' as business_list_url %}{% include "businesses/_wizard_bar.html" with form_id="wizard-form" back_url=business_list_url back_label="К кампаниям" history="profile" next_label=first_pass|yesno:"Дальше: подобрать запросы,Дальше: реклама и бюджет" %}
 {% endblock %}

@@ -1,0 +1,23 @@
+{"site": "cuppcake", "facts": [
+  {"cat": "activity", "quote": "сеть healthy кофеен со здоровой кухней и своим производством десертов без сахара", "on_crawl": true},
+  {"cat": "city", "quote": "CUPPCAKE - Десерты без сахара - ПП - Нижний Новгород", "on_crawl": true},
+  {"cat": "address", "quote": "Большая Покровская, 60", "on_crawl": false},
+  {"cat": "address", "quote": "кофейни на Сенной 6/49", "on_crawl": false},
+  {"cat": "hours", "quote": "Мы на связи с 9:00 до 21:00", "on_crawl": false},
+  {"cat": "area", "quote": "Заказы отправляем через сервис Яндекс такси к удобному для вас времени.", "on_crawl": false},
+  {"cat": "contact", "quote": "выполняем личные, корпоративные заказы и работаем на поставки", "on_crawl": true},
+  {"cat": "service", "quote": "ПП торт «Сникерс» без сахара — заказать в Нижнем Новгороде", "on_crawl": true},
+  {"cat": "service", "quote": "2500₽ кг. / 380₽ шт.", "on_crawl": true},
+  {"cat": "service", "quote": "Меренговый рулет", "on_crawl": true},
+  {"cat": "service", "quote": "ПП бенто-торт без сахара — заказать в Нижнем Новгороде", "on_crawl": true},
+  {"cat": "service", "quote": "Торт в кружке 2000₽ шт.", "on_crawl": true},
+  {"cat": "service", "quote": "Торт Бабочка", "on_crawl": true},
+  {"cat": "service", "quote": "4200₽ - 1,5 кг", "on_crawl": true},
+  {"cat": "service", "quote": "Французский десерт в форме манго.", "on_crawl": true},
+  {"cat": "service", "quote": "Мини Пасхи 450₽ - 1 шт.", "on_crawl": true},
+  {"cat": "advantage", "quote": "Мы выбираем только натуральные подсластители и органические ингредиенты", "on_crawl": true},
+  {"cat": "advantage", "quote": "КБЖУ: 165 ккал 12/9/11", "on_crawl": true},
+  {"cat": "advantage", "quote": "Бенто тортики делаем день в день.", "on_crawl": false},
+  {"cat": "advantage", "quote": "Заказ необходимо оформить за 1-3 дня до желаемой даты заказа", "on_crawl": false},
+  {"cat": "advantage", "quote": "Мы принимаем заказы на тортики от 1,5 кг.", "on_crawl": false}
+], "note": "В обходе карточки товаров перемешаны (на странице товара показан шаблонный «Сникерс»/«Меренговый рулет»), адрес, часы и доставка с главной в обход не попали — взяты с сайта."}

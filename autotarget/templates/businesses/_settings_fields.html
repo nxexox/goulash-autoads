@@ -1,47 +1,5 @@
 {# region, placements, schedule, goal — shared by the wizard and the campaign screen #}
-  <fieldset>
-    {% include "_legend.html" with icon="target" title="Кому показывать" tip="Регион — где находится человек, когда ищет. Чем шире регион, тем больше показов, но дороже клик и меньше ваших клиентов. Местному бизнесу обычно хватает своего города." %}
-    {% include "_region_picker.html" with current=settings.regions.0 options=settings.region_options %}
-    {% include "_why.html" with w=why.region %}
-    <p class="hint">Рекламу увидят люди, которые находятся в этом месте. Для салона или студии обычно хватает своего города.</p>
-  </fieldset>
-
-  <fieldset>
-    {% include "_legend.html" with icon="globe" title="Где показывать" tip="Поиск — люди уже ищут услугу, это самые горячие клиенты. Сайты и приложения — объявление с фото напоминает о вас: дешевле, но клиенты холоднее. Карты — для тех, кто рядом. Сайты, где деньги уходят без обращений, мы отключаем каждый день." %}
-    <label><input type="checkbox" checked disabled> В поиске Яндекса — тем, кто прямо сейчас ищет ваши услуги</label>
-    <label><input type="checkbox" name="network" {% if settings.placements.network %}checked{% endif %}>
-      На сайтах и в приложениях — с фото, чтобы о вас вспомнили</label>
-    {% include "_why.html" with w=why.network %}
-    <label><input type="checkbox" name="maps" {% if settings.placements.maps %}checked{% endif %}>
-      На Яндекс Картах — людям рядом с вами</label>
-    {% include "_why.html" with w=why.maps %}
-    <p class="hint">Яндекс сам распределит деньги между этими местами туда, где обращения дешевле.</p>
-  </fieldset>
-
-  <fieldset>
-    {% include "_legend.html" with icon="clock" title="Когда показывать" tip="Ночью клики дешевле, но если никто не ответит на звонок, клиент уйдёт к другим." %}
-    <label><input type="radio" name="schedule" value="always" {% if settings.schedule.mode != "hours" %}checked{% endif %}> Круглосуточно</label>
-    <label><input type="radio" name="schedule" value="hours" {% if settings.schedule.mode == "hours" %}checked{% endif %}>
-      Только с <input type="number" name="hour_from" min="0" max="23" value="{{ settings.schedule.from }}" style="width:5rem;display:inline-block">
-      до <input type="number" name="hour_to" min="1" max="24" value="{{ settings.schedule.to }}" style="width:5rem;display:inline-block"></label>
-    {% include "_why.html" with w=why.schedule %}
-  </fieldset>
-
-  <fieldset>
-    {% include "_legend.html" with icon="check" title="Что считать результатом" tip="Цель из Яндекс Метрики: звонок, заявка, запись. Яндекс учится на людях, которые её выполняют, и ищет похожих. Без цели он приводит просто посетителей сайта." %}
-    {% if goal_choices %}
-      <select name="goal">
-        {% for key, label in goal_choices %}<option value="{{ key }}" {% if key == goal_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-      {% include "_why.html" with w=why.goal %}
-      <p class="hint">Яндекс будет приводить людей, которые совершают это действие на вашем сайте. Его же мы покажем в статистике.
-        <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}">Счётчик и цели</a></p>
-    {% else %}
-      <article>
-        <p>В Яндекс Метрике нет счётчика или целей для вашего сайта. Без них реклама приведёт посетителей, но мы не
-          узнаем, кто из них позвонил или записался, и Яндекс не сможет искать именно таких людей.</p>
-        <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}" role="button" class="secondary">Подключить Метрику — 2 минуты</a>
-      </article>
-    {% endif %}
-  </fieldset>
-
+{% include "businesses/_settings_region.html" %}
+{% include "businesses/_settings_placements.html" %}
+{% include "businesses/_settings_schedule.html" %}
+{% include "businesses/_settings_goal.html" %}

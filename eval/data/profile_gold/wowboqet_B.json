@@ -1,0 +1,95 @@
+{
+ "site": "wowboqet",
+ "facts": [
+  {
+   "cat": "activity",
+   "quote": "интернет-магазин цветов и подарков в Ростове-на-Дону",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Букет Визит 7 300,00 ₽",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Доброе утро 4 100,00 ₽",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Букет невесты",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Цветы в коробках",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Цветы в корзинах",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Сухоцветы",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Воздушные шары",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Арка для свадьбы. Оформлена живыми цветами",
+   "on_crawl": true
+  },
+  {
+   "cat": "address",
+   "quote": "г. Ростов-на-Дону, ул. Береговая, д. 7",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "Заказ в один клик",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "напишите нам в Telegram или MAX",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "Доставка выполняется по Ростову-на-Дону по предварительному согласованию",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "Если вы живете в центре, то букет доберется до вас в течении получаса!",
+   "on_crawl": true
+  },
+  {
+   "cat": "area",
+   "quote": "Доступен самовывоз после подтверждения готовности заказа",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Перед передачей курьеру мы можем прислать фотографию готового букета или композиции",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Доставка-сюрприз",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Возможны оплата по счёту, электронный документооборот и предоставление закрывающих документов",
+   "on_crawl": true
+  }
+ ]
+}

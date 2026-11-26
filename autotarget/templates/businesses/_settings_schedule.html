@@ -1,0 +1,8 @@
+  <fieldset>
+    {% include "_legend.html" with icon="clock" title="Когда показывать" tip="Ночью клики дешевле, но если никто не ответит на звонок, клиент уйдёт к другим." %}
+    <label><input type="radio" name="schedule" value="always" {% if settings.schedule.mode != "hours" %}checked{% endif %}> Круглосуточно</label>
+    <label><input type="radio" name="schedule" value="hours" {% if settings.schedule.mode == "hours" %}checked{% endif %}>
+      Только с <input type="number" name="hour_from" min="0" max="23" value="{{ settings.schedule.from }}" style="width:5rem;display:inline-block">
+      до <input type="number" name="hour_to" min="1" max="24" value="{{ settings.schedule.to }}" style="width:5rem;display:inline-block"></label>
+    {% include "_why.html" with w=why.schedule %}
+  </fieldset>

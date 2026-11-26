@@ -8,8 +8,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "eval" / "data"
 RUNS = ROOT / "eval" / "runs"
+SITES_FILE = os.environ.get("EVAL_SITES", "profile_sites.json")  # holdout: EVAL_SITES=profile_sites_holdout.json
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "autotarget.config.settings")
+os.environ.setdefault("SPEND_LOG", "false")  # experiments are not the service's spend
 
 import logging  # noqa: E402
 

@@ -11,7 +11,7 @@ RESULTS = {
     "form": ("Заявки и сообщения", ["form", "booking", "messenger"]),
     "visit": ("Переходы на сайт", []),
 }
-QUICK_MIN_BUDGET = ad_settings.MIN_DAILY_BUDGET * ad_settings.DEFAULT_DAYS
+QUICK_MIN_BUDGET = ad_settings.MIN_PERIOD_BUDGET  # less than a month's minimum runs for fewer days (quick_settings)
 
 
 class SiteForm(forms.ModelForm):
@@ -25,7 +25,7 @@ class SiteForm(forms.ModelForm):
         choices=Business.Mode.choices, initial=Business.Mode.AUTO, required=False, widget=forms.RadioSelect
     )
     city = forms.CharField(label="Где показывать", required=False, max_length=100)
-    budget = forms.DecimalField(label="Бюджет на месяц, ₽", required=False, min_value=0, decimal_places=0)
+    budget = forms.DecimalField(label="Бюджет, ₽", required=False, min_value=0, decimal_places=0)
     result = forms.ChoiceField(
         label="Что считать результатом",
         choices=[(k, title) for k, (title, _) in RESULTS.items()],
@@ -49,11 +49,11 @@ class SiteForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        data["mode"] = data.get("mode") or Business.Mode.EXPERT  # no choice sent: the step-by-step wizard
+        data["mode"] = data.get("mode") or Business.Mode.EXPERT  # no choice sent (no quick answers): step by step
         if data.get("mode") == Business.Mode.AUTO:
             budget = data.get("budget")
             if budget is None or budget < QUICK_MIN_BUDGET:
-                self.add_error("budget", f"Бюджет — от {QUICK_MIN_BUDGET:.0f} ₽ в месяц, меньше Яндекс не примет")
+                self.add_error("budget", f"Бюджет — от {QUICK_MIN_BUDGET:.0f} ₽, меньше Яндекс не примет")
         return data
 
     def save(self, commit=True):

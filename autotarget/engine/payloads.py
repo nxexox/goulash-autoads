@@ -94,9 +94,16 @@ def keywords(group: dict, ad_group_id: int) -> list[dict]:
 
 
 def ad(
-    group: dict, ad_group_id: int, sitelinks_id: int | None, callout_ids: list[int], image_hashes: list[str]
+    group: dict,
+    ad_group_id: int,
+    sitelinks_id: int | None,
+    callout_ids: list[int],
+    image_hashes: list[str],
+    business_id: int | None = None,
 ) -> dict:
     responsive = {"Titles": group["titles"][:7], "Texts": group["texts"][:3], "Href": group["landing_url"]}
+    if business_id:  # the Yandex directory card: address, hours and rating next to the ad
+        responsive["BusinessId"] = business_id
     if sitelinks_id:
         responsive["SitelinkSetId"] = sitelinks_id
     if callout_ids:

@@ -1,0 +1,98 @@
+{
+ "a282661": {
+  "run": "ads_v4_dev12",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a331421": {
+  "run": "ads_v4_dev12",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a033267": {
+  "run": "ads_v4_dev12",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a045080": {
+  "run": "ads_v4_dev12",
+  "task": "flowers:Доставка цветов"
+ },
+ "a225703": {
+  "run": "ads_v4_dev12",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a745070": {
+  "run": "ads_v4_dev12",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a668305": {
+  "run": "ads_v4_dev12",
+  "task": "hostel:Место в общем номере"
+ },
+ "a423898": {
+  "run": "ads_v4_dev12",
+  "task": "nebo:маникюр"
+ },
+ "a758142": {
+  "run": "ads_v4_dev12",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a759204": {
+  "run": "ads_v4_dev12",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a693455": {
+  "run": "ads_v4_dev12",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a289018": {
+  "run": "ads_v4_dev12",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a641258": {
+  "run": "ads_v5_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a021400": {
+  "run": "ads_v5_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a598396": {
+  "run": "ads_v5_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a710590": {
+  "run": "ads_v5_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a041009": {
+  "run": "ads_v5_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a607080": {
+  "run": "ads_v5_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a227646": {
+  "run": "ads_v5_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a593888": {
+  "run": "ads_v5_dev",
+  "task": "nebo:маникюр"
+ },
+ "a206310": {
+  "run": "ads_v5_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a553878": {
+  "run": "ads_v5_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a835313": {
+  "run": "ads_v5_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a626527": {
+  "run": "ads_v5_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ }
+}

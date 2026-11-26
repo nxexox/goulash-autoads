@@ -1,8 +1,8 @@
-"""Step 7: ad copy per group, then rule checks, then an LLM judge; failed checks go back to the writer with the
-reasons (at most two rewrites). Also business-wide sitelinks and callouts.
+"""Step 7: the rules every ad line must pass, the result type and the template fallback (the writer itself is
+`ad_mix`), plus business-wide sitelinks and callouts.
 
 Rules are deterministic and catch what moderation rejects or what would mislead a client (a price that is not
-in the profile). The judge catches what rules cannot: vague copy and facts the profile does not support.
+in the profile).
 """
 
 import re
@@ -11,16 +11,13 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from autotarget import prompts
-from autotarget.integrations.llm import LlmClient, LlmError, Usage
+from autotarget.integrations.llm import LlmClient, Usage
 
-ADS_PROMPT = "ads_v1"
-JUDGE_PROMPT = "ad_judge_v1"
+ADS_PROMPT = "ads_v5"
 EXTRAS_PROMPT = "extras_v1"
 TITLE_MAX, TEXT_MAX, WORD_MAX = 56, 81, 22
 SITELINK_TITLE_MAX, SITELINK_DESC_MAX, CALLOUT_MAX = 30, 60, 25
 MAX_TITLES, MAX_TEXTS = 7, 3  # Direct ResponsiveAd limits
-MIN_SCORE = 4
-REWRITES = 2
 
 SUPERLATIVES = re.compile(r"\b(лучш\w*|самы[йяеx]\w*|№\s?1|номер один|лидер\w*|дешевле всех|идеальн\w*)\b", re.I)
 PHONE = re.compile(r"(\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}")
@@ -31,7 +28,7 @@ LABEL = re.compile(r"^(заголовок|текст|уточнение|title|te
 # failed the check and was rewritten into «Напишите в мессенджеры» (docs/EVAL.md §5)
 CTA = re.compile(
     r"\b(запиш|записать|позвон|напиш|приход|приезж|закаж|заказ|узна|оставь|звони|бронир|забронир|вызов|подключ|"
-    r"попроб|зарегистр|начн|оформ|выбер|получ|запрос|рассчит|присоедин)\w*",
+    r"попроб|зарегистр|начн|оформ|выбер|получ|запрос|рассчит|присоедин|приглаш)\w*",
     re.I,
 )
 
@@ -39,11 +36,6 @@ CTA = re.compile(
 class AdCopy(BaseModel):
     titles: list[str] = Field(description="Заголовки до 56 символов")
     texts: list[str] = Field(description="Тексты до 81 символа")
-
-
-class AdScore(BaseModel):
-    score: int = Field(ge=1, le=5)
-    issues: list[str]
 
 
 class Sitelink(BaseModel):
@@ -71,64 +63,6 @@ class AdResult:
 
 def _rank(result: AdResult) -> tuple:
     return (result.rules_ok, result.score, len(result.titles))
-
-
-def write_ad(service: dict, profile: dict, llm: LlmClient, writer: str, judge: str) -> AdResult:
-    brief = business_brief(profile)
-    task = f"Услуга: {service['name']}" + (
-        f", цена: {service['price']}" if service.get("price") else ", цена не указана"
-    )
-    messages = [
-        {"role": "system", "content": prompts.load(ADS_PROMPT)},
-        {"role": "user", "content": f"{brief}\n\n{task}"},
-    ]
-    usages, best = [], None
-    for _attempt in range(REWRITES + 1):
-        try:
-            copy = llm.complete_json(writer, messages, AdCopy, temperature=0.7)
-        except LlmError:  # an answer off the schema now and then: one bad attempt must not fail the whole step
-            continue
-        usages.append(copy.usage)
-        titles, texts, problems = check(copy.data, service, profile)
-        score, judge_issues = 0, []
-        if titles and texts:
-            try:
-                verdict = llm.complete_json(
-                    judge,
-                    [
-                        {"role": "system", "content": prompts.load(JUDGE_PROMPT)},
-                        {
-                            "role": "user",
-                            "content": f"{brief}\n\n{task}\n\nЗаголовки:\n"
-                            + "\n".join(titles)
-                            + "\n\nТексты:\n"
-                            + "\n".join(texts),
-                        },
-                    ],
-                    AdScore,
-                )
-                usages.append(verdict.usage)
-                score, judge_issues = verdict.data.score, verdict.data.issues
-            except LlmError:  # no verdict: the rules alone decide this attempt
-                usages.append(Usage(0, 0))
-                score = MIN_SCORE if not problems else 0
-        candidate = AdResult(titles, texts, score, problems + judge_issues)
-        candidate.rules_ok = not problems
-        # a copy that breaks no rule beats a higher-scored one that does; then the judge; then more variety
-        if best is None or _rank(candidate) > _rank(best):
-            best = candidate
-        if not problems and score >= MIN_SCORE:
-            break
-        messages = messages + [
-            {"role": "assistant", "content": copy.data.model_dump_json()},
-            {"role": "user", "content": "Исправь объявление. Замечания:\n- " + "\n- ".join(problems + judge_issues)},
-        ]
-    if best is None:
-        best = AdResult([], [], 0)
-    if not best.titles or not best.texts:  # never leave a group without an ad
-        best.titles, best.texts = fallback(service, profile)
-    best.usage = usages
-    return best
 
 
 def check(copy: AdCopy, service: dict, profile: dict) -> tuple[list[str], list[str], list[str]]:

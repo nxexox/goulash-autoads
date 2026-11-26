@@ -1,0 +1,98 @@
+{
+ "a260462": {
+  "run": "ads_v10_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a654933": {
+  "run": "ads_v10_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a059155": {
+  "run": "ads_v10_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a384964": {
+  "run": "ads_v10_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a588295": {
+  "run": "ads_v10_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a220782": {
+  "run": "ads_v10_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a505854": {
+  "run": "ads_v10_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a097804": {
+  "run": "ads_v10_dev",
+  "task": "nebo:маникюр"
+ },
+ "a139909": {
+  "run": "ads_v10_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a143349": {
+  "run": "ads_v10_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a067638": {
+  "run": "ads_v10_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a723289": {
+  "run": "ads_v10_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a298815": {
+  "run": "ads_v9lang_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a802077": {
+  "run": "ads_v9lang_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a390746": {
+  "run": "ads_v9lang_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a483188": {
+  "run": "ads_v9lang_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a334986": {
+  "run": "ads_v9lang_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a172770": {
+  "run": "ads_v9lang_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a939619": {
+  "run": "ads_v9lang_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a407630": {
+  "run": "ads_v9lang_dev",
+  "task": "nebo:маникюр"
+ },
+ "a977849": {
+  "run": "ads_v9lang_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a752615": {
+  "run": "ads_v9lang_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a044361": {
+  "run": "ads_v9lang_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a218677": {
+  "run": "ads_v9lang_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ }
+}

@@ -1,0 +1,166 @@
+{
+ "a709360": {
+  "run": "ads_v9_ho",
+  "task": "nebo:оформление бровей"
+ },
+ "a401639": {
+  "run": "ads_v9_ho",
+  "task": "nebo:макияж"
+ },
+ "a907499": {
+  "run": "ads_v9_ho",
+  "task": "nebo:укладки и причёски"
+ },
+ "a304916": {
+  "run": "ads_v9_ho",
+  "task": "pilki:Снятие гель-лака + маникюр + покрытие гель-лаком + дизайн"
+ },
+ "a332456": {
+  "run": "ads_v9_ho",
+  "task": "pilki:Коррекция бровей"
+ },
+ "a374626": {
+  "run": "ads_v9_ho",
+  "task": "autoservice:Ремонт тормозной системы"
+ },
+ "a610748": {
+  "run": "ads_v9_ho",
+  "task": "autoservice:Замена ГРМ"
+ },
+ "a914517": {
+  "run": "ads_v9_ho",
+  "task": "dentist:Профессиональная чистка зубов"
+ },
+ "a301577": {
+  "run": "ads_v9_ho",
+  "task": "dentist:Детская стоматология"
+ },
+ "a218381": {
+  "run": "ads_v9_ho",
+  "task": "dentist:Удаление зуба"
+ },
+ "a895369": {
+  "run": "ads_v9_ho",
+  "task": "english_kids:Подготовка к ОГЭ по английскому"
+ },
+ "a920123": {
+  "run": "ads_v9_ho",
+  "task": "flowers:Свадебный букет"
+ },
+ "a110410": {
+  "run": "ads_v9_ho",
+  "task": "flowers:Цветы в коробке"
+ },
+ "a285857": {
+  "run": "ads_v9_ho",
+  "task": "flowers:Корпоративные букеты"
+ },
+ "a326134": {
+  "run": "ads_v9_ho",
+  "task": "furniture:Гардеробные на заказ"
+ },
+ "a937109": {
+  "run": "ads_v9_ho",
+  "task": "furniture:Детская мебель на заказ"
+ },
+ "a178069": {
+  "run": "ads_v9_ho",
+  "task": "plumber:Замена смесителя"
+ },
+ "a727868": {
+  "run": "ads_v9_ho",
+  "task": "plumber:Прочистка канализации"
+ },
+ "a099741": {
+  "run": "ads_v9_ho",
+  "task": "plumber:Разводка труб в квартире"
+ },
+ "a599330": {
+  "run": "ads_v9_ho",
+  "task": "fitness:Пилатес"
+ },
+ "a376680": {
+  "run": "ads_v9_ho",
+  "task": "fitness:Стретчинг"
+ },
+ "a809611": {
+  "run": "ads_v9_ho",
+  "task": "crm_saas:Напоминания клиентам о записи"
+ },
+ "a348493": {
+  "run": "ads_v9_ho",
+  "task": "cleaning:Мойка окон"
+ },
+ "a723256": {
+  "run": "ads_v9_ho",
+  "task": "cleaning:Химчистка диванов"
+ },
+ "a158644": {
+  "run": "ads_v9_ho",
+  "task": "tires:Балансировка колёс"
+ },
+ "a700511": {
+  "run": "ads_v9_ho",
+  "task": "vet:Стерилизация кошек"
+ },
+ "a686386": {
+  "run": "ads_v9_ho",
+  "task": "vet:УЗИ для животных"
+ },
+ "a539468": {
+  "run": "ads_v9_ho",
+  "task": "bankruptcy:Защита от коллекторов"
+ },
+ "a572126": {
+  "run": "ads_v9_ho",
+  "task": "renovation:Ремонт ванной комнаты"
+ },
+ "a721627": {
+  "run": "ads_v9_ho",
+  "task": "renovation:Косметический ремонт квартиры"
+ },
+ "a044103": {
+  "run": "ads_v9_ho",
+  "task": "cakes:Свадебные торты"
+ },
+ "a314525": {
+  "run": "ads_v9_ho",
+  "task": "cakes:Капкейки и десерты"
+ },
+ "a819462": {
+  "run": "ads_v9_ho",
+  "task": "grooming:Тримминг"
+ },
+ "a350585": {
+  "run": "ads_v9_ho",
+  "task": "grooming:Стрижка когтей"
+ },
+ "a082096": {
+  "run": "ads_v9_ho",
+  "task": "pc_repair:Чистка ноутбука от пыли"
+ },
+ "a895847": {
+  "run": "ads_v9_ho",
+  "task": "pc_repair:Установка Windows"
+ },
+ "a279977": {
+  "run": "ads_v9_ho",
+  "task": "packaging:Коробки с логотипом"
+ },
+ "a772341": {
+  "run": "ads_v9_ho",
+  "task": "packaging:Упаковка для маркетплейсов"
+ },
+ "a326609": {
+  "run": "ads_v9_ho",
+  "task": "driving:Дополнительные занятия по вождению"
+ },
+ "a410998": {
+  "run": "ads_v9_ho",
+  "task": "psychologist:Семейная консультация"
+ },
+ "a166846": {
+  "run": "ads_v9_ho",
+  "task": "hostel:Посуточное проживание"
+ }
+}

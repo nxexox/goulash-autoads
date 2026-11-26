@@ -21,8 +21,8 @@
         <input type="text" name="city" value="{{ form.city.value|default:'' }}" placeholder="например, Казань" maxlength="100">
         <small class="faint">Город или регион. Не знаете — определим по сайту</small></label>
       <label>{{ form.budget.label }}
-        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="1500" step="1000" placeholder="например, 30000" inputmode="numeric">
-        {% if form.budget.errors %}<small style="color:var(--bad)">{{ form.budget.errors.0 }}</small>{% else %}<small class="faint">От 1 500 ₽. Больше этой суммы реклама не потратит</small>{% endif %}</label>
+        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="300" step="100" placeholder="например, 30000" inputmode="numeric">
+        {% if form.budget.errors %}<small style="color:var(--bad)">{{ form.budget.errors.0 }}</small>{% else %}<small class="faint">Не меньше 300 ₽. Больше этой суммы реклама не потратит.</small>{% endif %}</label>
     </div>
     <div class="tiles-label">{{ form.result.label }}</div>
     <div class="tiles">

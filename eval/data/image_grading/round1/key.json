@@ -1,0 +1,98 @@
+{
+ "s993908": {
+  "business": "nebo",
+  "version": "v1"
+ },
+ "s158176": {
+  "business": "nebo",
+  "version": "v2"
+ },
+ "s682554": {
+  "business": "pilki",
+  "version": "v1"
+ },
+ "s050631": {
+  "business": "pilki",
+  "version": "v2"
+ },
+ "s861168": {
+  "business": "sendonate",
+  "version": "v2"
+ },
+ "s561913": {
+  "business": "sendonate",
+  "version": "v1"
+ },
+ "s383452": {
+  "business": "autoservice",
+  "version": "v2"
+ },
+ "s611097": {
+  "business": "autoservice",
+  "version": "v1"
+ },
+ "s953893": {
+  "business": "dentist",
+  "version": "v2"
+ },
+ "s532084": {
+  "business": "dentist",
+  "version": "v1"
+ },
+ "s039317": {
+  "business": "english_kids",
+  "version": "v2"
+ },
+ "s090122": {
+  "business": "english_kids",
+  "version": "v1"
+ },
+ "s438485": {
+  "business": "flowers",
+  "version": "v1"
+ },
+ "s073248": {
+  "business": "flowers",
+  "version": "v2"
+ },
+ "s095119": {
+  "business": "furniture",
+  "version": "v2"
+ },
+ "s577814": {
+  "business": "furniture",
+  "version": "v1"
+ },
+ "s061981": {
+  "business": "plumber",
+  "version": "v1"
+ },
+ "s867017": {
+  "business": "plumber",
+  "version": "v2"
+ },
+ "s993473": {
+  "business": "fitness",
+  "version": "v2"
+ },
+ "s234083": {
+  "business": "fitness",
+  "version": "v1"
+ },
+ "s605136": {
+  "business": "crm_saas",
+  "version": "v2"
+ },
+ "s613984": {
+  "business": "crm_saas",
+  "version": "v1"
+ },
+ "s051998": {
+  "business": "wedding_photo",
+  "version": "v1"
+ },
+ "s231821": {
+  "business": "wedding_photo",
+  "version": "v2"
+ }
+}

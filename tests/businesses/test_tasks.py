@@ -15,7 +15,7 @@ def business():
 
 
 def test_research_builds_profile_and_moves_to_review(monkeypatch, business):
-    monkeypatch.setattr(clients, "llm_client", FakeLlm)
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: FakeLlm())
     monkeypatch.setattr(clients, "site_crawler", FakeCrawler)
 
     tasks.research_business(business_id=business.pk)
@@ -34,7 +34,7 @@ def test_failed_collection_is_visible_and_stage_unchanged(monkeypatch, business)
         def crawl(self, url):
             raise RuntimeError("site is unavailable")
 
-    monkeypatch.setattr(clients, "llm_client", FakeLlm)
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: FakeLlm())
     monkeypatch.setattr(clients, "site_crawler", DownCrawler)
     with pytest.raises(RuntimeError):
         tasks.research_business(business_id=business.pk)
@@ -43,10 +43,10 @@ def test_failed_collection_is_visible_and_stage_unchanged(monkeypatch, business)
     assert StepRun.objects.get().status == StepRun.Status.FAILED
 
 
-def test_quick_mode_skips_the_profile_review(monkeypatch, business):
+def test_simple_mode_also_stops_for_the_profile_review(monkeypatch, business):
     from procrastinate.contrib.django.models import ProcrastinateJob
 
-    monkeypatch.setattr(clients, "llm_client", FakeLlm)
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: FakeLlm())
     monkeypatch.setattr(clients, "site_crawler", FakeCrawler)
     business.mode = Business.Mode.AUTO
     business.save()
@@ -54,5 +54,25 @@ def test_quick_mode_skips_the_profile_review(monkeypatch, business):
     tasks.research_business(business_id=business.pk)
 
     business.refresh_from_db()
-    assert business.stage == Business.Stage.SEMANTICS
-    assert ProcrastinateJob.objects.filter(task_name__endswith="semantics_business").exists()
+    assert business.stage == Business.Stage.PROFILE
+    assert not ProcrastinateJob.objects.filter(task_name__endswith="semantics_business").exists()
+
+
+def test_research_looks_up_the_directory_cards_with_the_owners_account(monkeypatch, business):
+    from autotarget.accounts.models import AdAccount
+    from autotarget.integrations.direct.client import DirectResponse
+    from tests.pipeline.test_organizations import EKB, card
+
+    class FakeDirect:
+        def call(self, service, method, params):
+            return DirectResponse({"Businesses": [card(7, EKB)]}, None, "id")
+
+    AdAccount.objects.create(user=business.user, login="o", access_token="t")
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: FakeLlm())
+    monkeypatch.setattr(clients, "site_crawler", FakeCrawler)
+    monkeypatch.setattr(clients, "direct_client", lambda token: FakeDirect())
+
+    tasks.research_business(business_id=business.pk)
+
+    points = business.profiles.get().data["organizations"]
+    assert [(p["id"], p["main"]) for p in points] == [(7, True)]

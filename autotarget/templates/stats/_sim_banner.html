@@ -1,0 +1,18 @@
+{% if business.ad_settings.simulated %}{% with run=business.sim_runs.first %}
+<article class="sim-run" id="sim-run" {% if run.status == "running" %}hx-get="{{ request.get_full_path }}" hx-trigger="every 4s" hx-select="main" hx-target="main" hx-swap="outerHTML"{% endif %}>
+  <div class="block-head"><h3><span class="chip sim">Симуляция</span> Это модель, а не настоящая кампания</h3>
+    {% if run.status == "running" %}<form method="post" action="{% url 'sim_stop' business.pk %}" class="inline">{% csrf_token %}<button type="submit" class="secondary sm">Остановить</button></form>{% endif %}</div>
+  <p class="hint">Показы, переходы, заявки и действия оптимизатора сгенерированы моделью Яндекс Директа на спросе этого бизнеса.
+    В Директ ничего не отправляется, кнопки управления здесь ничего не меняют.
+    {% if run.source_id and run.source_id != business.pk %}<a href="{% url 'business_detail' run.source_id %}">Перейти к настоящей кампании</a>{% endif %}</p>
+  {% if run.status == "running" %}
+    <div class="bar"><i style="width:{% widthratio run.progress 1 100 %}%"></i></div>
+    <p class="muted">{% if run.progress >= 0.7 %}Кампания посчитана, досчитываем диапазон и сравнение без оптимизатора — ещё 1–2 минуты. {% endif %}Идёт: {% widthratio run.progress 1 100 %}% · в кампании сейчас {{ run.virtual_now|date:"d.m H:i" }}
+      · скорость: {% if run.pace >= 0.5 %}1 час кампании за {{ run.pace|floatformat:"-1" }} с{% else %}максимальная{% endif %}
+      {% with eta=run.eta %}{% if eta %}· закончится ≈ в {{ eta|time:"H:i" }}{% endif %}{% endwith %}</p>
+  {% elif run %}
+    <p class="muted">Симуляция: {{ run.get_status_display|lower }} {{ run.finished_at|date:"d.m.Y H:i" }}{% if run.error %} · {{ run.error|truncatechars:120 }}{% endif %}
+      {% if run.source_id %} · <a href="{% url 'business_campaign' business.pk %}#simulation">Повторить симуляцию</a>{% endif %}</p>
+  {% endif %}
+</article>
+{% endwith %}{% endif %}

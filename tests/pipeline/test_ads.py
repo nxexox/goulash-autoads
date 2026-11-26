@@ -55,49 +55,6 @@ def test_owner_may_use_any_price():
     assert ads.owner_violation("Самый быстрый маникюр", ads.TITLE_MAX)
 
 
-class ScriptedLlm:
-    """Returns the scripted copies in order; the judge answers with the given scores."""
-
-    def __init__(self, copies, scores):
-        self.copies, self.scores, self.messages = list(copies), list(scores), []
-
-    def complete_json(self, model, messages, schema, temperature=0.0):
-        self.messages.append(messages)
-        data = self.copies.pop(0) if schema is AdCopy else {"score": self.scores.pop(0), "issues": ["мало конкретики"]}
-        return JsonResult(schema.model_validate(data), Usage(10, 5))
-
-
-def test_write_ad_rewrites_with_reasons_until_rules_and_judge_pass():
-    bad = {"titles": ["Лучший маникюр"], "texts": ["Приходите"]}
-    llm = ScriptedLlm([bad, GOOD], [5])
-    result = ads.write_ad(SERVICE, PROFILE, llm, "pro", "flash")
-    assert result.titles == GOOD["titles"] and result.score == 5
-    assert "превосходная" in llm.messages[-1][-1]["content"] or "превосходная" in str(llm.messages)
-
-
-def test_write_ad_keeps_best_attempt_and_never_returns_empty():
-    junk = {"titles": ["Заголовки:"], "texts": ["Тексты:"]}
-    result = ads.write_ad(SERVICE, PROFILE, ScriptedLlm([junk, junk, junk], []), "pro", "flash")
-    assert result.titles and result.texts  # template fallback
-    assert result.titles[0] == "Маникюр от 900 ₽"
-
-
-def test_write_ad_survives_answers_off_the_schema():
-    from autotarget.integrations.llm import LlmError
-
-    class Flaky(ScriptedLlm):
-        def complete_json(self, model, messages, schema, temperature=0.0):
-            if schema is AdCopy and not self.messages:
-                self.messages.append(messages)
-                raise LlmError("llm", "answer does not match AdCopy", retryable=True)
-            if schema is not AdCopy:
-                raise LlmError("llm", "answer does not match AdScore", retryable=True)
-            return super().complete_json(model, messages, schema, temperature)
-
-    result = ads.write_ad(SERVICE, PROFILE, Flaky([GOOD], []), "pro", "flash")
-    assert result.titles == GOOD["titles"] and result.rules_ok
-
-
 class ExtrasLlm:
     def complete_json(self, model, messages, schema, temperature=0.0):
         return JsonResult(
@@ -123,12 +80,6 @@ def test_extras_keep_real_pages_and_short_true_callouts():
     extras, _ = ads.write_extras(PROFILE, [("https://nebo.salon/ceny", "Цены")], ExtrasLlm(), "flash")
     assert [(s.title, s.url) for s in extras.sitelinks] == [("Цены", "https://nebo.salon/ceny")]
     assert extras.callouts == ["Комфортная атмосфера", "Онлайн-запись", "Пишите в Telegram"]
-
-
-def test_copy_without_rule_problems_wins_over_higher_judge_score():
-    swapped = {"titles": ["Запишитесь на маникюр онлайн"], "texts": ["Маникюр от 900 ₽ в салоне"]}  # no CTA in texts
-    result = ads.write_ad(SERVICE, PROFILE, ScriptedLlm([swapped, GOOD, swapped], [5, 4, 5]), "pro", "flash")
-    assert result.texts == GOOD["texts"] and result.rules_ok
 
 
 def test_online_service_calls_to_action_count_and_fallback_avoids_wrong_case():

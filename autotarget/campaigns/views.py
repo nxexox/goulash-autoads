@@ -9,7 +9,10 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -21,10 +24,11 @@ from autotarget.pipeline import plan as plans
 from autotarget.pipeline.runner import latest_runs
 from autotarget.semantics import services as negative_words
 
-from . import moderation
+from . import moderation, regenerate
 from .journal import explain
 from .models import AdDraft, Plan
 from .tasks import queue_action, queue_create
+from .tasks import rewrite as rewrite_task
 
 ACTIONS = ["create", "launch", "pause", "resume", "budget", "settings", "ads"]
 CAMPAIGN_STATUS = {
@@ -121,6 +125,7 @@ def _context(request, business: Business, tab: str) -> dict:
         "end_label": date.fromisoformat(settings_["end"]).strftime("%d.%m.%Y"),
         "card": wizard.card(business),
         "days_left": max(0, (date.fromisoformat(settings_["end"]) - date.today()).days + 1),
+        "money_days": money_days(business),
         "period_over": period_over(business),
         "wizard_step": 4 if business.stage == Business.Stage.LAUNCHED else 3,
         "ads": ads,
@@ -139,7 +144,9 @@ def campaign(request, pk: int):
     business = _own(request, pk, stages=CAMPAIGN_STAGES)
     context = _context(request, business, "overview")
     context["summary"] = plans.summary(plans.build(business))
-    template = "campaigns/_status.html" if request.htmx else "campaigns/campaign.html"
+    context["service_spend"] = business.spends.aggregate(total=Sum("cost"))["total"]
+    partial = request.htmx and request.htmx.target == "status"  # the sim banner refreshes the whole <main>
+    template = "campaigns/_status.html" if partial else "campaigns/campaign.html"
     return render(request, template, context)
 
 
@@ -328,3 +335,59 @@ def _ads(business: Business) -> list[dict]:
 
 def _own(request, pk: int, *, stages) -> Business:
     return get_object_or_404(Business, pk=pk, user=request.user, stage__in=stages)
+
+
+@login_required
+@require_POST
+def rewrite(request, pk: int, kind: str):
+    """«Переписать» by button: an ad (`draft` in the form), the sitelinks and callouts or new pictures for a group
+    (`group`) run in the background (the block is greyed out until done); the profile is collected and built again."""
+    business = get_object_or_404(Business, pk=pk, user=request.user)
+    if kind not in ("ad", "extras", "profile", "images"):
+        return redirect("business_preview", pk=pk)
+    target, anchor = "", ""
+    if kind == "ad":
+        draft = get_object_or_404(AdDraft, pk=request.POST.get("draft"), cluster__business=business)
+        target, anchor = f"ad:{draft.pk}", f"#ad-{draft.pk}"
+    elif kind == "extras":
+        target, anchor = "extras", "#extras"
+    elif kind == "images":
+        cluster = get_object_or_404(business.clusters, pk=request.POST.get("group"))
+        target, anchor = f"images:{cluster.pk}", "#photos"
+    regen = regenerate.start(business, kind, target)
+    if regen is None:
+        if not regenerate.left(business):
+            messages.warning(request, "Лимит переписываний исчерпан — он обновится в течение суток.")
+        return redirect(reverse("business_profile" if kind == "profile" else "business_preview", args=[pk]) + anchor)
+    if kind == "profile":
+        from autotarget.businesses.tasks import queue_research  # noqa: PLC0415
+
+        business.stage = Business.Stage.COLLECTING
+        business.save(update_fields=["stage", "updated_at"])
+        queue_research(business)
+        return redirect("business_detail", pk=pk)
+    if kind == "images":  # the owner's wish: a short «what to show», checked by the LLM before drawing
+        regen.note = " ".join(request.POST.get("wish", "").split())[:150]
+        regen.save(update_fields=["note"])
+    rewrite_task.defer(regeneration_id=regen.pk)
+    return redirect(reverse("business_preview", args=[pk]) + anchor)
+
+
+@login_required
+def rewrite_status(request, pk: int):
+    """HTMX poll from a screen with greyed-out blocks: nothing while they are rewritten, then reload the page."""
+    business = get_object_or_404(Business, pk=pk, user=request.user)
+    response = HttpResponse(status=204)
+    if not regenerate.running(business):
+        response = HttpResponse()
+        response["HX-Refresh"] = "true"
+    return response
+
+
+def money_days(business: Business) -> int | None:
+    """Days the money on the Direct account lasts at the campaign's daily share of its budget (None: unknown)."""
+    account, settings_ = business.ad_account, business.ad_settings
+    if account is None or account.balance is None or not settings_.get("budget"):
+        return None
+    daily = Decimal(settings_["budget"]) / max(ad_settings.days(settings_), 1)
+    return int(account.balance / daily) if daily > 0 else None

@@ -1,0 +1,4 @@
+{% if done_in %}<div class="done-in" x-data="{ shown: true }" x-show="shown" x-transition>
+  <span class="done-ic">⏱</span><span>{{ done_in }}</span>
+  <button type="button" class="icon-btn" @click="shown = false" aria-label="Закрыть">×</button>
+</div>{% endif %}

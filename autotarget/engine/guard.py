@@ -20,6 +20,9 @@ from autotarget.businesses.models import Business
 
 DIRECT_DAILY_OVERSPEND = Decimal("1.3")
 SAFETY = Decimal(2)
+# Direct's reports trail the spend by 1–4 hours: money already spent but not yet seen must fit under the limit too.
+# Found by the simulator: without it a 25 ₽ limit ended at 31–52 ₽ (docs/SIMULATOR.md).
+STATS_LAG_HOURS = Decimal(3)
 
 
 @dataclass(frozen=True)
@@ -33,7 +36,8 @@ class Verdict:
         return self.spent + self.next_hour_max >= self.limit
 
 
-def check(business: Business, now=None) -> Verdict:
+def check(business: Business, now=None, recent_rate: Decimal | None = None) -> Verdict:
+    """`recent_rate` — rubles an hour between the last checks; the day's average undercounts a busy afternoon."""
     now = now or timezone.localtime()
     settings = business.ad_settings
     start, end = date.fromisoformat(settings["start"]), date.fromisoformat(settings["end"])
@@ -43,7 +47,9 @@ def check(business: Business, now=None) -> Verdict:
     today = period.filter(date=now.date()).aggregate(total=Sum("cost"))["total"] or Decimal(0)
     hours_today = Decimal(max(now.hour, 1))
     days = Decimal((end - start).days + 1)
-    by_today = today / hours_today * SAFETY
-    by_share = limit / days * DIRECT_DAILY_OVERSPEND / 24 * SAFETY
+    ahead = SAFETY + STATS_LAG_HOURS  # the unseen hours plus the next check
+    by_today = today / hours_today * ahead
+    by_recent = (recent_rate or Decimal(0)) * ahead
+    by_share = limit / days * DIRECT_DAILY_OVERSPEND / 24 * ahead
     floor = Decimal(django_settings.GUARD_FLOOR_RUB)  # rubles; raised temporarily to rehearse a stop live
-    return Verdict(spent, limit, max(by_today, by_share, floor))
+    return Verdict(spent, limit, max(by_today, by_recent, by_share, floor))

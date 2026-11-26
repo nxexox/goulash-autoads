@@ -17,6 +17,13 @@ def inputs_hash(inputs: dict) -> str:
     return hashlib.sha256(json.dumps(inputs, sort_keys=True, default=str).encode()).hexdigest()
 
 
+# a busy or briefly unavailable API (Direct's 52/506/1000, 5xx): nothing to fix, only to wait; no automatic retry
+TEMPORARY = (
+    "Яндекс временно не ответил. Попробуйте ещё раз через несколько минут — "
+    "то, что уже успели сделать, повторно не создастся."
+)
+
+
 @contextmanager
 def step(business: Business, name: str, inputs: dict):
     """`with step(b, "collect", {...}) as run:` — marks the run done, or failed with a short error, and re-raises."""
@@ -32,7 +39,10 @@ def step(business: Business, name: str, inputs: dict):
     except Exception as exc:
         log.exception("step %s failed for business %s", name, business.pk)
         accounts.mark_if_unauthorized(business.ad_account_id, exc)
-        run.status, run.error = StepRun.Status.FAILED, str(exc)[:2000]
+        run.status, run.error = (
+            StepRun.Status.FAILED,
+            (TEMPORARY if getattr(exc, "retryable", False) else str(exc))[:2000],
+        )
         raise
     else:
         run.status = StepRun.Status.DONE

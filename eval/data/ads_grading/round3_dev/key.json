@@ -1,0 +1,170 @@
+{
+ "a504696": {
+  "run": "ads_base_dev",
+  "task": "nebo:маникюр"
+ },
+ "a952448": {
+  "run": "ads_base_dev",
+  "task": "pilki:Маникюр"
+ },
+ "a666055": {
+  "run": "ads_base_dev",
+  "task": "pilki:Педикюр"
+ },
+ "a447693": {
+  "run": "ads_base_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a200044": {
+  "run": "ads_base_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a839893": {
+  "run": "ads_base_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a098661": {
+  "run": "ads_base_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a370328": {
+  "run": "ads_base_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a327586": {
+  "run": "ads_base_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a106761": {
+  "run": "ads_base_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a306468": {
+  "run": "ads_base_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ },
+ "a285203": {
+  "run": "ads_base_dev",
+  "task": "cleaning:Уборка после ремонта"
+ },
+ "a801286": {
+  "run": "ads_base_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a828730": {
+  "run": "ads_base_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a851313": {
+  "run": "ads_base_dev",
+  "task": "pc_repair:Ремонт ноутбуков"
+ },
+ "a010014": {
+  "run": "ads_base_dev",
+  "task": "pc_repair:Замена матрицы ноутбука"
+ },
+ "a696814": {
+  "run": "ads_base_dev",
+  "task": "packaging:Гофрокоробки оптом"
+ },
+ "a298941": {
+  "run": "ads_base_dev",
+  "task": "driving:Обучение на автомате"
+ },
+ "a888248": {
+  "run": "ads_base_dev",
+  "task": "psychologist:Консультация психолога онлайн"
+ },
+ "a500917": {
+  "run": "ads_base_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a892249": {
+  "run": "ads_base_dev",
+  "task": "hostel:Отдельный номер"
+ },
+ "a909471": {
+  "run": "ads_v4_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a548940": {
+  "run": "ads_v4_dev",
+  "task": "cleaning:Уборка после ремонта"
+ },
+ "a660487": {
+  "run": "ads_v4_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a452887": {
+  "run": "ads_v4_dev",
+  "task": "driving:Обучение на автомате"
+ },
+ "a654049": {
+  "run": "ads_v4_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a503095": {
+  "run": "ads_v4_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a606678": {
+  "run": "ads_v4_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a357681": {
+  "run": "ads_v4_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a274044": {
+  "run": "ads_v4_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a583173": {
+  "run": "ads_v4_dev",
+  "task": "hostel:Отдельный номер"
+ },
+ "a766445": {
+  "run": "ads_v4_dev",
+  "task": "nebo:маникюр"
+ },
+ "a586740": {
+  "run": "ads_v4_dev",
+  "task": "packaging:Гофрокоробки оптом"
+ },
+ "a487649": {
+  "run": "ads_v4_dev",
+  "task": "pc_repair:Замена матрицы ноутбука"
+ },
+ "a956917": {
+  "run": "ads_v4_dev",
+  "task": "pc_repair:Ремонт ноутбуков"
+ },
+ "a078108": {
+  "run": "ads_v4_dev",
+  "task": "pilki:Маникюр"
+ },
+ "a511734": {
+  "run": "ads_v4_dev",
+  "task": "pilki:Педикюр"
+ },
+ "a077546": {
+  "run": "ads_v4_dev",
+  "task": "psychologist:Консультация психолога онлайн"
+ },
+ "a668377": {
+  "run": "ads_v4_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a489708": {
+  "run": "ads_v4_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a264889": {
+  "run": "ads_v4_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a471111": {
+  "run": "ads_v4_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ }
+}

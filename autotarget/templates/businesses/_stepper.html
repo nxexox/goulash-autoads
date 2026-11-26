@@ -1,9 +1,9 @@
 {% load wizard %}{% wizard_steps business wizard_step as steps %}
 <ol class="stepper" aria-label="Шаги">
   {% for step in steps %}
-    <li class="{% if step.number < wizard_step %}done{% elif step.number == wizard_step %}current{% endif %}"
-        {% if step.number == wizard_step %}aria-current="step"{% endif %}>
-      {% if step.url %}<a class="step-link" href="{{ step.url }}">{% endif %}
+    <li class="{% if step.number < wizard_step %}done{% elif step.number == wizard_step %}current{% endif %}{% if step.url and step.number != wizard_step %} can-go{% endif %}"
+        {% if step.number == wizard_step %}aria-current="step"{% elif not step.url %}title="Станет доступно, когда закончите текущий шаг"{% endif %}>
+      {% if step.url %}<a class="step-link" href="{{ step.url }}" title="Вернуться к шагу «{{ step.title }}» — ничего не пересчитаем без вашего подтверждения">{% endif %}
       <span class="n">{% if step.number < wizard_step %}<svg class="i" style="width:15px;stroke-width:2.5"><use href="#i-check"/></svg>{% else %}{{ step.number }}{% endif %}</span>
       {{ step.title }}
       {% if step.url %}</a>{% endif %}
@@ -14,3 +14,10 @@
   {% for step in steps %}{% if step.number == wizard_step %}Шаг {{ step.number }} из {{ steps|length }} · {{ step.title }}{% endif %}{% endfor %}
   <div class="bar sm"><i style="width:{% widthratio wizard_step steps|length 100 %}%"></i></div>
 </div>
+{% if business.pk %}
+<form method="post" action="{% url 'business_mode' business.pk %}" class="mode-toggle" role="radiogroup" aria-label="Режим">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+  <button name="mode" value="auto" class="{% if business.mode == 'auto' %}on{% endif %}" title="Минимум настроек — сервис решает сам и показывает, как всё будет">Простой</button>
+  <button name="mode" value="expert" class="{% if business.mode == 'expert' %}on{% endif %}" title="Все настройки: регионы, расписание, площадки, запросы, минус-слова">Эксперт</button>
+</form>
+{% endif %}

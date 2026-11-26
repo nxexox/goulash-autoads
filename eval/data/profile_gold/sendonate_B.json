@@ -1,0 +1,16 @@
+{"site": "sendonate", "facts": [
+  {"cat": "activity", "quote": "принимая любые сообщения на стрим из Telegram: текст, кружочки, стикеры, гифки, видео и фото", "on_crawl": true},
+  {"cat": "service", "quote": "Комиссия на донаты, сделанные картами российских банков – 7%", "on_crawl": true},
+  {"cat": "service", "quote": "Комиссия на донаты, сделанные картами иностранных банков – 9%", "on_crawl": true},
+  {"cat": "service", "quote": "Комиссия на донаты, сделанные криптовалютой через кошелек в Telegram – 5%", "on_crawl": true},
+  {"cat": "service", "quote": "Комиссия за вывод донатов, сделанных в рублях картами российских банков – 1%", "on_crawl": true},
+  {"cat": "service", "quote": "Донат-звонок; донат товарами.", "on_crawl": true},
+  {"cat": "advantage", "quote": "Модерируй сообщения прямо в Telegram", "on_crawl": true},
+  {"cat": "advantage", "quote": "Комфортная оплата донатов не выходя из мессенджера", "on_crawl": true},
+  {"cat": "advantage", "quote": "Приложение работает со всеми привычными платформами и необходимыми программами", "on_crawl": true},
+  {"cat": "advantage", "quote": "автоматически будут получать сообщение в телеграм о начале вашего стрима", "on_crawl": true},
+  {"cat": "advantage", "quote": "Пользователи будут получать видеофрагмент их донатов на стриме", "on_crawl": true},
+  {"cat": "contact", "quote": "Удобная настройка доната в miniApp в Teleram", "on_crawl": true},
+  {"cat": "contact", "quote": "можете написать нам в техподдержку  \"sendonatesupport\"", "on_crawl": true},
+  {"cat": "area", "quote": "Пока мы работаем в бета-режиме", "on_crawl": true}
+], "note": "Онлайн-сервис донатов для стримеров через Telegram, без адреса и часов; сервис в бета-режиме."}

@@ -1,0 +1,20 @@
+{% comment %} a list of texts sent as repeated fields `name`: values, name, add_label, placeholder, max_len, textarea (rows),
+   max_items (0 — no limit). A removed row is disabled, so it is not sent; new rows appear by the «+» button. {% endcomment %}
+<div class="rows" x-data="{ extra: [], seq: 0, removed: 0, total: {{ values|length }}, max: {{ max_items|default:0 }},
+     get room() { return !this.max || this.total - this.removed + this.extra.length < this.max } }">
+  {% for v in values %}
+    <div class="row-item plain" x-data="{ off: false }" x-show="!off">
+      {% if textarea %}<textarea name="{{ name }}" maxlength="{{ max_len }}" rows="2" aria-label="{{ aria }}" :disabled="off">{{ v }}</textarea>
+      {% else %}<input type="text" name="{{ name }}" value="{{ v }}" maxlength="{{ max_len }}" aria-label="{{ aria }}" :disabled="off">{% endif %}
+      <button type="button" class="row-del" aria-label="Убрать" title="Убрать" @click="off = true; removed++; $nextTick(() => $dispatch('change'))"><svg class="i"><use href="#i-trash"/></svg></button>
+    </div>
+  {% endfor %}
+  <template x-for="id in extra" :key="id">
+    <div class="row-item plain">
+      {% if textarea %}<textarea name="{{ name }}" maxlength="{{ max_len }}" rows="2" placeholder="{{ placeholder }}" aria-label="{{ aria }}" x-init="$el.focus()"></textarea>
+      {% else %}<input type="text" name="{{ name }}" maxlength="{{ max_len }}" placeholder="{{ placeholder }}" aria-label="{{ aria }}" x-init="$el.focus()">{% endif %}
+      <button type="button" class="row-del" aria-label="Убрать" title="Убрать" @click="const list = $root; extra = extra.filter(x => x !== id); $nextTick(() => list.dispatchEvent(new Event('change', { bubbles: true })))"><svg class="i"><use href="#i-trash"/></svg></button>
+    </div>
+  </template>
+  <button type="button" class="add-row" x-show="room" @click="extra.push(seq++)"><svg class="i"><use href="#i-plus"/></svg>{{ add_label }}</button>
+</div>

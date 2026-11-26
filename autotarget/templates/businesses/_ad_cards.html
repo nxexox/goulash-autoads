@@ -7,7 +7,7 @@
     {% if cards_total %}<span class="muted num">готово {{ cards_ready }} из {{ cards_total }}</span>{% endif %}
   </div>
   {% for c in cards %}
-    <div class="ad-card" id="ad-{{ c.key }}" data-state="{{ c.state }}">
+    <div class="ad-card{% if forloop.counter|divisibleby:2 and c.state != "ready" %} net{% endif %}" id="ad-{{ c.key }}" data-state="{{ c.state }}">
       <div class="grp">
         {% if c.state == "blank" %}<span class="sk" style="width:120px;height:10px;margin:0"></span>
         {% else %}<span>{{ c.name|capfirst }}</span>{% if c.queries %}<span>· {{ c.queries|plural:"запрос,запроса,запросов" }}</span>{% endif %}{% endif %}
@@ -20,6 +20,7 @@
           <p class="serp-text">{{ c.text }}</p>
         </div>
       {% else %}
+        {% if forloop.counter|divisibleby:2 %}<span class="sk img"></span>{% endif %}
         <span class="sk t"></span>
         <span class="sk u"></span>
         <span class="sk x1"></span>

@@ -1,0 +1,101 @@
+{
+ "site": "pedant",
+ "facts": [
+  {
+   "cat": "activity",
+   "quote": "сеть сервисных центров по ремонту смартфонов, ноутбуков и планшетов",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Ремонт телефонов от 490 руб.",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Низкие цены на ремонт ноутбука с гарантией",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Срочный ремонт беспроводных наушников с гарантией",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Цена ремонта планшета с гарантией до 90 дней",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Ремонт джойстиков",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "| Замена аккумулятора | от 790 ₽ |",
+   "on_crawl": true
+  },
+  {
+   "cat": "service",
+   "quote": "Бронирование/защита экрана инновационным покрытием",
+   "on_crawl": true
+  },
+  {
+   "cat": "city",
+   "quote": "Сервис у каждой станции метро, 147 сервисов в Москве",
+   "on_crawl": true
+  },
+  {
+   "cat": "address",
+   "quote": "ул. Авиамоторная, д. 14",
+   "on_crawl": true
+  },
+  {
+   "cat": "address",
+   "quote": "ул. Автозаводская, д. 13/1",
+   "on_crawl": true
+  },
+  {
+   "cat": "hours",
+   "quote": "ПН - ПТ 09:00 - 21:00",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "Узнайте точную цену ремонта в Telegram-боте за 1 минуту",
+   "on_crawl": true
+  },
+  {
+   "cat": "contact",
+   "quote": "Есть вопросы или хотите записаться на ремонт?",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Ремонт при вас за 20 минут, бесплатная диагностика",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "Детали класса «Original» с гарантией, опытные мастера",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "официальный гарантийный срок до 90 дней на комплектующие и выполненную работу мастера",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "63 674 отзывов",
+   "on_crawl": true
+  },
+  {
+   "cat": "advantage",
+   "quote": "707Сервисов в России",
+   "on_crawl": true
+  }
+ ],
+ "note": "Сеть; описана Москва (стартовый город сайта). Цен на ремонт смартфонов на обходе почти нет."
+}

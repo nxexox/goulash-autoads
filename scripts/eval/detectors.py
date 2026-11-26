@@ -7,6 +7,8 @@ errors) + city case (pymorphy3) → `lang`; CTA by how the business serves clien
     python scripts/eval/detectors.py            # results cached in eval/runs/detectors.json
 """
 
+import argparse
+import random
 import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +21,11 @@ from variants import ads_v3
 from autotarget import clients
 from autotarget.pipeline.semantics import _all_required
 
-MODEL = "aliceai-llm-flash"
+ap = argparse.ArgumentParser()
+ap.add_argument("--model", default="aliceai-llm-flash")
+ap.add_argument("--sample", action="store_true", help="every ad with a true/lang defect + as many clean ones (cheaper)")
+args = ap.parse_args()
+MODEL = args.model
 morph = pymorphy3.MorphAnalyzer()
 llm = patient(clients.llm_client())
 profiles = {b["id"]: b["profile"] for b in businesses()}
@@ -143,14 +149,21 @@ def graded_items():
 
 
 items = graded_items()
-cache = load(RUNS / "detectors.json", {})
+if args.sample:  # deterministic: the same ads for every model
+    rng = random.Random(9)
+    untrue = [i for i in items if any(g["true"] == 0 for g in i["grades"].values())]
+    lang = [i for i in items if i not in untrue and any(g["lang"] == 0 for g in i["grades"].values())]
+    clean = [i for i in items if i not in untrue and i not in lang]
+    items = untrue + rng.sample(lang, min(len(lang), 14)) + rng.sample(clean, min(len(clean), 35))
+CACHE = RUNS / ("detectors.json" if MODEL == "aliceai-llm-flash" else f"detectors_{MODEL}.json")
+cache = load(CACHE, {})
 todo = [i for i in items if i["aid"] not in cache]
 with ThreadPoolExecutor(4) as pool:
     for n, r in enumerate(pool.map(detect, todo), 1):
         cache[r["aid"]] = r
         if n % 20 == 0:
-            save(RUNS / "detectors.json", cache)  # resumable
-save(RUNS / "detectors.json", cache)
+            save(CACHE, cache)  # resumable
+save(CACHE, cache)
 for i in items:  # LanguageTool (local, free) — computed every time
     cache[i["aid"]]["lt"] = languagetool(i["ad"]["titles"] + i["ad"]["texts"])
 
@@ -170,11 +183,11 @@ def report(name, flag, criterion):
 
 
 print(
-    f"{len(items)} graded ads; detector cost {sum(c['cost'] for c in cache.values()):.2f} ₽; "
-    f"unanswered checks {sum(len(c.get('failed', [])) for c in cache.values())}"
+    f"{len(items)} graded ads; detector cost {sum(cache[i['aid']]['cost'] for i in items):.2f} ₽; "
+    f"unanswered checks {sum(len(cache[i['aid']].get('failed', [])) for i in items)}"
 )
-report("true ← claims (Flash)", lambda c: bool(c["claims"]), "true")
-report("lang ← editor (Flash)", lambda c: bool(c["editor"]), "lang")
+report(f"true ← claims ({MODEL[:12]})", lambda c: bool(c["claims"]), "true")
+report(f"lang ← editor ({MODEL[:12]})", lambda c: bool(c["editor"]), "lang")
 report("lang ← city case (pymorphy3)", lambda c: bool(c["city"]), "lang")
 report("lang ← LanguageTool (local)", lambda c: bool(c["lt"]), "lang")
 report("lang ← editor or city", lambda c: bool(c["editor"] or c["city"]), "lang")

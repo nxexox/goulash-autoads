@@ -1,14 +1,26 @@
-{# rows: list of Row; key: field prefix; placeholder: hint for empty rows #}
-<input type="hidden" name="{{ key }}-count" value="{{ rows|length }}">
-{% for row in rows %}
-  <div class="row-item {% if row.is_assumption %}is-assumption{% endif %}">
-    {% if row.source or row.text %}<input type="checkbox" name="{{ key }}-{{ row.index }}-keep" {% if row.keep %}checked{% endif %}
-           aria-label="Оставить" title="Снимите галочку, чтобы убрать">
-    {% else %}<input type="hidden" name="{{ key }}-{{ row.index }}-keep" value="on"><span class="new-mark">+</span>{% endif %}
-    <input type="text" name="{{ key }}-{{ row.index }}-text" value="{{ row.text }}"
-           placeholder="{% if row.text %}{% else %}{{ placeholder }}{% endif %}">
-    <input type="hidden" name="{{ key }}-{{ row.index }}-source" value="{{ row.source|default:'' }}">
-    {% if row.is_assumption %}<span class="chip assumption" title="Мы это предположили — проверьте">проверьте</span>
-    {% elif row.source %}<span class="chip" title="{{ row.source }}">с сайта</span>{% else %}<span></span>{% endif %}
-  </div>
-{% endfor %}
+{% comment %} editable list: rows (existing, with sources), key (field prefix), count (next free index), add_label, placeholder,
+   price (services also have a price). Delete = keep flag off (the row is not saved); new rows count up from `count`. {% endcomment %}
+<div class="rows" x-data="{ extra: [], seq: 0, base: {{ count }}, n(id) { return this.base + id } }">
+  <input type="hidden" name="{{ key }}-count" value="{{ count }}" :value="base + seq">
+  {% for row in rows %}
+    <div class="row-item{% if price %} service{% endif %}{% if row.is_assumption %} is-assumption{% endif %}" x-data="{ off: false }" x-show="!off">
+      <input type="hidden" name="{{ key }}-{{ row.index }}-keep" value="on" :value="off ? '' : 'on'">
+      <input type="text" name="{{ key }}-{{ row.index }}-text" value="{{ row.text }}" aria-label="{{ placeholder }}">
+      {% if price %}<input type="text" name="{{ key }}-{{ row.index }}-price" value="{{ row.price }}" placeholder="Цена, например от 1 500 ₽" aria-label="Цена">{% endif %}
+      <input type="hidden" name="{{ key }}-{{ row.index }}-source" value="{{ row.source|default:'' }}">
+      {% if row.is_assumption %}<span class="chip assumption" title="Мы это предположили — проверьте">проверьте</span>{% elif row.source %}<span class="chip" title="{{ row.source }}">с сайта</span>{% else %}<span></span>{% endif %}
+      <button type="button" class="row-del" aria-label="Убрать «{{ row.text }}»" title="Убрать" @click="off = true; $nextTick(() => $dispatch('change'))"><svg class="i"><use href="#i-trash"/></svg></button>
+    </div>
+  {% endfor %}
+  <template x-for="id in extra" :key="id">
+    <div class="row-item{% if price %} service{% endif %}">
+      <input type="hidden" :name="`{{ key }}-${n(id)}-keep`" value="on">
+      <input type="text" :name="`{{ key }}-${n(id)}-text`" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" x-init="$el.focus()">
+      {% if price %}<input type="text" :name="`{{ key }}-${n(id)}-price`" placeholder="Цена, например от 1 500 ₽" aria-label="Цена">{% endif %}
+      <input type="hidden" :name="`{{ key }}-${n(id)}-source`" value="">
+      <span></span>
+      <button type="button" class="row-del" aria-label="Убрать" title="Убрать" @click="const list = $root; extra = extra.filter(x => x !== id); $nextTick(() => list.dispatchEvent(new Event('change', { bubbles: true })))"><svg class="i"><use href="#i-trash"/></svg></button>
+    </div>
+  </template>
+  <button type="button" class="add-row" @click="extra.push(seq++)"><svg class="i"><use href="#i-plus"/></svg>{{ add_label }}</button>
+</div>

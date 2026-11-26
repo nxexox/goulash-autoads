@@ -1,0 +1,17 @@
+  <fieldset>
+    {% include "_legend.html" with icon="check" title="Что считать результатом" tip="Цель из Яндекс Метрики: звонок, заявка, запись. Яндекс учится на людях, которые её выполняют, и ищет похожих. Без цели он приводит просто посетителей сайта." %}
+    {% if goal_choices %}
+      <select name="goal">
+        {% for key, label in goal_choices %}<option value="{{ key }}" {% if key == goal_key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% include "_why.html" with w=why.goal %}
+      <p class="hint">Яндекс будет приводить людей, которые совершают это действие на вашем сайте. Его же мы покажем в статистике.
+        <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}">Счётчик и цели</a></p>
+    {% else %}
+      <article>
+        <p>В Яндекс Метрике нет счётчика или целей для вашего сайта. Без них реклама приведёт посетителей, но мы не
+          узнаем, кто из них позвонил или записался, и Яндекс не сможет искать именно таких людей.</p>
+        <a href="{% url 'business_tracking' business.pk %}?back={{ request.path }}" role="button" class="secondary">Подключить Метрику — 2 минуты</a>
+      </article>
+    {% endif %}
+  </fieldset>

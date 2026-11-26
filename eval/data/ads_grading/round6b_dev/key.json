@@ -1,0 +1,50 @@
+{
+ "a240918": {
+  "run": "ads_v8b_dev",
+  "task": "bankruptcy:Консультация по долгам"
+ },
+ "a941166": {
+  "run": "ads_v8b_dev",
+  "task": "dentist:Имплантация зубов"
+ },
+ "a744984": {
+  "run": "ads_v8b_dev",
+  "task": "english_kids:Английский для дошкольников"
+ },
+ "a935294": {
+  "run": "ads_v8b_dev",
+  "task": "flowers:Доставка цветов"
+ },
+ "a839918": {
+  "run": "ads_v8b_dev",
+  "task": "furniture:Кухни на заказ"
+ },
+ "a594779": {
+  "run": "ads_v8b_dev",
+  "task": "furniture:Шкафы-купе на заказ"
+ },
+ "a574286": {
+  "run": "ads_v8b_dev",
+  "task": "hostel:Место в общем номере"
+ },
+ "a686430": {
+  "run": "ads_v8b_dev",
+  "task": "nebo:маникюр"
+ },
+ "a037039": {
+  "run": "ads_v8b_dev",
+  "task": "renovation:Дизайн-проект квартиры"
+ },
+ "a823846": {
+  "run": "ads_v8b_dev",
+  "task": "sendonate:Настройка доната в miniApp в Telegram"
+ },
+ "a190104": {
+  "run": "ads_v8b_dev",
+  "task": "sendonate:Приём донатов на стрим из Telegram"
+ },
+ "a552128": {
+  "run": "ads_v8b_dev",
+  "task": "wedding_photo:Свадебная фотосъёмка"
+ }
+}

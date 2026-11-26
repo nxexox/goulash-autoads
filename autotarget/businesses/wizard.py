@@ -61,7 +61,13 @@ MINUTES_LEFT = {1: 5, 2: 3, 3: 2}
 RUNNING = (S.COLLECTING, S.SEMANTICS, S.ADS, S.CREATING)
 NO_SHOWS_AFTER = timedelta(hours=24)
 COLORS = ["#6366f1", "#0ea5e9", "#f59e0b", "#10b981", "#ec4899", "#8b5cf6"]
-GROUPS = [("all", "Все"), ("running", "Работают"), ("drafts", "Черновики"), ("stopped", "Остановлены")]
+GROUPS = [
+    ("all", "Все"),
+    ("running", "Работают"),
+    ("drafts", "Черновики"),
+    ("stopped", "Остановлены"),
+    ("sim", "Симуляции"),
+]
 
 
 @dataclass(frozen=True)
@@ -77,10 +83,13 @@ class Card:
     note: str = ""  # one line under the status: steps left, wait time
     step: int = 0  # wizard step for drafts, 0 once created
     todo: "Todo | None" = None  # what the owner has to decide here, if anything
+    sim_progress: int | None = None  # a simulator run being computed: percent done
 
     @property
     def group(self) -> str:
-        """Which tab of the campaign list the card belongs to."""
+        """Which tab of the campaign list the card belongs to; simulator runs only in their own tab."""
+        if self.business.ad_settings.get("simulated"):
+            return "sim"
         if self.step or self.business.stage == S.CREATED:
             return "drafts"
         return "running" if self.tone in ("ok", "run", "bad") and self.status != "не получилось" else "stopped"
@@ -111,6 +120,7 @@ class Todo:
     text: str
     action: str
     url: str
+    key: str = ""  # business + kind of task: what «Скрыть» remembers
 
 
 def card(business: Business) -> Card:
@@ -131,6 +141,19 @@ def card(business: Business) -> Card:
     else:
         period, money = None, {"spent": None}
     name = str(business)
+
+    if settings.get("simulated"):  # a simulator run: while it computes it is «in work», not «ended»
+        run = business.sim_runs.first()
+        if run and run.status == "running":
+            eta = run.eta()
+            note = f"{int(run.progress * 100)}%" + (f" · до {timezone.localtime(eta):%H:%M}" if eta else "")
+            return Card(business, "идёт симуляция", "Смотреть", campaign_url, tone="run", note=note,
+                        sim_progress=int(run.progress * 100), **money)  # fmt: skip
+        label = {"stopped": "симуляция остановлена", "failed": "симуляция не удалась"}.get(
+            run.status if run else "", "симуляция завершена"
+        )
+        return Card(business, label, "Смотреть", campaign_url, tone="ok" if label.endswith("завершена") else "idle",
+                    **money)  # fmt: skip
 
     if business.stage == S.LAUNCHED:
         results = reverse("business_results", args=[business.pk])
@@ -273,17 +296,22 @@ class Overview:
 LEVELS = {"bad": 0, "warn": 1, "ok": 2}
 
 
-def overview(businesses) -> Overview:
-    """The home screen: every campaign in owner's words, totals over current periods, decisions — most urgent first."""
+def overview(businesses, hidden: set[str] = frozenset()) -> Overview:
+    """The home screen: every campaign in owner's words, totals over current periods, decisions — most urgent first.
+    Simulator runs are listed (their own tab) but never count in the totals or the to-dos."""
+    from dataclasses import replace
+
     cards = [card(b) for b in businesses]
-    created = [c for c in cards if c.spent is not None]
+    real = [c for c in cards if c.group != "sim"]
+    created = [c for c in real if c.spent is not None]
     sales = 0
     for c in created:
         settings = c.business.ad_settings
         sales += c.business.sales.filter(date__range=(settings["start"], settings["end"])).count()
+    todos = [replace(c.todo, key=f"{c.business.pk}:{c.todo.title}") for c in real if c.todo]
     return Overview(
         cards=cards,
-        todos=sorted((c.todo for c in cards if c.todo), key=lambda t: LEVELS[t.level]),
+        todos=sorted((t for t in todos if t.key not in hidden), key=lambda t: LEVELS[t.level]),
         spent=sum((c.spent for c in created), Decimal(0)),
         budget=sum((c.budget or Decimal(0) for c in created), Decimal(0)),
         requests=sum(c.requests or 0 for c in created),

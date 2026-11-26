@@ -18,8 +18,16 @@ def metrika_client(access_token: str) -> MetrikaClient:
     return MetrikaClient(access_token, base_url=settings.METRIKA_API_URL)
 
 
-def llm_client() -> LlmClient:
-    return LlmClient(settings.AI_STUDIO_API_KEY, settings.AI_STUDIO_FOLDER_ID, base_url=settings.LLM_BASE_URL)
+def llm_client(business=None, step: str = "") -> LlmClient:
+    """`business` and `step` attribute the spend (the «Расходы» page); without them it is still recorded."""
+    from autotarget.core.spend import Meter
+
+    return LlmClient(
+        settings.AI_STUDIO_API_KEY,
+        settings.AI_STUDIO_FOLDER_ID,
+        base_url=settings.LLM_BASE_URL,
+        meter=Meter(business, step),
+    )
 
 
 def site_crawler() -> SiteCrawler:
@@ -34,5 +42,12 @@ def live4_client(access_token: str) -> Live4Client:
     return Live4Client(access_token, base_url=settings.DIRECT_LIVE4_URL)
 
 
-def wordstat_client() -> WordstatClient:
-    return WordstatClient(settings.AI_STUDIO_API_KEY, settings.AI_STUDIO_FOLDER_ID, base_url=settings.WORDSTAT_URL)
+def wordstat_client(business=None, step: str = "") -> WordstatClient:
+    from autotarget.core.spend import Meter
+
+    return WordstatClient(
+        settings.AI_STUDIO_API_KEY,
+        settings.AI_STUDIO_FOLDER_ID,
+        base_url=settings.WORDSTAT_URL,
+        meter=Meter(business, step),
+    )

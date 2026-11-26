@@ -1,7 +1,11 @@
 {% load wizard %}<fieldset id="groups">
   {% include "_legend.html" with icon="mega" title="Что рекламируем" tip="Каждая услуга — группа со своими запросами и объявлением. Если бюджета мало, лучше хорошо показать 2–3 услуги, чем понемногу все." %}
-  <p class="hint">Каждая услуга — отдельная группа объявлений со своими запросами. Сначала берём те, где переходы
-    дешевле. Чтобы охватить все за {{ days|plural:"день,дня,дней" }}, нужно около <strong>{{ recommended|floatformat:"0g" }} ₽</strong>.</p>
+  <p class="hint">Ваш бюджет <strong>{{ budget|floatformat:"0g" }} ₽</strong> на {{ days|plural:"день,дня,дней" }} делим
+    между услугами: сначала те, где переход дешевле. Больше бюджета не потратим. Чтобы показать рекламу по всем
+    услугам в полную силу, нужно около {{ recommended|floatformat:"0g" }} ₽.</p>
+  {% if too_few_clicks %}<p class="warn">Этого бюджета хватит примерно на
+    {{ bought_clicks|plural:"переход,перехода,переходов" }} — Яндексу мало, чтобы научиться
+    приводить клиентов. Рекомендуем от {{ recommended|floatformat:"0g" }} ₽ или запуск на более долгий срок.</p>{% endif %}
   {% for g in groups %}
     <details>
       <summary>
@@ -10,7 +14,8 @@
                hx-target="#groups" hx-include="#params" hx-swap="outerHTML" onclick="event.stopPropagation()">
         <strong>{{ g.cluster.name|capfirst }}</strong>
         {% if g.selected %}<span class="chip ok">в рекламе</span>{% else %}<span class="chip">{{ g.reason }}</span>{% endif %}
-        <span class="muted"> · ≈ {{ g.clicks }} переходов · ≈ {{ g.need|floatformat:"0g" }} ₽</span>
+        {% if g.selected %}<span class="muted g-stat">из вашего бюджета ≈ {{ g.share|floatformat:"0g" }} ₽ · ≈ {{ g.share_clicks|plural:"переход,перехода,переходов" }}</span>
+        {% else %}<span class="muted g-stat">в полную силу ≈ {{ g.need|floatformat:"0g" }} ₽ · ≈ {{ g.clicks|plural:"переход,перехода,переходов" }}</span>{% endif %}
       </summary>
       <p class="hint">Самые частые запросы (показов в месяц):</p>
       <ul>{% for phrase, freq in g.examples %}<li>{{ phrase }} <span class="muted">— {{ freq }}</span></li>{% endfor %}</ul>

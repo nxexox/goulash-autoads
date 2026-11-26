@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% load static %}
 {% block auth %}
 <article>
-  <div class="logo" style="padding:0 0 24px"><span class="mark"><svg class="i"><use href="#i-target"/></svg></span>АвтоТаргет</div>
+  <div class="logo" style="padding:0 0 24px"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">АвтоТаргет</div>
   <h1>Реклама в Яндексе без настройки</h1>
   <p class="lead">Укажите сайт и бюджет — мы подберём запросы, подготовим объявления и запустим рекламу после вашего
     подтверждения.</p>

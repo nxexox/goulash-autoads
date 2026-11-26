@@ -62,7 +62,9 @@ class Executor:
         for group in snapshot["groups"]:
             group_id = self._ad_group(plan, group, campaign_id, snapshot["campaign"]["regions"])
             self._keywords(plan, group, group_id)
-            self._ad(plan, group, group_id, sitelinks_id, callout_ids, image_hashes)
+            urls = group.get("photos") or list(image_hashes)[:3]  # plans built before the library: any 3 photos
+            own = [h for url in urls for h in image_hashes.get(url, [])][:5]
+            self._ad(plan, group, group_id, sitelinks_id, callout_ids, own)
         plan.status = Plan.Status.CREATED
         plan.save(update_fields=["status"])
         log_change(
@@ -122,7 +124,8 @@ class Executor:
         self._remember(Kind.KEYWORD, key, group_id, {"added": added, "rejected": rejected})
 
     def _ad(self, plan, group, group_id, sitelinks_id, callout_ids, image_hashes) -> int:
-        item = payloads.ad(group, group_id, sitelinks_id, callout_ids, image_hashes)
+        org = plan.snapshot.get("organization")  # plans built before the lookup have none
+        item = payloads.ad(group, group_id, sitelinks_id, callout_ids, image_hashes, org["id"] if org else None)
 
         def find():
             found = self._read("ads", {"SelectionCriteria": {"AdGroupIds": [group_id]}, "FieldNames": ["Id"]}, "Ads")
@@ -150,21 +153,28 @@ class Executor:
             lambda: None,
         )
 
-    def _images(self, plan: Plan, items: list[dict]) -> list[str]:
-        """Up to 3 site photos as squares (plus 16:9 for wide ones); a photo gone from the site is skipped."""
-        hashes = []
-        for photo in items[:3]:
+    def _images(self, plan: Plan, items: list[dict]) -> dict[str, list[str]]:
+        """Each enabled photo uploaded once, as a square (plus 16:9 for wide ones): url → its image hashes. A photo
+        gone from the site or the disk is skipped."""
+        hashes: dict[str, list[str]] = {}
+        for photo in items[: photos.LIBRARY_MAX]:
             formats = [("square", photos.SQUARE, "REGULAR")]
             if photo.get("width", 0) / max(photo.get("height", 1), 1) >= 1.2:
                 formats.append(("wide", photos.WIDE, "WIDE"))
             for suffix, size, image_type in formats:
                 key = f"image:{photo['url']}:{suffix}"
                 image_hash = self._known(Kind.IMAGE, key)
-                if image_hash is None and (data := self.fetch(photo["url"])):
+                data = photos.read(photo["url"], self.fetch) if image_hash is None else None
+                try:
+                    cropped = photos.crop(data, size) if data else None
+                except Exception:  # noqa: BLE001 — the site answered with a page, not a picture: skipped like a gone photo
+                    log.warning("not an image: %s", photo["url"])
+                    cropped = None
+                if cropped:
                     body = {
                         "AdImages": [
                             {
-                                "ImageData": base64.b64encode(photos.crop(data, size)).decode(),
+                                "ImageData": base64.b64encode(cropped).decode(),
                                 "Name": f"{suffix}.jpg",
                                 "Type": image_type,
                             }
@@ -176,8 +186,8 @@ class Executor:
                     if image_hash:
                         self._remember(Kind.IMAGE, key, image_hash)
                 if image_hash:
-                    hashes.append(image_hash)
-        return hashes[:5]
+                    hashes.setdefault(photo["url"], []).append(image_hash)
+        return hashes
 
     # --- after creation ---------------------------------------------------------------------------------------
 
@@ -190,6 +200,17 @@ class Executor:
 
     def pause(self, *, actor: str = "user", reason_code: str = "owner_paused", reason_params: dict | None = None):
         self._campaign_state("suspend", "pause", actor, reason_code, reason_params)
+
+    def remove(self) -> str:
+        """Takes the campaign off Direct: deleted if it never ran (Direct allows that only then), otherwise stopped
+        and archived; «stopped» when Direct does not archive it yet. Returns what happened."""
+        ids = {"SelectionCriteria": {"Ids": [self.campaign_id()]}}
+        deleted = self.direct.call("campaigns", "delete", ids, version="v501").result.get("DeleteResults", [{}])
+        if not deleted[0].get("Errors"):
+            return "deleted"
+        self.direct.call("campaigns", "suspend", ids, version="v501")
+        archived = self.direct.call("campaigns", "archive", ids, version="v501").result.get("ArchiveResults", [{}])
+        return "stopped" if archived[0].get("Errors") else "archived"
 
     def resume(self) -> None:
         self._campaign_state("resume", "resume", "user", "owner_resumed", None)
@@ -337,7 +358,7 @@ class Executor:
         log_change(self.business, "ads", reason_code="owner_ads", actor="user", reason_params={"count": len(texts)})
         return len(texts)
 
-    def add_negatives(self, words: list[str], *, reason_params: dict) -> None:
+    def add_negatives(self, words: list[str], *, reason_params: dict, reason_code: str = "loop_negatives") -> None:
         """Merges new negative words into the campaign's list (Direct replaces the whole list on update)."""
         current = self._campaign_field("NegativeKeywords")
         merged = payloads.merge_negatives(current, words)
@@ -345,21 +366,21 @@ class Executor:
         log_change(
             self.business,
             "negatives",
-            reason_code="loop_negatives",
+            reason_code=reason_code,
             actor="system",
             before={"count": len(current)},
             after={"count": len(merged), "words": words},
             reason_params=reason_params,
         )
 
-    def exclude_sites(self, sites: list[str], *, reason_params: dict) -> None:
+    def exclude_sites(self, sites: list[str], *, reason_params: dict, reason_code: str = "loop_sites") -> None:
         current = self._campaign_field("ExcludedSites")
         merged = list(dict.fromkeys(current + sites))[:1000]
         self._update_campaign({"ExcludedSites": {"Items": merged}}, "Исключение площадок")
         log_change(
             self.business,
             "exclude_sites",
-            reason_code="loop_sites",
+            reason_code=reason_code,
             actor="system",
             before={"count": len(current)},
             after={"count": len(merged), "sites": sites},
@@ -381,6 +402,23 @@ class Executor:
                 reason_params={**reason_params, "count": len(added), "examples": ", ".join(added[:3])},
             )
         return len(added)
+
+    def suspend_group(self, ad_group_id: int, *, reason_params: dict) -> None:
+        """Stops a service: its ads suspended, the campaign's strategy spends on the other groups."""
+        ads = self._read("ads", {"SelectionCriteria": {"AdGroupIds": [ad_group_id]}, "FieldNames": ["Id"]}, "Ads")
+        if not ads:
+            return
+        ids = {"SelectionCriteria": {"Ids": [a["Id"] for a in ads]}}
+        result = self.direct.call("ads", "suspend", ids, version="v501").result
+        _raise_item_errors(result, "Остановка услуги", key="SuspendResults")
+        log_change(
+            self.business,
+            "pause_group",
+            reason_code="loop_group_paused",
+            actor="system",
+            after={"ad_group_id": ad_group_id, "ads": [a["Id"] for a in ads]},
+            reason_params=reason_params,
+        )
 
     def excluded_sites(self) -> list[str]:
         return self._campaign_field("ExcludedSites")
