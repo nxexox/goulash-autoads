@@ -1,0 +1,169 @@
+{% extends "site/layout.html" %}
+{% block title %}EasyTarget — реклама в Яндексе по адресу вашего сайта{% endblock %}
+{% block page %}
+{% comment %} One moment of motion: the demo runs the preparation step by step (the same steps the owner sees on the
+   waiting screen) and ends with the ad. With reduced motion the finished state is shown at once. {% endcomment %}
+<section class="s-hero">
+  <div class="s-wrap s-hero-grid">
+    <div>
+      <h1>Реклама в Яндексе по адресу вашего сайта</h1>
+      <p class="s-lead">EasyTarget изучит ваш сайт, подберёт запросы, по которым ищут ваши услуги, напишет объявления и
+        соберёт кампанию в вашем кабинете Яндекс Директа. Вы проверяете и нажимаете «Запустить» — дальше сервис каждый
+        день следит за деньгами и чистит рекламу от лишнего.</p>
+      <div class="s-cta">
+        <a class="s-btn s-btn-main" href="{% url 'login' %}">Начать — нужен только сайт</a>
+        <a class="s-link-light" href="{% url 'site_how' %}">Как это работает</a>
+      </div>
+      <ul class="s-facts">
+        <li><b>~10 минут</b> до готовой кампании</li>
+        <li><b>Ваш счёт</b> в Директе — деньги на рекламу мы не списываем</li>
+        <li><b>Лимит</b> бюджета не превышаем и не повышаем</li>
+      </ul>
+    </div>
+
+    <div class="s-demo" aria-label="Пример: как готовится кампания по адресу сайта">
+      <div class="s-field"><span>Сайт</span><b class="s-typed" data-text="цветы-ромашка.рф">цветы-ромашка.рф</b><i class="s-caret" aria-hidden="true"></i></div>
+      <div class="s-progress" role="img" aria-label="Подготовка кампании: все шаги выполнены">
+        <div class="s-bar"><span></span></div>
+        <ol>
+          <li>Изучаем сайт и отзывы</li>
+          <li>Собираем профиль бизнеса</li>
+          <li>Подбираем и чистим запросы</li>
+          <li>Пишем объявления</li>
+          <li>Кампания готова — ждёт вашего «Запустить»</li>
+        </ol>
+      </div>
+      <div class="s-result">
+        <div class="serp">
+          <span class="serp-label">Реклама</span>
+          <span class="serp-title">Букеты с доставкой за 2 часа — «Ромашка»</span>
+          <span class="serp-url">цветы-ромашка.рф › букеты</span>
+          <p class="serp-text">Соберём букет к вашему времени. Фото перед отправкой. Оплата при получении.</p>
+          <div class="serp-links"><span>Каталог</span><span>Доставка</span><span>Свадебные</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s-section">
+  <div class="s-wrap">
+    <h2>Для кого</h2>
+    <p class="s-sub">Для владельцев небольшого бизнеса, у которых есть сайт или страница ВКонтакте и нет времени
+      разбираться в настройках Директа или платить специалисту за каждую правку.</p>
+    <ul class="s-tags">
+      <li>Салоны красоты и маникюр</li><li>Ремонт и отделка</li><li>Доставка цветов и подарков</li>
+      <li>Автосервисы</li><li>Курсы и репетиторы</li><li>Клининг</li><li>Фитнес и йога</li>
+      <li>Мебель на заказ</li><li>Кафе и кондитерские</li><li>Фотостудии</li>
+    </ul>
+  </div>
+</section>
+
+<section class="s-section s-alt">
+  <div class="s-wrap">
+    <h2>Что вы получите</h2>
+    <div class="s-features">
+      <article>
+        <h3>Профиль бизнеса</h3>
+        <p>Услуги, цены, адрес, часы работы и преимущества — с вашего сайта и из открытых источников. Всё, что сервис
+          вывел сам, помечено «проверьте», а у каждого факта есть источник. Профиль можно поправить в любой момент.</p>
+      </article>
+      <article>
+        <h3>Запросы без мусора</h3>
+        <p>Сервис находит, как люди ищут ваши услуги в вашем городе, и заранее убирает лишнее: «бесплатно»,
+          «своими руками», «вакансии», чужие города. Так деньги не уходят на тех, кто не станет клиентом.</p>
+      </article>
+      <article>
+        <h3>Объявления, как в выдаче</h3>
+        <p>Тексты, быстрые ссылки, уточнения и картинки для каждой услуги. Вы видите их так, как увидят клиенты, и
+          можете переписать любой текст или попросить новый вариант.</p>
+      </article>
+      <article>
+        <h3>Бюджет по услугам</h3>
+        <p>Сумма делится между услугами: сначала те, что вы отметили важными, затем те, где переход дешевле. Ещё до
+          запуска видно, сколько примерно переходов даст выбранный бюджет.</p>
+      </article>
+      <article>
+        <h3>Кампания в вашем кабинете</h3>
+        <p>Всё создаётся в вашем Яндекс Директе, деньги остаются на вашем счёте. Без вашего «Запустить» показов нет —
+          кампания ждёт в черновике.</p>
+      </article>
+      <article>
+        <h3>Ежедневный контроль</h3>
+        <p>После запуска сервис каждый час сверяет расход с лимитом и смотрит, по каким запросам и где показывалась
+          реклама. Мусорные запросы — в исключения, удачные — в кампанию, пустые площадки — в чёрный список. Сеть
+          Яндекса, которая ест бюджет на случайных нажатиях, он выключает, а услугу с заявкой в разы дороже
+          остальных — ставит на паузу, чтобы деньги ушли туда, где заявки дешевле. Каждое действие — в журнале с
+          причиной.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="s-section">
+  <div class="s-wrap s-split">
+    <div>
+      <h2>Больше лимита не потратится</h2>
+      <p>Вы задаёте сумму на срок — это потолок. Он стоит и в самом Директе, и в нашей проверке: каждый час сервис
+        смотрит расход и ставит паузу заранее, если до лимита осталось меньше, чем может уйти до следующей проверки.</p>
+      <p>Сервис никогда не повышает лимит сам. Продлить рекламу или добавить денег можете только вы.</p>
+      <a href="{% url 'site_budget' %}">Подробнее о бюджете и контроле</a>
+    </div>
+    <figure class="s-budget" aria-label="Пример: потрачено 62 % лимита, сервис держит запас до следующей проверки">
+      <div class="s-budget-head"><span>Потрачено</span><b>62 %</b></div>
+      <div class="s-meter"><span class="spent" style="width:62%"></span><span class="reserve" style="left:62%;width:14%"></span></div>
+      <figcaption><span><i class="dot spent"></i>Потрачено</span><span><i class="dot reserve"></i>Запас до следующей проверки</span><span class="limit">Ваш лимит</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="s-section s-alt">
+  <div class="s-wrap">
+    <h2>Вы всегда знаете, что изменилось и почему</h2>
+    <p class="s-sub">Каждое действие сервиса записывается в журнал простыми словами. Так выглядят записи:</p>
+    <ul class="s-log">
+      <li><time>сегодня, 10:04</time><b>Добавили слово-исключение «бесплатно»</b><span>По нему ищут не то, что вы продаёте: 12 переходов, ни одной заявки.</span></li>
+      <li><time>сегодня, 10:04</time><b>Отключили площадку в приложении-игре</b><span>Много случайных нажатий, заявок нет.</span></li>
+      <li><time>сегодня, 03:00</time><b>Выключили показы в сети Яндекса до завтра</b><span>За ночь сеть потратила пятую часть дневного бюджета, больше половины — в приложениях со случайными нажатиями.</span></li>
+      <li><time>вчера, 10:02</time><b>Поставили на паузу услугу «Свадебные букеты»</b><span>Заявка по ней в 3 раза дороже, чем по остальным. Деньги пойдут на услуги, где заявки дешевле. Вернуть — одной кнопкой.</span></li>
+      <li><time>вчера, 10:02</time><b>Добавили запрос «букет на выписку»</b><span>По нему к вам уже приходили с рекламы — пусть показывается напрямую.</span></li>
+      <li><time>вчера, 18:05</time><b>Остановили рекламу</b><span>До лимита осталось меньше, чем уйдёт за час. Продлить можно одной кнопкой.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="s-section">
+  <div class="s-wrap">
+    <h2>Четыре шага до запуска</h2>
+    <ol class="s-steps">
+      <li><span class="who">Вы</span><b>Входите через Яндекс ID и даёте адрес сайта</b><p>Плюс бюджет и город — или несколько, где ждёте клиентов.</p></li>
+      <li><span class="who us">Сервис</span><b>Собирает профиль бизнеса</b><p>Вы проверяете услуги, цены и адрес и правите, если нужно.</p></li>
+      <li><span class="who us">Сервис</span><b>Готовит запросы и объявления</b><p>Убирает лишние запросы, делит бюджет между услугами, пишет тексты.</p></li>
+      <li><span class="who">Вы</span><b>Смотрите кампанию и запускаете</b><p>Объявления — как в выдаче, бюджет и прогноз — на одном экране.</p></li>
+    </ol>
+    <p><a href="{% url 'site_how' %}">Подробно о каждом шаге</a></p>
+  </div>
+</section>
+
+{% include "site/_cta.html" %}
+<script>
+  (function () {
+    var demo = document.querySelector(".s-demo");
+    if (!demo || matchMedia("(prefers-reduced-motion: reduce)").matches) { if (demo) demo.classList.add("is-done"); return; }
+    var typed = demo.querySelector(".s-typed"), text = typed.dataset.text, steps = demo.querySelectorAll(".s-progress li"),
+        bar = demo.querySelector(".s-bar span"), i = 0;
+    demo.classList.add("is-running"); typed.textContent = "";
+    var type = setInterval(function () {
+      typed.textContent = text.slice(0, ++i);
+      if (i < text.length) return;
+      clearInterval(type); demo.classList.add("is-typed");
+      var s = 0;
+      (function next() {
+        steps.forEach(function (li, k) { li.className = k < s ? "done" : k === s ? "now" : ""; });
+        bar.style.width = Math.round(s / steps.length * 100) + "%";
+        if (s++ < steps.length) setTimeout(next, 650); else demo.classList.add("is-done");
+      })();
+    }, 60);
+  })();
+</script>
+{% endblock %}

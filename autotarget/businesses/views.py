@@ -204,6 +204,13 @@ def _sort_columns(tab: str, query: str, sort: str) -> list[dict]:
     return columns
 
 
+def home(request):
+    """The site's front page: the landing for a guest, the campaign list for a signed-in owner."""
+    if not request.user.is_authenticated:
+        return render(request, "site/home.html", {"dark_top": True})
+    return business_list(request)
+
+
 @login_required
 def business_list(request):
     businesses = request.user.businesses.order_by("-updated_at")

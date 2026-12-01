@@ -1,13 +1,38 @@
-{% extends "base.html" %}
+{% extends "site/layout.html" %}
 {% load static %}
-{% block auth %}
-<article>
-  <div class="logo" style="padding:0 0 24px"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">EasyTarget</div>
-  <h1>Реклама в Яндексе без настройки</h1>
-  <p class="lead">Укажите сайт и бюджет — мы подберём запросы, подготовим объявления и запустим рекламу после вашего
-    подтверждения.</p>
-  <a href="{% url 'yandex_start' %}" role="button" class="lg" style="width:100%">Войти через Яндекс</a>
-  <p class="hint" style="margin-top:16px">Яндекс попросит доступ к Директу и Метрике: так мы создадим рекламу в вашем
-    кабинете и покажем, сколько заявок она принесла. Деньги остаются на вашем счёте в Директе — мы их не списываем.</p>
-</article>
+{% block title %}Вход — EasyTarget{% endblock %}
+{% block page %}
+{% comment %} Sign-in: the official «Войти с Яндекс ID» button, unchanged as Yandex requires (its colour, stroke, text,
+   icon and paddings may not be altered; only the official variants and sizes). {% endcomment %}
+<section class="s-login">
+  <div class="s-wrap s-login-grid">
+    <div class="s-login-card">
+      <h1>Вход в EasyTarget</h1>
+      <p>Войдите под логином Яндекса, где у вас кабинет Яндекс Директа. Отдельная регистрация не нужна.</p>
+      {% for message in messages %}<p role="alert" class="s-alert">{{ message }}</p>{% endfor %}
+      <a class="s-yaid" href="{% url 'yandex_start' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
+        <img class="on-light" src="{% static 'img/yandex-id-black.svg' %}" alt="Войти с Яндекс ID" width="260" height="56">
+        <img class="on-dark" src="{% static 'img/yandex-id-white.svg' %}" alt="Войти с Яндекс ID" width="260" height="56">
+      </a>
+      <p class="s-small">Нет кабинета Директа? Заведите его бесплатно на
+        <a href="https://direct.yandex.ru/" rel="noopener">direct.yandex.ru</a> и возвращайтесь.</p>
+    </div>
+
+    <div class="s-login-info">
+      <h2>Что будет дальше</h2>
+      <ol class="s-login-steps">
+        <li><b>Откроется страница Яндекс ID.</b> Пароль вы вводите на стороне Яндекса — сервис его не видит.</li>
+        <li><b>Яндекс спросит разрешение</b> для EasyTarget:
+          <ul>
+            <li>Яндекс Директ — создавать и менять кампании в вашем кабинете;</li>
+            <li>Яндекс Метрика — выбрать или создать счётчик и цели, чтобы считать заявки;</li>
+            <li>ваш логин и имя — чтобы узнать вас при следующем входе.</li>
+          </ul></li>
+        <li><b>Вы вернётесь в EasyTarget</b> и сразу сможете ввести адрес сайта.</li>
+      </ol>
+      <p class="s-small">Деньги остаются на вашем счёте в Директе, без вашего «Запустить» показов нет. Отозвать доступ
+        можно в любой момент в настройках Яндекс ID.</p>
+    </div>
+  </div>
+</section>
 {% endblock %}

@@ -112,7 +112,7 @@
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% include "_icons.html" %}
-{% if user.is_authenticated %}
+{% block body %}{% if user.is_authenticated %}
 {% with url_name=request.resolver_match.url_name %}
 <div class="app">
   <aside class="side" id="side">
@@ -208,11 +208,11 @@
 </div>
 {% endwith %}
 {% else %}
-<div class="auth">
+{% block guest %}<div class="auth">
   {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
   {% block auth %}{% endblock %}
-</div>
-{% endif %}
+</div>{% endblock %}
+{% endif %}{% endblock %}
 <div class="unsaved" id="unsaved" hidden role="status" aria-live="polite">
   <svg class="i"><use href="#i-edit"/></svg>
   <span>Есть несохранённые изменения: <b id="unsaved-what"></b></span>

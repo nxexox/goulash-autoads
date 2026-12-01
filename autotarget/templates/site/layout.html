@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %} The public site: front page, «Как это работает», «Бюджет и контроль», «Вопросы», «Вход».
+   Shown to everyone, signed in or not; a signed-in owner gets «В кабинет» instead of «Войти». {% endcomment %}
+{% block body %}
+<div class="site">
+  <header class="s-top{% if dark_top %} on-dark{% endif %}">
+    <div class="s-wrap s-top-row">
+      <a class="s-logo" href="{% url 'business_list' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30">EasyTarget</a>
+      <nav class="s-nav" aria-label="Разделы сайта">
+        <a href="{% url 'site_how' %}"{% if page == "how" %} aria-current="page"{% endif %}>Как это работает</a>
+        <a href="{% url 'site_budget' %}"{% if page == "budget" %} aria-current="page"{% endif %}>Бюджет и контроль</a>
+        <a href="{% url 'site_faq' %}"{% if page == "faq" %} aria-current="page"{% endif %}>Вопросы</a>
+      </nav>
+      {% if user.is_authenticated %}
+        <a class="s-btn s-btn-ghost" href="{% url 'business_list' %}">В кабинет</a>
+      {% else %}
+        <a class="s-btn s-btn-ghost" href="{% url 'login' %}">Войти</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main>{% block page %}{% endblock %}</main>
+
+  <footer class="s-foot">
+    <div class="s-wrap s-foot-row">
+      <div>
+        <a class="s-logo" href="{% url 'business_list' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="26" height="26">EasyTarget</a>
+        <p>Реклама в Яндекс Директе для малого бизнеса: от адреса сайта до запущенной кампании и ежедневного контроля.</p>
+      </div>
+      <nav aria-label="Ссылки в подвале">
+        <a href="{% url 'site_how' %}">Как это работает</a>
+        <a href="{% url 'site_budget' %}">Бюджет и контроль</a>
+        <a href="{% url 'site_faq' %}">Вопросы</a>
+        <a href="{% url 'login' %}">Вход</a>
+      </nav>
+    </div>
+    <div class="s-wrap s-foot-note">© {% now "Y" %} EasyTarget. Яндекс, Яндекс Директ и Яндекс Метрика — сервисы ООО «Яндекс».</div>
+  </footer>
+</div>
+{% endblock %}

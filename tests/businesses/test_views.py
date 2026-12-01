@@ -22,8 +22,20 @@ def business(owner):
 
 
 @pytest.mark.django_db
-def test_anonymous_is_sent_to_login(client):
-    assert client.get(reverse("business_list")).url.startswith(reverse("login"))
+def test_guest_sees_the_landing_and_the_cabinet_stays_closed(client):
+    page = client.get(reverse("business_list")).content.decode()
+    assert "Реклама в Яндексе по адресу вашего сайта" in page and f'href="{reverse("login")}"' in page
+    for name in ("site_how", "site_budget", "site_faq"):
+        assert client.get(reverse(name)).status_code == 200
+    login = client.get(reverse("login")).content.decode()
+    assert reverse("yandex_start") in login and "Войти с Яндекс ID" in login
+    assert client.get(reverse("business_new")).url.startswith(reverse("login"))
+
+
+@pytest.mark.django_db
+def test_signed_in_owner_gets_the_cabinet_not_the_landing(client, owner):
+    client.force_login(owner)
+    assert "по адресу вашего сайта" not in client.get(reverse("business_list")).content.decode()
 
 
 @pytest.mark.django_db
