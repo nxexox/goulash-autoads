@@ -81,6 +81,45 @@ def test_semantics_saves_groups_negatives_defaults_and_moves_to_parameters(monke
     assert business.ad_settings["budget"] == "6000"
 
 
+def test_other_places_drop_queries_about_other_cities_and_recompute_the_forecast(monkeypatch):
+    test_semantics_saves_groups_negatives_defaults_and_moves_to_parameters(monkeypatch)
+    business = Business.objects.get()
+    cluster = business.clusters.get()
+    business.queries.create(
+        phrase="маникюр москва", frequency=300, source="wordstat", label="relevant", cluster=cluster
+    )
+
+    class GeoLlm:
+        def complete_json(self, model, messages, schema):
+            assert "город: Казань" in messages[1]["content"]  # judged for the new place
+            listing = messages[1]["content"].split("Запросы:\n")[1].splitlines()
+            items = [
+                {"n": i, "l": "i", "s": 0, "c": "geo"} if "москва" in line else {"n": i, "l": "r", "s": 1}
+                for i, line in enumerate(listing, 1)
+            ]
+            return JsonResult(schema.model_validate({"items": items}), Usage())
+
+    class SmallLive4:
+        def forecast(self, phrases, regions):
+            assert regions == [43] and phrases == ["маникюр цена"]
+            return Forecast(90, 6, 0, Decimal("600"), Decimal("700"), Decimal("900"), [])
+
+    monkeypatch.setattr(clients, "llm_client", lambda *_a, **_k: GeoLlm())
+    monkeypatch.setattr(clients, "live4_client", lambda token: SmallLive4())
+    business.ad_settings = {**business.ad_settings, "regions": [{"id": 43, "name": "Казань"}]}
+    business.stale = "recheck"
+    business.save()
+
+    tasks.recheck_region(business_id=business.pk)
+
+    business.refresh_from_db()
+    cluster.refresh_from_db()
+    assert business.stale == "region" and cluster.forecast["clicks"] == 6
+    assert list(cluster.queries.values_list("phrase", flat=True)) == ["маникюр цена"]
+    assert business.negative_keywords.filter(phrase="москва", category="geo").exists() is False  # a city stays usable
+    assert business.ad_settings["searched_in"] == {"key": "54", "names": "Екатеринбург"}
+
+
 def test_rerun_keeps_owner_negative_words(monkeypatch):
     test_semantics_saves_groups_negatives_defaults_and_moves_to_parameters(monkeypatch)
     business = Business.objects.get()
@@ -138,3 +177,22 @@ def test_a_small_quick_budget_runs_for_fewer_days():
     )
     settings = quick_settings(business, {}, [])
     assert settings["budget"] == "400" and settings["end"] == "2026-12-08"  # 8 days × 50 ₽
+
+
+def test_search_log_says_per_service_what_was_searched_and_where_queries_went():
+    from autotarget.pipeline.semantics import Candidate, Judged
+    from autotarget.semantics.tasks import search_log
+
+    seeds = [("билеты на концерт", "Билеты"), ("организовать концерт", "Организация")]
+    candidates = [Candidate("билеты на концерт москва", 900, "билеты на концерт"),
+                  Candidate("организовать концерт билеты", 50, "организовать концерт"),
+                  Candidate("организовать концерт бесплатно", 30, "организовать концерт")]  # fmt: skip
+    judged = [Judged("билеты на концерт москва", 900, "relevant", "Билеты"),
+              Judged("организовать концерт билеты", 50, "relevant", "Билеты"),
+              Judged("организовать концерт бесплатно", 30, "irrelevant", None)]  # fmt: skip
+    log = search_log(seeds, candidates, judged)
+    org = log["Организация"]
+    assert (org["kept"], org["other"], org["rejected"]) == (0, 1, 1)
+    assert org["seeds"][0] == {"phrase": "организовать концерт", "found": 2,
+                               "top": ["организовать концерт билеты", "организовать концерт бесплатно"]}  # fmt: skip
+    assert log["Билеты"]["kept"] == 1

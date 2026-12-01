@@ -1,39 +1,55 @@
-{% load wizard %}
+{% load wizard %}{# «Симуляции»: versions of the campaign — run, change, run again, pick one for Direct. Context: stats.versions.context #}
 <article class="sim-run" id="simulation" {% if sim.status == "running" %}hx-get="{% url 'business_simulate_status' business.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-  <div class="block-head"><h3>Как отработает реклама <span class="chip sim">Симуляция</span></h3></div>
+  <div class="block-head"><h3>Симуляции <span class="chip sim">Без затрат</span></h3></div>
+  {% if not runs %}
+    <p class="hint">Прогоним кампанию на модели Яндекс Директа на весь срок и бюджет — как будто она уже отработала: расход, переходы
+      и заявки по дням, что сделает оптимизатор и почему. Потом меняйте бюджет, услуги и объявления и прогоняйте снова — выберите
+      лучшую версию и запустите её в Директе. Бесплатно, в Директ ничего не отправляется, 1–3 минуты.</p>
+  {% endif %}
   {% if sim.status == "running" %}
-    <p>Прогоняем вашу кампанию на модели Яндекс Директа на весь срок…</p>
+    <p>Версия {{ sim.number }}: прогоняем кампанию на весь срок…</p>
     <div class="bar"><i style="width:{% widthratio sim.progress 1 100 %}%"></i></div>
-    <p class="muted">{% widthratio sim.progress 1 100 %}% · {% if sim.progress >= 0.7 %}кампания посчитана, досчитываем диапазон по другим вариантам спроса и сравнение без оптимизатора{% else %}обычно 1–3 минуты{% endif %}</p>
-    {% if sim.business_id and sim.business_id != business.pk %}<a href="{% url 'business_campaign' sim.business_id %}" role="button" class="secondary">Смотреть, как идёт: кампания-симуляция</a>{% endif %}
-  {% elif sim.status == "done" and sim.result.range %}
-    {% with r=sim.result.range w=sim.result.without %}
-    <div class="kpis even">
-      <article class="kpi"><div class="l">Потрачено</div><div class="v num">{{ r.spent.0|floatformat:"0g" }}–{{ r.spent.1|floatformat:"0g" }} ₽</div><div class="d">из {{ business.ad_settings.budget|floatformat:"0g" }} ₽</div></article>
-      <article class="kpi"><div class="l">Переходы</div><div class="v num">{{ r.clicks.0|floatformat:"0g" }}–{{ r.clicks.1|floatformat:"0g" }}</div></article>
-      <article class="kpi"><div class="l">Заявки</div><div class="v num">{{ r.conversions.0 }}–{{ r.conversions.1 }}</div><div class="d">{% if r.cpa %}{{ r.cpa.0|floatformat:"0g" }}–{{ r.cpa.1|floatformat:"0g" }} ₽ за заявку{% endif %}</div></article>
-      <article class="kpi"><div class="l">Впустую</div><div class="v num">{{ r.waste.0 }}–{{ r.waste.1 }}%</div><div class="d">мусорные запросы и плохие площадки</div></article>
-    </div>
-    <p class="hint">Без нашего оптимизатора та же кампания: заявок {{ w.conversions }}{% if w.cpa %}, {{ w.cpa|floatformat:"0g" }} ₽ за заявку{% endif %}, впустую {{ w.waste }}%.
-      Это модель рынка на данных вашего бизнеса (запросы и прогноз Яндекса), а не обещание: реальные цифры зависят от конкурентов и сайта.</p>
-    <div class="actions">
-      {% if sim.business_id != business.pk %}<a href="{% url 'business_campaign' sim.business_id %}" role="button">Открыть кампанию-симуляцию: статистика и журнал по дням</a>{% endif %}
-      <form method="post" action="{% url 'business_simulate' business.pk %}" class="inline-form">{% csrf_token %}
-      <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" title="Бюджет на период">
-      <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
-      <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
-      <button type="submit" class="secondary">Пересчитать</button></form>
-    </div>
-    {% endwith %}
-  {% else %}
-    {% if sim.status == "failed" %}<p class="note-warn">Не получилось посчитать: {{ sim.error|truncatechars:160 }}</p>{% endif %}
-    <p class="hint">Прогоним вашу кампанию на модели Яндекс Директа на весь срок и бюджет — как будто она уже отработала: расход, переходы и заявки по дням,
-      что сделает оптимизатор и почему. Бесплатно, в Директ ничего не отправляется, около минуты.</p>
-    <form method="post" action="{% url 'business_simulate' business.pk %}" class="inline-form">{% csrf_token %}
-      <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" title="Бюджет на период">
-      <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
-      <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
-      <button type="submit">Посмотреть, как отработает кампания</button></form>
-    <p class="hint">По умолчанию — бюджет и срок кампании. Сезонность пока не учитывается.</p>
+    <p class="muted">{% widthratio sim.progress 1 100 %}% · {% if sim.progress >= 0.89 %}кампания посчитана, сравниваем с той же кампанией без нашего оптимизатора{% elif sim.progress >= 0.55 %}кампания посчитана — её журнал уже можно смотреть; досчитываем, как пошло бы при другом спросе ({% if sim.progress >= 0.72 %}2{% else %}1{% endif %} из 2){% else %}обычно 1–3 минуты{% endif %}
+      {% if sim.business_id and sim.business_id != source.pk %}· <a href="{% url 'business_campaign' sim.business_id %}">смотреть, как идёт</a>{% endif %}</p>
+  {% elif sim.status == "failed" %}<p class="note-warn">Версия {{ sim.number }} не посчиталась: {{ sim.error|truncatechars:160 }}</p>{% endif %}
+
+  {% if runs %}
+  <div class="table-wrap"><table class="versions">
+    <thead><tr><th>Версия</th><th>Что меняли</th><th class="num">Бюджет</th><th class="num">Заявки</th><th class="num">Цена заявки</th><th class="num">Расход</th><th class="num">Переходы</th><th></th></tr></thead>
+    <tbody>{% for run in runs %}{% with r=run.result.range s=run.base.ad_settings %}
+      <tr {% if run.pk == best_id %}class="best"{% endif %}>
+        <td>{{ run.number }}{% if run.pk == best_id %} <span class="chip ok">Лучшая</span>{% endif %}<br><small class="muted">{{ run.started_at|date:"d.m H:i" }}</small></td>
+        <td>{{ run.note|default:"—" }}{% if run.status != "done" %} <small class="muted">· {{ run.get_status_display|lower }}</small>{% endif %}</td>
+        <td class="num">{% if s.budget %}{{ s.budget|floatformat:"0g" }} ₽<br><small class="muted">до {{ s.end|iso_date }}</small>{% else %}—{% endif %}</td>
+        {% if r %}
+        <td class="num"><b>{{ r.conversions.0 }}–{{ r.conversions.1 }}</b></td>
+        <td class="num">{% if r.cpa %}{{ r.cpa.0|floatformat:"0g" }}–{{ r.cpa.1|floatformat:"0g" }} ₽{% else %}—{% endif %}</td>
+        <td class="num">{{ r.spent.0|floatformat:"0g" }}–{{ r.spent.1|floatformat:"0g" }} ₽</td>
+        <td class="num">{{ r.clicks.0|floatformat:"0g" }}–{{ r.clicks.1|floatformat:"0g" }}</td>
+        {% else %}<td colspan="4" class="muted">{% if run.status == "running" %}{% widthratio run.progress 1 100 %}%{% else %}нет итога{% endif %}</td>{% endif %}
+        <td><div class="row-actions">
+          {% if run.business_id and run.business_id != source.pk %}<a href="{% url 'business_campaign' run.business_id %}" class="ibtn" data-tip="Открыть: статистика и журнал по дням" aria-label="Открыть"><svg class="i"><use href="#i-chart"/></svg></a>{% endif %}
+          {% if run.base_id and run.status != "running" %}
+          <form method="post" action="{% url 'sim_edit' run.pk %}" class="inline">{% csrf_token %}<button type="submit" class="ibtn" data-tip="Изменить: бюджет, срок, услуги или объявления — и прогнать ещё раз" aria-label="Изменить"><svg class="i"><use href="#i-edit"/></svg></button></form>
+          {% if r %}<form method="post" action="{% url 'sim_apply' run.pk %}" class="inline" data-confirm-title="Перенести версию {{ run.number }} в кампанию?"
+                data-confirm="{% if source.stage == 'preview' %}Бюджет, срок, настройки, услуги и тексты объявлений этой версии станут настройками кампании. В Директ ничего не отправится, пока вы не нажмёте «Создать рекламу в Директе».{% else %}Бюджет, срок, регион, места показа, расписание и цель этой версии уйдут в вашу кампанию в Директе.{% endif %}">{% csrf_token %}
+            <button type="submit" class="ibtn primary" data-tip="Взять настройки этой версии в кампанию" aria-label="Взять настройки этой версии"><svg class="i"><use href="#i-copy"/></svg></button></form>{% endif %}
+          {% endif %}
+        </div></td>
+      </tr>{% endwith %}{% endfor %}</tbody>
+  </table></div>
+  <p class="hint">Диапазон — по нескольким вариантам спроса. Лучшая — больше заявок, при равенстве дешевле. Это модель рынка на данных вашего
+    бизнеса, а не обещание: реальные цифры зависят от конкурентов и сайта.
+    {% if sim.result.prices == "auction" %}Цены кликов — по сегодняшним торгам Директа за ваши запросы.{% elif sim.result.prices == "forecast" %}Цены кликов — по прогнозу Яндекса с нашей поправкой; точнее станут, когда кампания появится в Директе.{% endif %}{% with w=sim.result.without %}{% if w %} Без нашего оптимизатора последняя версия:
+    заявок {{ w.conversions }}{% if w.cpa %}, {{ w.cpa|floatformat:"0g" }} ₽ за заявку{% endif %}, впустую {{ w.waste }}%.{% endif %}{% endwith %}</p>
+  {% endif %}
+
+  {% if not draft and not business.ad_settings.simulated %}
+  <form method="post" action="{% url 'business_simulate' business.pk %}" class="inline-form" id="sim-form">{% csrf_token %}
+    <input type="number" name="budget" min="300" step="50" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" title="Бюджет на период">
+    <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
+    <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
+    <button type="submit" {% if sim.status == "running" %}disabled{% endif %}>{% if runs %}Прогнать с этим бюджетом и сроком{% else %}Запустить симуляцию{% endif %}</button></form>
+  <p class="hint">Бюджет и срок — как в кампании, можно поменять здесь. Чтобы поменять услуги, объявления или места показа — «Изменить» у версии.</p>
   {% endif %}
 </article>

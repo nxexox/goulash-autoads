@@ -6,6 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from autotarget import clients
+from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
 from autotarget.pipeline import ad_mix, ads, images
 
@@ -46,7 +47,7 @@ def running(business: Business) -> set[str]:
 
 def rewrite_ad(draft: AdDraft) -> AdDraft:
     business = draft.cluster.business
-    profile = business.profiles.first().data
+    profile = ad_settings.local_profile(business.profiles.first().data, business.ad_settings)  # owner's places
     service = next(
         (s for s in profile.get("services", []) if s["name"] == draft.cluster.name), {"name": draft.cluster.name}
     )
@@ -66,9 +67,16 @@ def rewrite_ad(draft: AdDraft) -> AdDraft:
 
 
 def rewrite_extras(business: Business) -> None:
-    profile = business.profiles.first().data
+    profile = ad_settings.local_profile(business.profiles.first().data, business.ad_settings)  # owner's places
     pages = [(s.url, s.meta.get("title", "")) for s in business.sources.filter(kind="page")]
-    extras, _ = ads.write_extras(profile, pages, clients.llm_client(business, "rewrite"), settings.LLM_MODEL_FAST)
+    before = ads.Extras(
+        sitelinks=[ads.Sitelink(**{"description": "", **s}) for s in business.ad_settings.get("sitelinks") or []],
+        callouts=business.ad_settings.get("callouts") or [],
+    )
+    extras, _ = ads.write_extras(
+        profile, pages, clients.llm_client(business, "rewrite"), settings.LLM_MODEL_FAST, before=before
+    )
+    business.refresh_from_db(fields=["ad_settings"])  # the owner may have saved other settings meanwhile
     business.ad_settings = {
         **business.ad_settings,
         "sitelinks": [s.model_dump() for s in extras.sitelinks],
@@ -81,7 +89,7 @@ def redraw(business: Business, cluster_id: int, wish: str = "") -> None:
     """Two new pictures for one group by button, with the owner's optional wish: added to the library next to the
     old ones (the owner picks); a refused wish is shown next to the button."""
     cluster = business.clusters.get(pk=cluster_id)
-    profile = business.profiles.first().data
+    profile = ad_settings.local_profile(business.profiles.first().data, business.ad_settings)  # owner's places
     llm = clients.llm_client(business, "redraw")
     drawn, refused = images.generate(
         business.pk, cluster.name, profile, llm, settings.LLM_MODEL_IMAGE_SCENE, settings.LLM_MODEL_IMAGE, 1, wish

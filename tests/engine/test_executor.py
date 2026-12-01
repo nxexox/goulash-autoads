@@ -229,3 +229,11 @@ def test_advertiser_data_round_trip(business, plan):
     client = ex.advertiser()
     assert client["TinInfo"] == {"TinType": "INDIVIDUAL", "Tin": "500100732259"}
     assert ChangeLog.objects.get().reason_code == "owner_advertiser"
+
+
+def test_long_operation_keys_fit_and_stay_stable(business, plan):
+    executor = Executor(business, FakeDirect())
+    url = "image:https://sun9-1.userapi.com/" + "x" * 300 + ".jpg:square"
+    key = executor._op_key(plan, url)
+    assert len(key) <= 128 and key == executor._op_key(plan, url) and key != executor._op_key(plan, url + "2")
+    assert executor._op_key(plan, "campaign") == f"{business.pk}:{plan.version}:campaign"  # short keys as before

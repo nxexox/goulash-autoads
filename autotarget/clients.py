@@ -31,7 +31,7 @@ def llm_client(business=None, step: str = "") -> LlmClient:
 
 
 def site_crawler() -> SiteCrawler:
-    return SiteCrawler()
+    return SiteCrawler(vk_token=settings.VK_SERVICE_TOKEN)
 
 
 def direct_client(access_token: str) -> DirectClient:

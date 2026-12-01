@@ -369,23 +369,37 @@ class Selection:
     clicks: dict[str, int] = field(default_factory=dict)  # selected service -> clicks that share buys
 
 
-def select(forecasts: list[GroupForecast], budget: Decimal, days: int, excluded: set[str] = frozenset()) -> Selection:
+def select(
+    forecasts: list[GroupForecast],
+    budget: Decimal,
+    days: int,
+    excluded: set[str] = frozenset(),
+    included: set[str] = frozenset(),
+    priorities: dict[str, str] | None = None,
+) -> Selection:
     """Groups with the cheapest clicks first while the budget covers them. A group that would get less than a
     third of its demand, or has too few clicks to learn from, stays in reserve with the reason. The best viable
     group is always taken, however small the budget: the owner's limit is the owner's choice, an empty campaign
     is not (the screen says how few clicks it buys). Each selected group gets its share of the budget, the shares
-    sum to at most the budget."""
+    sum to at most the budget. Groups the owner added (`included`) go first and are taken whatever their demand."""
     scale = Decimal(days) / Decimal(30)
-    ranked = sorted(forecasts, key=lambda g: -g.clicks_per_ruble)
+    # the owner's «важнее» services get money first, «меньше» — what is left
+    rank = {"high": 0, "low": 2}
+    priorities = priorities or {}
+    ranked = sorted(
+        forecasts,
+        key=lambda g: (g.service not in included, rank.get(priorities.get(g.service, ""), 1), -g.clicks_per_ruble),
+    )
     selected, reserve, left, recommended = [], {}, budget, Decimal(0)
     allocation, clicks = {}, {}
     for g in ranked:
         need = g.budget * scale
         if g.service in excluded:
             reserve[g.service] = "выключено вами"
-        elif g.clicks < MIN_GROUP_CLICKS:
+        elif g.clicks < MIN_GROUP_CLICKS and g.service not in included:
             reserve[g.service] = "мало запросов"
-        elif left >= need / 3 or not selected:
+        elif left >= need / 3 or not any(x not in included for x in selected) or (g.service in included and left > 0):
+            # the best viable group is ours to take even when the owner added others: adding one must not drop it
             selected.append(g.service)
             reserve.pop(g.service, None)
             allocation[g.service] = min(left, need).quantize(Decimal("1"))

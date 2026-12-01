@@ -1,5 +1,24 @@
-{# the owner changed what the generated queries or ads depend on: say so, recompute only on «Обновить» #}
-{% if business.stale %}
+{% comment %} the owner changed what the generated queries or ads depend on: say so, recompute only on «Обновить».
+   Other places: a quick recheck runs at once (the notice polls), a new search of local queries is optional {% endcomment %}
+{% with places=business.ad_settings.regions searched=business.ad_settings.searched_in.names %}
+{% if business.stale == "recheck" %}
+<article class="stale-note" role="status" id="stale-note" {% if not polling %}data-scroll{% endif %}
+         hx-get="{% url 'business_stale' business.pk %}" hx-trigger="every 3s" hx-swap="outerHTML">
+  <span class="spin" aria-hidden="true"></span>
+  <div><b>Пересчитываем прогноз под выбранные места: {% for r in places %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</b>
+    Уберём запросы про другие города и заново поделим бюджет между услугами — около 20 секунд. Страница обновится сама.</div>
+</article>
+{% elif business.stale == "region" %}
+<article class="stale-note" role="status" id="stale-note">
+  <svg class="i"><use href="#i-alert"/></svg>
+  <div><b>Прогноз и бюджет пересчитаны под выбранные места: {% for r in places %}{{ r.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</b>
+    Запросы подбирали {% if searched %}под «{{ searched }}»{% else %}под прежние места{% endif %} — про другие города мы их уже убрали. Можно поискать ещё и
+    местные запросы — 2–4 минуты; объявления и ваши правки сохраним. Это не обязательно.</div>
+  <form method="post" action="{% url 'business_refresh' business.pk %}" class="stale-actions">{% csrf_token %}
+    <button type="submit" class="sm"><svg class="i"><use href="#i-refresh"/></svg>Подобрать</button>
+    <button type="submit" class="sm secondary" name="act" value="keep">Оставить как есть</button></form>
+</article>
+{% elif business.stale %}
 <article class="stale-note" role="status">
   <svg class="i"><use href="#i-alert"/></svg>
   <div><b>Данные изменились — {% if business.stale == "queries" %}запросы и объявления{% else %}объявления{% endif %} стоит обновить.</b>
@@ -8,3 +27,4 @@
     <button type="submit" class="sm"><svg class="i"><use href="#i-refresh"/></svg>Обновить</button></form>
 </article>
 {% endif %}
+{% endwith %}

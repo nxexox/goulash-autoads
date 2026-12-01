@@ -171,6 +171,7 @@ class Account:
                 else:
                     ad.status, ad.clarification, ad.served_version = "ACCEPTED", "Принято модерацией.", ad.body
                 ad.decide_at = None
+                self.cache.clear()  # what is served changed: matching and the ads' look are recomputed
 
     # --- derived state ----------------------------------------------------------------------------------------
 

@@ -17,20 +17,42 @@ from urllib.parse import urlparse
 
 from autotarget.core.http import ApiError
 from autotarget.integrations.direct.client import DirectClient
+from autotarget.integrations.vk import VK_HOSTS
 
 SOURCE = "yandex-business"
 FIELDS = ["Id", "Name", "Address", "Phone", "ProfileUrl", "IsPublished", "Rubric", "Urls", "HasOffice"]
 REGION_PARTS = re.compile(r"федеральный округ|област|край|республик|муниципальн|городской округ|автономн|район$", re.I)
 
 
-def find(direct: DirectClient, site_url: str) -> list[dict]:
-    """Raw cards for the site; an API error means «none found», never a failed research step."""
-    host = urlparse(site_url if "://" in site_url else f"https://{site_url}").netloc.removeprefix("www.")
+def _page_key(url: str) -> tuple[str, str, str]:
+    parts = urlparse(url if "://" in url else f"https://{url}")
+    host = parts.netloc.lower().removeprefix("www.")
+    path = parts.path.rstrip("/")
+    if host in VK_HOSTS:
+        return "vk.ru", path.lower(), ""  # tracking parameters do not identify a community
+    return host, path, parts.query
+
+
+def find(direct: DirectClient, site_url: str, *, ad_url: str = "") -> list[dict]:
+    """On VK a domain identifies a platform. Require a link to this community or its advertised site."""
+    host, _, _ = _page_key(site_url)
+    community = host == "vk.ru"
+    lookup = (ad_url or site_url) if community else host
     try:
-        response = direct.call("businesses", "get", {"SelectionCriteria": {"Url": host}, "FieldNames": FIELDS})
+        response = direct.call("businesses", "get", {"SelectionCriteria": {"Url": lookup}, "FieldNames": FIELDS})
     except ApiError:
         return []
-    return response.result.get("Businesses") or []
+    cards = response.result.get("Businesses") or []
+    if community:
+        pages = {_page_key(site_url)}
+        if ad_url and _page_key(ad_url)[0] != "vk.ru":
+            pages.add(_page_key(ad_url))
+        return [
+            card
+            for card in cards
+            if any(_page_key(link) in pages for link in (card.get("Urls") or {}).get("Items", []))
+        ]
+    return cards
 
 
 def choose(cards: list[dict], start_text: str, site_text: str) -> list[dict]:

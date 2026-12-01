@@ -22,7 +22,7 @@
     {% endfor %}
   </ul>
   </details>
-  {% if not failed %}{% include "businesses/_ad_cards.html" %}{% endif %}
+  {% if not failed %}{% if business.stage == "collecting" %}{% include "businesses/_profile_cards.html" %}{% else %}{% include "businesses/_ad_cards.html" %}{% endif %}{% endif %}
   {% if failed %}
     <div style="margin-top:16px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--bad-soft)">
       <p>{% if business.stage == "creating" %}Директ не принял часть кампании: {{ error }}

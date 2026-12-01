@@ -81,7 +81,7 @@ class PlatformObject(models.Model):
 
     business = models.ForeignKey("businesses.Business", on_delete=models.CASCADE, related_name="platform_objects")
     kind = models.CharField(max_length=10, choices=Kind)
-    local_key = models.CharField(max_length=255)
+    local_key = models.CharField(max_length=1024)  # an image key holds its URL: VK photo URLs run ~300
     platform_id = models.CharField(max_length=64)
     last_state = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)

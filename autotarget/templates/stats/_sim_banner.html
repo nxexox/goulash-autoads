@@ -7,7 +7,7 @@
     {% if run.source_id and run.source_id != business.pk %}<a href="{% url 'business_detail' run.source_id %}">Перейти к настоящей кампании</a>{% endif %}</p>
   {% if run.status == "running" %}
     <div class="bar"><i style="width:{% widthratio run.progress 1 100 %}%"></i></div>
-    <p class="muted">{% if run.progress >= 0.7 %}Кампания посчитана, досчитываем диапазон и сравнение без оптимизатора — ещё 1–2 минуты. {% endif %}Идёт: {% widthratio run.progress 1 100 %}% · в кампании сейчас {{ run.virtual_now|date:"d.m H:i" }}
+    <p class="muted">{% if run.progress >= 0.55 %}Кампания посчитана, журнал ниже уже полный. Досчитываем, как пошло бы при другом спросе и без нашего оптимизатора — ещё 1–2 минуты. {% endif %}Идёт: {% widthratio run.progress 1 100 %}% · в кампании сейчас {{ run.virtual_now|date:"d.m H:i" }}
       · скорость: {% if run.pace >= 0.5 %}1 час кампании за {{ run.pace|floatformat:"-1" }} с{% else %}максимальная{% endif %}
       {% with eta=run.eta %}{% if eta %}· закончится ≈ в {{ eta|time:"H:i" }}{% endif %}{% endwith %}</p>
   {% elif run %}

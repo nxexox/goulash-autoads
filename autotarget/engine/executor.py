@@ -295,26 +295,7 @@ class Executor:
             fields["NegativeKeywords"] = {"Items": payloads.merge_negatives([], negatives)}
             changed.append("слова-исключения")
         if old["placements"] != new["placements"] or old.get("goal") != new.get("goal"):
-            current = self._read(
-                "campaigns",
-                {
-                    "SelectionCriteria": {"Ids": [self.campaign_id()]},
-                    "FieldNames": ["Id"],
-                    "UnifiedCampaignFieldNames": ["BiddingStrategy"],
-                },
-                "Campaigns",
-            )[0]
-            unified = {
-                "BiddingStrategy": {
-                    "Search": payloads.search_strategy(
-                        current["UnifiedCampaign"]["BiddingStrategy"]["Search"], new["placements"], new.get("goal")
-                    ),
-                    "Network": payloads.network_strategy(new["placements"]),
-                }
-            }
-            if new.get("goal"):
-                unified["CounterIds"] = {"Items": [new["goal"]["counter_id"]]}
-            fields["UnifiedCampaign"] = unified
+            fields["UnifiedCampaign"] = self._strategy(new["placements"], new.get("goal"))
             if old["placements"] != new["placements"]:
                 changed.append("места показа")
             if old.get("goal") != new.get("goal"):
@@ -420,6 +401,45 @@ class Executor:
             reason_params=reason_params,
         )
 
+    def set_network(self, on: bool, *, reason_code: str, reason_params: dict) -> None:
+        """The optimiser turns the ad network off (its breaker) or back on; the search strategy stays as it is."""
+        placements = {**self.business.ad_settings.get("placements", {}), "network": on}
+        self._update_campaign(
+            {"UnifiedCampaign": self._strategy(placements, self.business.ad_settings.get("goal"))}, "Места показа"
+        )
+        self.business.ad_settings = {**self.business.ad_settings, "placements": placements}
+        self.business.save(update_fields=["ad_settings"])
+        log_change(
+            self.business,
+            "network",
+            reason_code=reason_code,
+            actor="system",
+            after={"network": on},
+            reason_params=reason_params,
+        )
+
+    def _strategy(self, placements: dict, goal: dict | None) -> dict:
+        current = self._read(
+            "campaigns",
+            {
+                "SelectionCriteria": {"Ids": [self.campaign_id()]},
+                "FieldNames": ["Id"],
+                "UnifiedCampaignFieldNames": ["BiddingStrategy"],
+            },
+            "Campaigns",
+        )[0]
+        unified = {
+            "BiddingStrategy": {
+                "Search": payloads.search_strategy(
+                    current["UnifiedCampaign"]["BiddingStrategy"]["Search"], placements, goal
+                ),
+                "Network": payloads.network_strategy(placements),
+            }
+        }
+        if goal:
+            unified["CounterIds"] = {"Items": [goal["counter_id"]]}
+        return unified
+
     def excluded_sites(self) -> list[str]:
         return self._campaign_field("ExcludedSites")
 
@@ -461,7 +481,7 @@ class Executor:
 
     def _write(self, plan: Plan, key: str, service: str, method: str, params: dict) -> dict:
         op, _ = Operation.objects.get_or_create(
-            idempotency_key=f"{self.business.pk}:{plan.version}:{key}",
+            idempotency_key=self._op_key(plan, key),
             defaults={"business": self.business, "service": service, "method": method, "request": _brief(params)},
         )
         if op.status == Operation.Status.DONE:  # written before; only the mapping was lost
@@ -473,12 +493,21 @@ class Executor:
         op.save(update_fields=["response", "units_spent", "status"])
         return response.result
 
+    def _op_key(self, plan: Plan, key: str) -> str:
+        """The operation's idempotency key; a long one (a photo URL from VK) becomes a stable digest to fit 128."""
+        full = f"{self.business.pk}:{plan.version}:{key}"
+        if len(full) <= 128:
+            return full
+        import hashlib
+
+        return f"{full[:80]}:{hashlib.sha256(full.encode()).hexdigest()[:40]}"
+
     def _read(self, service: str, params: dict, key: str) -> list[dict]:
         return self.direct.call(service, "get", params, version="v501").result.get(key, [])
 
     def _pending(self, plan: Plan, key: str) -> bool:
         return Operation.objects.filter(
-            idempotency_key=f"{self.business.pk}:{plan.version}:{key}", status=Operation.Status.PENDING
+            idempotency_key=self._op_key(plan, key), status=Operation.Status.PENDING
         ).exists()
 
     def _known(self, kind, key) -> str | None:

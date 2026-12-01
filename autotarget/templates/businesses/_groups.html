@@ -1,7 +1,7 @@
 {% load wizard %}<fieldset id="groups">
   {% include "_legend.html" with icon="mega" title="Что рекламируем" tip="Каждая услуга — группа со своими запросами и объявлением. Если бюджета мало, лучше хорошо показать 2–3 услуги, чем понемногу все." %}
   <p class="hint">Ваш бюджет <strong>{{ budget|floatformat:"0g" }} ₽</strong> на {{ days|plural:"день,дня,дней" }} делим
-    между услугами: сначала те, где переход дешевле. Больше бюджета не потратим. Чтобы показать рекламу по всем
+    между услугами: сначала те, что вы отметили «Важнее», затем те, где переход дешевле. Больше бюджета не потратим. Чтобы показать рекламу по всем
     услугам в полную силу, нужно около {{ recommended|floatformat:"0g" }} ₽.</p>
   {% if too_few_clicks %}<p class="warn">Этого бюджета хватит примерно на
     {{ bought_clicks|plural:"переход,перехода,переходов" }} — Яндексу мало, чтобы научиться
@@ -9,11 +9,20 @@
   {% for g in groups %}
     <details>
       <summary>
-        <input type="checkbox" name="group-{{ g.cluster.pk }}" {% if not g.excluded %}checked{% endif %}
+        <input type="hidden" name="was-{{ g.cluster.pk }}" value="{% if g.selected %}1{% endif %}">
+        <input type="hidden" name="ov-{{ g.cluster.pk }}" value="{% if g.excluded %}ex{% elif g.included %}in{% endif %}">
+        <input type="checkbox" name="group-{{ g.cluster.pk }}" {% if g.selected %}checked{% endif %}
                hx-post="{% url 'business_params_groups' business.pk %}" hx-trigger="change"
                hx-target="#groups" hx-include="#params" hx-swap="outerHTML" onclick="event.stopPropagation()">
         <strong>{{ g.cluster.name|capfirst }}</strong>
-        {% if g.selected %}<span class="chip ok">в рекламе</span>{% else %}<span class="chip">{{ g.reason }}</span>{% endif %}
+        {% if not g.excluded %}<span class="prio" onclick="event.preventDefault()" title="Важнее — деньги сначала сюда, и мы дольше не останавливаем услугу без заявок. Меньше — получает остаток бюджета, новые запросы не добавляем.">
+          <select name="prio-{{ g.cluster.pk }}" aria-label="Приоритет услуги «{{ g.cluster.name }}»"
+                  hx-post="{% url 'business_params_groups' business.pk %}" hx-trigger="change" hx-target="#groups" hx-include="#params" hx-swap="outerHTML">
+            <option value="high" {% if g.priority == "high" %}selected{% endif %}>Важнее</option>
+            <option value="" {% if not g.priority %}selected{% endif %}>Обычно</option>
+            <option value="low" {% if g.priority == "low" %}selected{% endif %}>Меньше</option>
+          </select></span>{% endif %}
+        {% if g.selected %}<span class="chip ok">в рекламе{% if g.included %} · добавили вы{% endif %}</span>{% elif g.excluded %}<span class="chip">убрали вы</span>{% else %}<span class="chip">система: {{ g.reason }}</span>{% endif %}
         {% if g.selected %}<span class="muted g-stat">из вашего бюджета ≈ {{ g.share|floatformat:"0g" }} ₽ · ≈ {{ g.share_clicks|plural:"переход,перехода,переходов" }}</span>
         {% else %}<span class="muted g-stat">в полную силу ≈ {{ g.need|floatformat:"0g" }} ₽ · ≈ {{ g.clicks|plural:"переход,перехода,переходов" }}</span>{% endif %}
       </summary>
@@ -23,4 +32,27 @@
   {% empty %}
     <p>Не нашли подходящих запросов. Проверьте список услуг в описании бизнеса.</p>
   {% endfor %}
+  {% if no_demand and groups %}
+  <div class="no-demand">
+    <b>{{ no_demand|length|plural:"услуга,услуги,услуг" }} из описания без рекламы:</b>
+    <ul>{% for name in no_demand %}<li>{{ name|capfirst }}</li>{% endfor %}</ul>
+    <p class="hint">Для них не нашли запросов: в поиске Яндекса их почти не ищут такими словами, поэтому рекламе не на что
+      показываться{% if business.ad_settings.search_log %} — что именно искали, смотрите ниже в «Как мы искали запросы»{% endif %}. Если клиенты называют услугу иначе, поправьте название в <a href="{% url 'business_profile' business.pk %}">описании бизнеса</a> —
+      мы подберём запросы заново.</p>
+  </div>
+  {% endif %}
+  {% with log=business.ad_settings.search_log %}{% if log %}
+  <details class="search-log"{% if not simple %} open{% endif %}>
+    <summary>Как мы искали запросы — можно проверить в Вордстате</summary>
+    <p class="hint">По каждой услуге нейросеть придумала стартовые фразы — как ищут люди. По ним мы взяли все запросы
+      из Вордстата, а потом отсеяли те, что не про ваш бизнес или относятся к другой услуге.</p>
+    {% for service, e in log.items %}
+    <div class="log-item">
+      <b>{{ service|capfirst }}</b>
+      <span class="muted">· осталось {{ e.kept }}{% if e.other %}, ушло к другим услугам {{ e.other }}{% endif %}{% if e.rejected %}, не про ваш бизнес {{ e.rejected }}{% endif %}</span>
+      <ul>{% for s in e.seeds %}<li><a href="https://wordstat.yandex.ru/?region=all&view=table&words={{ s.phrase|urlencode }}" target="_blank" rel="noopener">{{ s.phrase }} ↗</a>
+        <span class="muted">— нашли {{ s.found }}{% if s.top %}: {{ s.top|join:", " }}{% endif %}</span></li>{% endfor %}</ul>
+    </div>{% endfor %}
+  </details>
+  {% endif %}{% endwith %}
 </fieldset>

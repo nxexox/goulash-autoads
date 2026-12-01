@@ -101,3 +101,20 @@ def logout_view(request):
 
 def _redirect_uri() -> str:
     return settings.BASE_URL.rstrip("/") + reverse("yandex_callback")
+
+
+@login_required
+@require_POST
+def refresh_goals(request, business_pk: int):
+    """«Обновить список целей»: Metrika's counters and goals are stored when the account connects; a goal made later
+    shows up only after this. Reloads the page (htmx)."""
+    from django.http import HttpResponse
+
+    business = request.user.businesses.select_related("ad_account").filter(pk=business_pk).first()
+    if business and business.ad_account:
+        try:
+            tasks.sync_metrika(ad_account_id=business.ad_account.pk)
+        except ApiError:
+            log.exception("metrika refresh failed for %s", business_pk)
+            messages.error(request, "Метрика не ответила. Попробуйте через минуту.")
+    return HttpResponse(status=204, headers={"HX-Refresh": "true"})

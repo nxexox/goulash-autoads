@@ -58,6 +58,8 @@ def selection(clusters, settings: dict) -> semantics.Selection:
         Decimal(settings["budget"] or 0),
         ad_settings.days(settings),
         set(settings.get("excluded_groups", [])),
+        set(settings.get("included_groups", [])),
+        settings.get("priorities") or {},
     )
 
 

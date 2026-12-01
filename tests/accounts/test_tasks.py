@@ -57,3 +57,22 @@ def test_setup_tracking_creates_goals_and_picks_one(monkeypatch):
     business.refresh_from_db()
     assert business.ad_settings["tracking"]["counter_id"] == 500
     assert business.ad_settings["goal"]["name"] == "Переход в мессенджер"
+
+
+def test_refresh_goals_brings_a_goal_made_later(monkeypatch, client):
+    from django.urls import reverse
+
+    from autotarget.businesses.models import Business
+
+    monkeypatch.setattr(clients, "metrika_client", lambda token: FakeMetrika())
+    user = User.objects.create(username="owner")
+    account = AdAccount.objects.create(user=user, login="owner", access_token="t", metrika=[])
+    business = Business.objects.create(user=user, name="Салон", ad_account=account)
+    client.force_login(user)
+    response = client.post(reverse("refresh_goals", args=[business.pk]), HTTP_HX_REQUEST="true")
+    assert response.status_code == 204 and response["HX-Refresh"] == "true"
+    account.refresh_from_db()
+    assert account.metrika[0]["goals"][0]["id"] == 7
+    other = User.objects.create(username="other")
+    client.force_login(other)
+    assert client.post(reverse("refresh_goals", args=[business.pk])).status_code == 204  # not theirs: nothing done

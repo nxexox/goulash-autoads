@@ -44,6 +44,10 @@ class Sitelink(BaseModel):
     url: str
 
 
+class Callouts(BaseModel):
+    callouts: list[str]
+
+
 class Extras(BaseModel):
     sitelinks: list[Sitelink] = Field(description="До 4 быстрых ссылок на страницы из списка")
     callouts: list[str] = Field(
@@ -83,13 +87,24 @@ def check(copy: AdCopy, service: dict, profile: dict) -> tuple[list[str], list[s
     return titles, texts, problems
 
 
-def write_extras(profile: dict, pages: list[tuple[str, str]], llm: LlmClient, model: str) -> tuple[Extras, Usage]:
+def write_extras(
+    profile: dict, pages: list[tuple[str, str]], llm: LlmClient, model: str, before: Extras | None = None
+) -> tuple[Extras, Usage]:
+    """`before`: the current variant on «Переписать» — the model is asked for different ones, or it repeats itself."""
     listing = "\n".join(f"- {url} — {title}" for url, title in pages[:30])
+    again = ""
+    if before and (before.callouts or before.sitelinks):
+        again = (
+            "\n\nСейчас в объявлении такие — предложи ДРУГИЕ, не повторяй их:\n"
+            + "\n".join(f"- уточнение: {c}" for c in before.callouts)
+            + "\n"
+            + "\n".join(f"- быстрая ссылка: {s.title} ({s.url})" for s in before.sitelinks)
+        )
     result = llm.complete_json(
         model,
         [
             {"role": "system", "content": prompts.load(EXTRAS_PROMPT)},
-            {"role": "user", "content": f"{business_brief(profile)}\n\nСтраницы сайта:\n{listing}"},
+            {"role": "user", "content": f"{business_brief(profile)}\n\nСтраницы сайта:\n{listing}{again}"},
         ],
         Extras,
     )
@@ -103,11 +118,25 @@ def write_extras(profile: dict, pages: list[tuple[str, str]], llm: LlmClient, mo
         for s in result.data.sitelinks
         if s.url in known and s.title.strip()
     ]
-    callouts = [
-        c for c in map(clean, result.data.callouts) if c and len(c) <= CALLOUT_MAX and not SUPERLATIVES.search(c)
-    ]
+    old = {c.lower() for c in (before.callouts if before else [])}
+    lines = [c for c in map(clean, result.data.callouts) if c and not SUPERLATIVES.search(c)]
+    callouts = [c for c in lines if len(c) <= CALLOUT_MAX and c.lower() not in old]
+    long = [c for c in lines if len(c) > CALLOUT_MAX]
+    usage = result.usage
+    if len(callouts) < 3 and long:  # the model often writes 26–35 characters: ask once to shorten them
+        short = llm.complete_json(
+            model,
+            [{"role": "user", "content": f"Сократи каждое уточнение до {CALLOUT_MAX} символов с пробелами, "
+              "смысл сохрани:\n" + "\n".join(f"- {c}" for c in long)}],
+            Callouts,
+        )  # fmt: skip
+        callouts += [
+            c
+            for c in map(clean, short.data.callouts)
+            if c and len(c) <= CALLOUT_MAX and c.lower() not in old and not SUPERLATIVES.search(c)
+        ]
     callouts = list(dict.fromkeys(callouts + _contact_callouts(profile)))[:4]
-    return Extras(sitelinks=_unique_by(sitelinks, "url")[:4], callouts=callouts), result.usage
+    return Extras(sitelinks=_unique_by(sitelinks, "url")[:4], callouts=callouts), usage
 
 
 def clean(line: str) -> str:

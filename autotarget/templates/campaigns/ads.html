@@ -31,7 +31,8 @@
             {% endwith %}{% endwith %}
           </details>
         {% endfor %}
-        <button type="submit" class="secondary">Сохранить тексты</button>
+        {% if business.ad_settings.simulated %}<p class="muted">Это симуляция: тексты после прогона не меняются — запустите новую версию.</p>
+        {% else %}<button type="submit" class="secondary">Сохранить тексты</button>{% endif %}
       </form>
     </article>
 {% endblock %}

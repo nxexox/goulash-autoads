@@ -1,7 +1,7 @@
 """Statistics from Direct Reports API into StatsDaily. Same goal and attribution model (AUTO, the campaign default)
 as the Direct account, so the numbers match what the owner sees there; nothing is recomputed."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -97,17 +97,21 @@ def search_queries_definition(campaign_id: int, goal_id: int | None) -> dict:
 
 
 def placements_definition(campaign_id: int, goal_id: int | None) -> dict:
-    """Sites and apps of the ad network, last 14 days."""
-    fields = ["Placement", "Impressions", "Clicks", "Cost"]  # clicks and shows: the CTR rule of the daily loop
+    """Sites and apps of the ad network by day, the last 14 days with today: the optimiser runs every hour and
+    LAST_14_DAYS ends yesterday — a night's spend would wait a day (sendonate 27.11.2026)."""
+    today = timezone.localdate()
+    fields = ["Date", "Placement", "Impressions", "Clicks", "Cost"]  # clicks and shows: the CTR rule
     definition = {
         "SelectionCriteria": {
+            "DateFrom": (today - timedelta(days=13)).isoformat(),
+            "DateTo": today.isoformat(),
             "Filter": [
                 {"Field": "CampaignId", "Operator": "EQUALS", "Values": [str(campaign_id)]},
                 {"Field": "AdNetworkType", "Operator": "EQUALS", "Values": ["AD_NETWORK"]},
-            ]
+            ],
         },
         "ReportType": "CUSTOM_REPORT",
-        "DateRangeType": "LAST_14_DAYS",
+        "DateRangeType": "CUSTOM_DATE",
         "FieldNames": fields,
     }
     if goal_id:

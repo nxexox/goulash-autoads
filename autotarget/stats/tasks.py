@@ -1,4 +1,6 @@
 import logging
+from datetime import date, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.utils import timezone
@@ -7,8 +9,10 @@ from procrastinate.contrib.django import app
 from autotarget import clients
 from autotarget.accounts import services as accounts
 from autotarget.accounts.models import AdAccount
+from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
 from autotarget.campaigns.tasks import executor_for, sync_status
+from autotarget.core import jobs
 from autotarget.engine import guard, loop
 from autotarget.integrations.direct import ReportsClient
 from autotarget.pipeline.runner import step
@@ -22,18 +26,54 @@ log = logging.getLogger(__name__)
 @app.periodic(cron=settings.STATS_CRON)
 @app.task(queue="sync")
 def hourly(timestamp: int) -> None:
-    """Statistics, then the budget guard, for every launched campaign. One broken account never stops the rest."""
-    for business in (
-        Business.objects.filter(stage=Business.Stage.LAUNCHED)
-        .exclude(ad_settings__simulated=True)
-        .select_related("ad_account")
-    ):
-        try:
-            sync_and_guard(business)
-        except Exception:
-            log.exception("hourly sync failed for business %s", business.pk)
+    """A job per launched campaign (statistics, the budget guard, the optimiser), so campaigns run in parallel
+    and each one's jobs stay one at a time; then the money left on the accounts."""
+    for business in _launched():
+        if not _finished_long_ago(business):
+            jobs.defer(guard_one, business.pk, f"guard-{business.pk}", business_id=business.pk)
     for account in AdAccount.objects.filter(needs_reconnect=False):  # money left, for the menu and campaign screen
         accounts.refresh_balance(account)
+
+
+@app.task(queue="sync")
+def guard_one(business_id: int) -> None:
+    """One campaign's hour: statistics and the budget guard, then the optimiser."""
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    sync_and_guard(business)
+    business.refresh_from_db()  # the optimiser every hour: a night of junk must not wait for the morning (27.11.2026)
+    if business.stage == Business.Stage.LAUNCHED and not _stopped(business):
+        daily_loop(business, hourly=True)
+
+
+# Direct's campaign states that will not show by themselves: paused (by us or in Direct), ended, archived.
+# OFF is not among them: moderation, no money or a later start — shows may begin any moment, the guard keeps watching.
+STOPPED = {"SUSPENDED", "ENDED", "ARCHIVED"}
+
+
+# Direct and Metrika count late conversions and charges for a few days after the end; then the numbers are final.
+TAIL_DAYS = 7
+
+
+def _finished_long_ago(business: Business) -> bool:
+    """Ended or archived in Direct and its period is over for more than a week: no more hourly requests."""
+    campaign = business.platform_objects.filter(kind="campaign").first()
+    if not campaign or (campaign.last_state or {}).get("State") not in ("ENDED", "ARCHIVED"):
+        return False
+    end = business.ad_settings.get("end")
+    return bool(end) and date.fromisoformat(end) + timedelta(days=TAIL_DAYS) < timezone.localdate()
+
+
+def _stopped(business: Business) -> bool:
+    campaign = business.platform_objects.filter(kind="campaign").first()
+    return bool(campaign and (campaign.last_state or {}).get("State") in STOPPED)
+
+
+def _launched():
+    return (
+        Business.objects.filter(stage=Business.Stage.LAUNCHED)
+        .exclude(ad_settings__contains={"simulated": True})  # a missing key must not exclude
+        .select_related("ad_account")
+    )
 
 
 @app.task(queue="sync", queueing_lock="stats")
@@ -51,7 +91,7 @@ def sync_and_guard(business: Business) -> None:
         rows = sync.sync(business, ReportsClient(token, base_url=settings.DIRECT_REPORTS_URL), executor.campaign_id())
         verdict = guard.check(business, recent_rate=_recent_rate(business))
         state = business.platform_objects.get(kind="campaign").last_state
-        stopped = verdict.must_stop and state.get("State") != "SUSPENDED"
+        stopped = verdict.must_stop and state.get("State") not in STOPPED
         if stopped:
             executor.pause(
                 actor="system",
@@ -92,19 +132,21 @@ def _recent_rate(business: Business):
 @app.periodic(cron="0 7 * * *")
 @app.task(queue="sync")
 def daily_loop_all(timestamp: int) -> None:
-    for business in (
-        Business.objects.filter(stage=Business.Stage.LAUNCHED)
-        .exclude(ad_settings__simulated=True)
-        .select_related("ad_account")
-    ):
-        try:
-            daily_loop(business)
-        except Exception:
-            log.exception("daily loop failed for business %s", business.pk)
+    for business in _launched():
+        jobs.defer(daily_one, business.pk, f"daily-{business.pk}", business_id=business.pk)
 
 
-def daily_loop(business: Business) -> loop.Decisions:
-    """Search queries → negatives and new phrases; network placements without requests → excluded."""
+@app.task(queue="sync")
+def daily_one(business_id: int) -> None:
+    business = Business.objects.select_related("ad_account").get(pk=business_id)
+    if not _stopped(business):  # nothing to optimise without shows; statistics still come every hour
+        daily_loop(business)
+
+
+def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
+    """Search queries → negatives and new phrases; network placements without requests → excluded; the network's
+    breaker. Every hour (`hourly`) and in full once a day: services by the price of a request and the day's review
+    line need the whole day."""
     executor = executor_for(business)
     token = accounts.access_token(business.ad_account, clients.oauth_client())
     reports = ReportsClient(token, base_url=settings.DIRECT_REPORTS_URL)
@@ -125,7 +167,7 @@ def daily_loop(business: Business) -> loop.Decisions:
         for r in reports.fetch(sync.search_queries_definition(campaign_id, goal_id))
     ]
     known = set(business.queries.values_list("phrase", flat=True))
-    profile = business.profiles.first().data
+    profile = ad_settings.local_profile(business.profiles.first().data, business.ad_settings)  # owner's places
     judged = loop.judge_queries(rows, known, profile, clients.llm_client(business, "daily"), settings.LLM_MODEL_FAST)
     Query.objects.bulk_create(
         [
@@ -136,7 +178,8 @@ def daily_loop(business: Business) -> loop.Decisions:
     )
     kept = list(business.queries.filter(label="relevant").values_list("phrase", flat=True))
     existing = set(business.negative_keywords.values_list("phrase", flat=True))
-    loop.decide_queries(judged, kept, existing, decisions)
+    low = {g for g, p in _group_priorities(business).items() if p == "low"}
+    loop.decide_queries(judged, kept, existing, decisions, no_new_phrases=low)
     decisions.checked_queries = len(judged)
     decisions.junk_queries = sum(1 for _, j in judged if j.label == "irrelevant")
     decisions.junk_cost = sum((row.cost for row, j in judged if j.label == "irrelevant"), loop.Decimal(0))
@@ -170,13 +213,27 @@ def daily_loop(business: Business) -> loop.Decisions:
             ],
             ignore_conflicts=True,
         )
+    added = _keywords_added_today(business)
     for ad_group_id, phrases in decisions.keywords.items():
-        executor.add_keywords(ad_group_id, phrases, reason_params={})
+        room = loop.MAX_NEW_KEYWORDS_PER_GROUP - added.get(ad_group_id, 0)  # the cap is a day's, not an hour's
+        if room > 0:
+            executor.add_keywords(ad_group_id, phrases[:room], reason_params={})
 
-    if business.ad_settings.get("placements", {}).get("network"):
+    pause = business.ad_settings.get("network_pause") or {}
+    network_on = business.ad_settings.get("placements", {}).get("network")
+    if not network_on and pause.get("until") and pause["until"] <= timezone.localdate().isoformat():
+        excluded = executor.excluded_sites()
+        executor.set_network(True, reason_code="loop_network_on", reason_params={"count": len(excluded)})
+        business.ad_settings = {**business.ad_settings, "network_pause": {**pause, "until": None}}
+        business.save(update_fields=["ad_settings"])
+        decisions.network = "on"
+        network_on = True
+    if network_on:
+        today = timezone.localdate().isoformat()
         placements = [
             {
                 "placement": r["Placement"],
+                "date": r.get("Date", ""),
                 "cost": sync.money(r["Cost"]),
                 "conversions": sync.conversions(r, goal_id),
                 "clicks": sync.integer(r.get("Clicks")),
@@ -197,10 +254,49 @@ def daily_loop(business: Business) -> loop.Decisions:
                 },
                 reason_code="loop_sites_v2",
             )
+        tripped = decisions.network != "on" and loop.decide_network(
+            [p for p in placements if p["date"] == today], _day_budget(business), has_goal=goal_id is not None
+        )
+        if tripped:
+            trips = int(pause.get("trips") or 0)
+            days = loop.NETWORK_PAUSE_DAYS[min(trips, len(loop.NETWORK_PAUSE_DAYS) - 1)]
+            until = timezone.localdate() + timedelta(days=days)
+            executor.set_network(False, reason_code="loop_network_off", reason_params={**tripped,
+                                 "until": f"{until:%d.%m}"})  # fmt: skip
+            business.ad_settings = {
+                **business.ad_settings,
+                "network_pause": {"until": until.isoformat(), "trips": trips + 1},
+            }
+            business.save(update_fields=["ad_settings"])
+            decisions.network = "off"
+    if hourly:
+        return decisions
     if loop.GROUP_STOPLOSS and goal_id:
         _stop_dear_group(business, executor, rows, decisions)
     _log_review(business, decisions)
     return decisions
+
+
+def _keywords_added_today(business: Business) -> dict[int, int]:
+    out: dict[int, int] = {}
+    for after in business.changes.filter(action="keywords", created_at__date=timezone.localdate()).values_list(
+        "after", flat=True
+    ):
+        g = (after or {}).get("ad_group_id")
+        out[g] = out.get(g, 0) + len((after or {}).get("phrases") or [])
+    return out
+
+
+def _day_budget(business: Business) -> Decimal:
+    """The period's budget spread evenly over its days: what «a fair share of today» is measured against."""
+    from datetime import date
+
+    s = business.ad_settings
+    try:
+        days = (date.fromisoformat(s["end"]) - date.fromisoformat(s["start"])).days + 1
+        return Decimal(str(s.get("budget") or 0)) / max(days, 1)
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return Decimal(0)
 
 
 def _budget_limited(business: Business) -> bool:
@@ -222,6 +318,22 @@ def _budget_limited(business: Business) -> bool:
     return float(spent) >= float(s.get("budget") or 0) * elapsed / total * loop.BUDGET_LIMITED_SHARE
 
 
+def _group_priorities(business: Business) -> dict[int, str]:
+    """Direct ad group id → the owner's priority of its service («high»/«low»; normal ones are left out)."""
+    from autotarget.campaigns.models import PlatformObject
+    from autotarget.semantics.models import Cluster
+
+    priorities = business.ad_settings.get("priorities") or {}
+    if not priorities:
+        return {}
+    keys = {f"group-{c.pk}": priorities.get(c.name, "") for c in Cluster.objects.filter(business=business)}
+    return {
+        int(o.platform_id): keys[o.local_key]
+        for o in business.platform_objects.filter(kind=PlatformObject.Kind.AD_GROUP)
+        if keys.get(o.local_key)
+    }
+
+
 def _stop_dear_group(business: Business, executor, rows, decisions: loop.Decisions) -> None:
     from autotarget.campaigns.models import PlatformObject
     from autotarget.semantics.models import Cluster
@@ -231,7 +343,7 @@ def _stop_dear_group(business: Business, executor, rows, decisions: loop.Decisio
     }
     paused = {c.after.get("ad_group_id") for c in business.changes.filter(action="pause_group")}
     serving = set(groups) - paused
-    loop.decide_groups(rows, serving, _budget_limited(business), decisions)
+    loop.decide_groups(rows, serving, _budget_limited(business), decisions, _group_priorities(business))
     names = {f"group-{c.pk}": c.name for c in Cluster.objects.filter(business=business)}
     for g in decisions.paused_groups:
         why = decisions.paused_why[g]
@@ -241,7 +353,7 @@ def _stop_dear_group(business: Business, executor, rows, decisions: loop.Decisio
                 "name": names.get(groups[g], "услуга"),
                 "cost": why["cost"],
                 "conversions": why["conversions"],
-                "cpa": f"{why['cpa']} ₽" if why["cpa"] else "дороже бюджета (обращений не было)",
+                "cpa": f"{why['cpa']} ₽" if why["cpa"] else "дороже бюджета (заявок не было)",
                 "campaign_cpa": why["campaign_cpa"],
             },
         )
@@ -265,7 +377,7 @@ def _log_review(business: Business, d: loop.Decisions) -> None:
     if d.sites:
         done.append("отключили " + counted(len(d.sites), "площадка"))
     if d.paused_groups:
-        done.append("остановили " + counted(len(d.paused_groups), "услуга") + " с дорогими обращениями")
+        done.append("остановили " + counted(len(d.paused_groups), "услуга") + " с дорогими заявками")
     log_change(
         business,
         "review",
@@ -282,8 +394,18 @@ def _log_review(business: Business, d: loop.Decisions) -> None:
     )
 
 
-SIMULATIONS_PER_DAY = 5
 SIM_EXTRA_SEEDS = (2, 3)  # the range: same campaign on two other draws of demand
+MAIN_SHARE = 0.55  # of the progress bar: the run the owner watches; the rest — the range and the run without us
+
+
+def _cabinet_scenario(business, seed: int):
+    """The market for an owner's simulation: no random rejections at moderation — with one ad a 5% reject leaves a
+    version blank, and versions are compared on settings, not on luck (moderation is tested in the backtests)."""
+    from autotarget.stats import backtest
+
+    scenario = backtest.scenario_from_business(business, seed)
+    scenario.faults.reject_rate = 0.0
+    return scenario
 
 
 @app.task(queue="maintenance")
@@ -298,7 +420,15 @@ def simulate_campaign(sim_run_id: int) -> None:
     from autotarget.stats.models import SimRun
 
     run = SimRun.objects.get(pk=sim_run_id)
-    source = run.source
+    source = run.base or run.source  # the version's frozen settings; older runs copied the campaign itself
+    live = None
+    if run.source is not None:  # a campaign in Direct: the live auction's prices instead of the forecast's
+        from autotarget.stats import auction
+
+        live = auction.refresh(run.source)
+        if live and source.pk != run.source.pk:
+            source.ad_settings = {**source.ad_settings, "auction": live}
+            source.save(update_fields=["ad_settings"])
     settings_ = source.ad_settings
     plan = run.result.get("plan") or {}  # what the owner asked for; the campaign's own plan by default
     start = date.fromisoformat(plan.get("start") or settings_["start"])
@@ -308,20 +438,30 @@ def simulate_campaign(sim_run_id: int) -> None:
     SimRun.objects.filter(pk=run.pk).update(days=days)
     try:
         # the run the owner watches first: the copy appears in the cabinet at once and fills up live
-        scenario = backtest.scenario_from_business(source, 1)
-        run.scale = 0.7
+        scenario = _cabinet_scenario(source, 1)
+        run.scale = MAIN_SHARE
         main = backtest.run(source.pk, scenario, opts, keep=True, pace=0.001, sim_run=run, start_day=start)
+        copy = run.__class__.objects.get(pk=run.pk).business
+        copy.ad_settings = {k: v for k, v in copy.ad_settings.items() if k not in ("sim_base", "sim_draft")}
+        copy.save(update_fields=["ad_settings"])  # the result is a simulation, not a version's base
         if run.__class__.objects.filter(pk=run.pk, status="stopped").exists():
             return
-        SimRun.objects.filter(pk=run.pk).update(progress=0.75)
-        # then the range and the same campaign without the optimiser: isolated, rolled back
+
+        # then the range and the same campaign without the optimiser: isolated, rolled back; each a slice of the bar
+        def stage(n: int):
+            slice_ = (1 - MAIN_SHARE) / (len(SIM_EXTRA_SEEDS) + 1)
+            return lambda share: SimRun.objects.filter(pk=run.pk).update(
+                progress=round(MAIN_SHARE + slice_ * (n + share), 3)
+            )
+
         others = [
-            backtest.run(source.pk, backtest.scenario_from_business(source, seed), opts, isolate=True, start_day=start)
-            for seed in SIM_EXTRA_SEEDS
+            backtest.run(
+                source.pk, _cabinet_scenario(source, seed), opts, isolate=True, start_day=start, on_progress=stage(n)
+            )  # fmt: skip
+            for n, seed in enumerate(SIM_EXTRA_SEEDS)
         ]
-        SimRun.objects.filter(pk=run.pk).update(progress=0.9)
         without = backtest.run(source.pk, scenario, backtest.Options(days=days, budget=opts.budget, loop=False),
-                               isolate=True, start_day=start)  # fmt: skip
+                               isolate=True, start_day=start, on_progress=stage(len(SIM_EXTRA_SEEDS)))  # fmt: skip
     except Exception as exc:  # noqa: BLE001 — shown on the preview, the owner can try again
         log.exception("simulation failed for %s", source.pk)
         SimRun.objects.filter(pk=run.pk).update(status="failed", error=str(exc)[:1000], finished_at=timezone.now())
@@ -335,6 +475,7 @@ def simulate_campaign(sim_run_id: int) -> None:
     run.refresh_from_db()
     run.result = {
         **run.result,
+        "prices": "auction" if live else "forecast",  # the block says where the click prices come from
         "range": {
             "spent": span([r.spent for r in runs]),
             "clicks": span([r.clicks for r in runs]),

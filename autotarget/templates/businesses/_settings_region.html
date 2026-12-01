@@ -1,6 +1,6 @@
   <fieldset>
     {% include "_legend.html" with icon="target" title="Кому показывать" tip="Регион — где находится человек, когда ищет. Чем шире регион, тем больше показов, но дороже клик и меньше ваших клиентов. Местному бизнесу обычно хватает своего города." %}
-    {% include "_region_picker.html" with current=region_now|default:settings.regions.0 options=settings.region_options %}
+    {% include "_region_picker.html" with current=region_now options=settings.region_options %}
     {% include "_why.html" with w=why.region %}
-    <p class="hint">Рекламу увидят люди, которые находятся в этом месте. Для салона или студии обычно хватает своего города.</p>
+    <p class="hint">Рекламу увидят люди, которые находятся в выбранных местах. Можно выбрать несколько городов или регионов — запросы и прогноз посчитаем для всех. Салону или студии обычно хватает своего города.</p>
   </fieldset>

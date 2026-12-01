@@ -17,7 +17,9 @@
   {% endif %}
 
   <div class="actions">
-    {% if business.stage == "created" %}
+    {% if business.ad_settings.simulated %}
+      <span class="muted">Это симуляция: управлять ею нельзя. Чтобы что-то поменять — «Изменить» у версии и новая симуляция.</span>
+    {% elif business.stage == "created" %}
       <form method="post" action="{% url 'business_action' business.pk 'launch' %}" data-confirm-title="Запустить рекламу?" data-confirm="Объявления уйдут на проверку Яндекса, после одобрения начнутся показы и списания со счёта Директа — не больше {{ business.ad_settings.budget }} ₽ до {{ end_label }}.">{% csrf_token %}
         <button class="lg" {% if busy %}disabled{% endif %}><svg class="i"><use href="#i-play"/></svg>Запустить рекламу</button></form>
       <span class="muted">Объявления уйдут на проверку Яндекса. Показы начнутся после одобрения, если на счёте Директа есть деньги.</span>

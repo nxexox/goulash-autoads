@@ -8,15 +8,13 @@
       {% if counter.code_status == "CS_OK" %}<p class="chip ok">код найден на сайте</p>
       {% elif counter.code_status == "CS_NOT_FOUND" %}<p class="chip assumption">код пока не найден на сайте</p>
       {% else %}<p class="chip">Метрика ещё не проверила сайт — обычно это занимает до часа</p>{% endif %}
-      <p>Цели — что считаем обращением:</p>
+      <p>Цели — что считаем заявкой:</p>
       <ul>{% for g in goals %}<li>{{ g.name }}</li>{% empty %}<li class="muted">целей нет</li>{% endfor %}</ul>
     </article>
   {% endif %}
 
   {% if not counter or not goals %}
-    <form method="post">{% csrf_token %}
-      <button {% if busy %}disabled{% endif %}>{% if counter %}Создать цели{% else %}Создать счётчик и цели{% endif %}</button>
-    </form>
+    <button type="button" {% if busy %}disabled{% endif %} hx-post="{% url 'business_tracking' business.pk %}" hx-target="#tracking" hx-swap="outerHTML">{% if counter %}Создать цели{% else %}Подключить Метрику — 2 минуты{% endif %}</button>
     <p class="hint">Создадим в вашей Метрике счётчик для сайта и цели по способам связи, которые мы нашли на сайте:
       звонок, мессенджер, онлайн-запись.</p>
   {% endif %}

@@ -553,7 +553,7 @@ def adimages_add(account: Account, params: dict) -> dict:
             out.append(_err(5005, "Поле задано неверно", "Изображение не в base64"))
             continue
         h = base64.urlsafe_b64encode(hashlib.md5(data).digest()).decode()[:22]
-        account.images[h] = {"Name": item.get("Name"), "Type": item.get("Type"), "size": len(data)}
+        account.images[h] = {"Name": item.get("Name"), "Type": item.get("Type"), "size": len(data), "data": data}
         out.append(_ok(AdImageHash=h))
     return {"AddResults": out}
 

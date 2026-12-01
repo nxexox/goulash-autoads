@@ -2,16 +2,31 @@
 {% load wizard %}
 {% block main_class %}narrow{% endblock %}
 {% block content %}
+{% if draft %}
+<h1>Новая версия для симуляции</h1>
+<article class="sim-draft">
+  <p><span class="chip sim">Симуляция</span> Меняйте бюджет, срок, услуги и тексты объявлений — потом «Дальше»
+    и «Запустить симуляцию». В Директ ничего не отправляется.</p>
+  <a href="{% url 'business_detail' source.pk %}" class="secondary">Вернуться к кампании без новой версии</a>
+</article>
+{% else %}
 <h1>Реклама и бюджет</h1>
-<p class="lead">Мы подготовили настройки по описанию вашего бизнеса. Проверьте их и укажите, сколько готовы
-потратить, — больше этой суммы реклама не израсходует.</p>
+<p class="lead">{% if with_ads %}Мы всё подготовили: где показывать, бюджет, услуги и объявления. Проверьте и поправьте,
+если нужно. Включите новую услугу — объявление для неё напишем сами.{% else %}Мы подготовили настройки по описанию вашего бизнеса. Проверьте их и укажите, сколько готовы
+потратить, — больше этой суммы реклама не израсходует.{% endif %}</p>
+{% endif %}
 
-{% for error in errors %}<article role="alert">{{ error }}</article>{% endfor %}
+{% include "businesses/_done_in.html" %}
+{% for error in errors %}<article role="alert" class="error">{{ error }}</article>{% endfor %}
 
 {% include "businesses/_stale.html" %}
-{% include "businesses/_next.html" with now="Выбираете, где, когда и на какие услуги тратить бюджет" next="Напишем объявления — 1–3 минуты, потом проверите тексты" %}
+{% if with_ads %}
+{% include "businesses/_next.html" with now="Проверяете настройки и объявления" next="Проверка: прогноз, маркировка и симуляция — потом создание в Директе" %}
+{% else %}
+{% include "businesses/_next.html" with now="Выбираете, где, когда и на какие услуги тратить бюджет" next="Напишем объявления — 1–3 минуты, они появятся на этом же шаге" %}
+{% endif %}
 
-<form method="post" id="params" class="blocks" data-watch="настройки рекламы">
+<form method="post" id="params" class="blocks" enctype="multipart/form-data" data-watch="настройки и объявления">
   {% csrf_token %}
   <button type="submit" name="act" value="save" class="vh" tabindex="-1" aria-hidden="true">Сохранить</button>{# Enter in a field saves and stays #}
   {% include "businesses/_settings_region.html" %}
@@ -25,7 +40,7 @@
     {% include "_legend.html" with icon="wallet" title="Сколько потратить" tip="Жёсткий потолок на весь срок. Сервис каждый час сверяет расход и заранее ставит паузу, если до лимита осталось мало. Сам сервис бюджет не повышает." %}
     <div class="grid">
       <label>Бюджет, ₽
-        <input type="number" name="budget" min="300" step="100" value="{{ settings.budget }}" data-budget data-start="{{ settings.start }}"
+        <input type="number" name="budget" min="300" step="50" value="{{ settings.budget }}" data-budget data-start="{{ settings.start }}"
                hx-post="{% url 'business_params_groups' business.pk %}" hx-trigger="input changed delay:400ms"
                hx-target="#groups" hx-include="#params" hx-swap="outerHTML">
       </label>
@@ -42,6 +57,8 @@
 
   {% if simple %}{% include "businesses/_settings_goal.html" %}{% endif %}
 
+  {% include "businesses/_groups.html" %}
+
   {% if simple %}
   <details class="spoiler" id="more-settings">
     <summary>
@@ -50,17 +67,26 @@
           {% if settings.schedule.mode == "hours" %}с {{ settings.schedule.from }}:00 до {{ settings.schedule.to }}:00{% else %}круглосуточно{% endif %} ·
           {{ selected_count|plural:"услуга,услуги,услуг" }} в рекламе</small></span>
     </summary>
-    <p class="hint">Менять не обязательно. Если захотите — места показа, расписание, услуги и слова-исключения ниже; всё сохранится вместе с остальным.</p>
+    <p class="hint">Менять не обязательно. Если захотите — места показа, расписание и слова-исключения ниже; всё сохранится вместе с остальным.</p>
     {% include "businesses/_settings_placements.html" %}
     {% include "businesses/_settings_schedule.html" %}
-    {% include "businesses/_groups.html" %}
     {% include "businesses/_negatives_block.html" %}
   </details>
   {% else %}
-    {% include "businesses/_groups.html" %}
     {% include "businesses/_negatives_block.html" %}
   {% endif %}
+
+  {% if with_ads %}{% include "businesses/_ads_editor.html" %}{% endif %}
 </form>
+{% if with_ads %}<form method="post" id="write-ads" action="{% url 'business_write_ads' business.pk %}">{% csrf_token %}</form>{% endif %}
 {% url 'business_profile' business.pk as back_url %}
+{% if with_ads %}
+{% if missing_ads or business.stale and business.stale != "region" %}
+{% include "businesses/_wizard_bar.html" with form_id="params" encoding="multipart/form-data" history="ads" back_url=back_url back_label="К описанию" next_form="params" next_label="Дальше: проверка и запуск" next_disabled="Дождитесь объявлений для всех услуг" %}
+{% else %}
+{% include "businesses/_wizard_bar.html" with form_id="params" encoding="multipart/form-data" history="ads" back_url=back_url back_label="К описанию" next_label="Дальше: проверка и запуск" %}
+{% endif %}
+{% else %}
 {% include "businesses/_wizard_bar.html" with form_id="params" back_url=back_url back_label="К описанию" next_label="Дальше: написать объявления" %}
+{% endif %}
 {% endblock %}

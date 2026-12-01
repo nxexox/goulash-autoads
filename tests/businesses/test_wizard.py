@@ -99,3 +99,65 @@ def test_overview_puts_the_most_urgent_first_and_groups_tabs(business):
     groups = {c.business.pk: c.group for c in view.cards}
     assert groups == {business.pk: "running", draft.pk: "drafts", created.pk: "drafts"}
     assert wizard.card(draft).note == "осталось 3 шага — около 5 минут"
+
+
+def test_home_counts_leave_simulations_out():
+    from types import SimpleNamespace
+
+    from autotarget.businesses.wizard import Overview
+
+    cards = [SimpleNamespace(group="running", tone="ok"), SimpleNamespace(group="sim", tone="ok"),
+             SimpleNamespace(group="sim", tone="run")]  # fmt: skip
+    view = Overview(cards=cards, todos=[], spent=0, budget=0, requests=0, sales=0)
+    assert (len(view.real), view.running, view.simulations) == (1, 1, 2)
+
+
+def test_requests_without_a_goal_are_not_counted_and_say_why(business):
+    _launched(business, {"State": "ON", "Status": "ACCEPTED"}, end="2099-01-01")
+    StatsDaily.objects.create(business=business, date="2030-01-05", campaign_id=1, cost=500)
+    card = wizard.card(business)
+    assert card.requests is None and card.tracking == "no_metrika" and card.cost_per_request is None
+
+
+def test_home_totals_count_launched_only_and_price_only_where_requests_count(business):
+    owner = business.user
+    _launched(business, {"State": "ON", "Status": "ACCEPTED"}, end="2099-01-01", goal={"counter_id": 1, "goal_id": 7})
+    StatsDaily.objects.create(business=business, date="2030-01-05", campaign_id=1, cost=1000, conversions={"7": 4})
+    other = Business.objects.create(user=owner, site_url="https://b.ru/")
+    _launched(other, {"State": "ON", "Status": "ACCEPTED"}, end="2099-01-01", goal={"counter_id": 1, "goal_id": 7})
+    StatsDaily.objects.create(business=other, date="2030-01-05", campaign_id=1, cost=1000, conversions={"7": 1})
+    blind = Business.objects.create(user=owner, site_url="https://c.ru/")
+    _launched(blind, {"State": "ON", "Status": "ACCEPTED"}, end="2099-01-01")
+    StatsDaily.objects.create(business=blind, date="2030-01-05", campaign_id=1, cost=3000)
+    draft = Business.objects.create(
+        user=owner, site_url="https://d.ru/", stage=Business.Stage.CREATED,
+        ad_settings={"start": "2030-01-01", "end": "2030-01-30", "budget": "50000"},
+    )  # fmt: skip
+    view = wizard.overview(Business.objects.filter(user=owner))
+    assert view.budget == 9000 and view.spent == 5000  # the draft in Direct is not in the totals
+    assert view.requests == 5 and view.cost_per_request == 400  # 2000 ₽ ÷ 5, the blind campaign left out
+    assert view.cost_range == (250, 1000) and view.gap == "no_metrika"
+    assert draft.pk not in {c.business.pk for c in view.cards if c.alert}
+
+
+def test_a_campaign_with_a_problem_gets_a_warning_unless_hidden(business):
+    _launched(business, {"State": "ON", "Status": "REJECTED"}, end="2099-01-01")
+    view = wizard.overview(Business.objects.filter(pk=business.pk))
+    assert view.cards[0].alert.startswith("Яндекс отклонил")
+    hidden = {view.todos[0].key}
+    assert not wizard.overview(Business.objects.filter(pk=business.pk), hidden).cards[0].alert
+
+
+def test_campaigns_sort_by_column_with_empty_values_last():
+    from types import SimpleNamespace
+
+    from autotarget.businesses.views import _sort_cards
+
+    def c(name, requests):
+        return SimpleNamespace(business=name, requests=requests)
+
+    cards = [c("б", None), c("а", 3), c("в", 10)]
+    assert [x.business for x in _sort_cards(cards, "-requests")] == ["в", "а", "б"]
+    assert [x.business for x in _sort_cards(cards, "requests")] == ["а", "в", "б"]
+    assert [x.business for x in _sort_cards(cards, "name")] == ["а", "б", "в"]
+    assert _sort_cards(cards, "bogus") == cards

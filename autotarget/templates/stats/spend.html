@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <hgroup>
-  <h1>Расходы{% if run %}: {{ run.step|lower }}{% elif business %}: {{ business.name|default:business.site_url }}{% endif %}</h1>
+  <h1>Расходы сервиса{% if run %}: {{ run.step|lower }}{% elif business %}: {{ business.name|default:business.site_url }}{% endif %}</h1>
   <nav class="crumbs" aria-label="Где вы">
     <a href="{% url 'spend' %}">Все кампании</a>
     {% if business %}<span>›</span><a href="?business={{ business.pk }}">{{ business.name|default:business.site_url|truncatechars:50 }}</a>{% endif %}

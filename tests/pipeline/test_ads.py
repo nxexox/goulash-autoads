@@ -89,3 +89,16 @@ def test_online_service_calls_to_action_count_and_fallback_avoids_wrong_case():
     titles, texts = ads.fallback({"name": "маникюр"}, {"name": "НЕБО", "city": {"text": "Казань"}})
     assert "в Казань" not in " ".join(titles + texts)
     assert ads.clean("Маникюр | от 900 ₽") == "Маникюр от 900 ₽"
+
+
+def test_rewriting_extras_asks_for_other_variants_than_the_current():
+    class Seen(ExtrasLlm):
+        def complete_json(self, model, messages, schema, temperature=0.0):
+            self.prompt = getattr(self, "prompt", None) or messages[-1]["content"]  # the first request
+            return super().complete_json(model, messages, schema, temperature)
+
+    llm = Seen()
+    before = ads.Extras(sitelinks=[ads.Sitelink(title="Цены", description="", url="https://nebo.salon/ceny")],
+                        callouts=["Онлайн-запись"])  # fmt: skip
+    ads.write_extras(PROFILE, [("https://nebo.salon/ceny", "Цены")], llm, "flash", before=before)
+    assert "предложи ДРУГИЕ" in llm.prompt and "уточнение: Онлайн-запись" in llm.prompt

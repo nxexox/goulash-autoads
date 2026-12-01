@@ -1,8 +1,7 @@
 {% load wizard %}
 <section class="ad-cards" aria-label="Будущие объявления">
   <div class="ad-cards-head">
-    <h3>{% if business.stage == "collecting" %}Здесь появятся ваши объявления
-      {% elif business.stage == "semantics" %}Подбираем запросы под ваши услуги
+    <h3>{% if business.stage == "semantics" %}Подбираем запросы под ваши услуги
       {% elif business.stage == "ads" %}Пишем объявления{% else %}Отправляем объявления в Директ{% endif %}</h3>
     {% if cards_total %}<span class="muted num">готово {{ cards_ready }} из {{ cards_total }}</span>{% endif %}
   </div>

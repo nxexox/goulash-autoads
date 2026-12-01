@@ -284,3 +284,27 @@ def test_negative_words_protect_kept_words_by_lemma_too():
     ]
     negatives = sm.negative_words(judged, min_count=1, min_phrases=1)
     assert "стрим" not in negatives and "игра" in negatives
+
+
+def test_select_takes_groups_the_owner_added_first_whatever_their_demand():
+    selection = sm.select(forecasts(), Decimal("20500"), 30, included={"Брови", "Мужской маникюр"})
+    assert set(selection.selected[:2]) == {"Брови", "Мужской маникюр"}
+    assert "Мужской маникюр" not in selection.reserve
+
+
+def test_important_services_get_the_money_first():
+    groups = [
+        GroupForecast("Маникюр", 100, 9000, 200, Decimal("20000"), Decimal("25000")),
+        GroupForecast("Брови", 10, 800, 12, Decimal("3000"), Decimal("3500")),
+    ]
+    chosen = sm.select(groups, Decimal("3000"), 30, priorities={"Брови": "high"})
+    assert chosen.selected[0] == "Брови" and chosen.allocation["Брови"] == 3000
+
+
+def test_adding_a_service_does_not_drop_the_best_one():
+    groups = [
+        GroupForecast("Билеты", 1673, 2219419, 590, Decimal("164318"), Decimal("170395")),
+        GroupForecast("Публикация", 19, 28712, 8, Decimal("1883"), Decimal("1949")),
+    ]
+    chosen = sm.select(groups, Decimal("10000"), 7, included={"Публикация"})
+    assert set(chosen.selected) == {"Билеты", "Публикация"} and sum(chosen.allocation.values()) <= 10000

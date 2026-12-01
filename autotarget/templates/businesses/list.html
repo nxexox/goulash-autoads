@@ -7,7 +7,7 @@
   <section class="empty">
     <div class="logo"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="48" height="48"></div>
     <h1>Запустим рекламу в Яндексе</h1>
-    <p class="lead">Укажите сайт — мы изучим бизнес, подберём запросы и подготовим объявления. Ничего не запустится
+    <p class="lead">Укажите сайт или страницу сообщества ВКонтакте — мы изучим бизнес, подберём запросы и подготовим объявления. Ничего не запустится
       без вашего подтверждения.</p>
     {% include "businesses/_site_form.html" %}
     <div class="how">
@@ -19,7 +19,7 @@
 {% else %}
   <div class="head">
     <div><h1>Кампании</h1>
-      <p class="muted">{{ view.cards|length|plural:"кампания,кампании,кампаний" }}{% if view.running %} · работают: {{ view.running }}{% endif %}</p></div>
+      <p class="muted">{{ view.real|length|plural:"кампания,кампании,кампаний" }}{% if view.running %} · работают: {{ view.running }}{% endif %}{% if view.simulations %} · симуляций: {{ view.simulations }}{% endif %}</p></div>
     <a href="{% url 'business_new' %}" role="button"><svg class="i"><use href="#i-plus"/></svg>Новая кампания</a>
   </div>
 
@@ -43,17 +43,25 @@
       <div class="l"><svg class="i" style="width:15px"><use href="#i-wallet"/></svg>Потрачено из бюджетов</div>
       <div class="v num">{{ view.spent|floatformat:"0g" }} ₽ <small>из {{ view.budget|floatformat:"0g" }} ₽</small></div>
       <div class="bar {% if view.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ view.spent_share }}%"></i></div>
-      <div class="d">Больше лимита каждой кампании не потратится</div>
+      <div class="d">По {{ view.launched|plural:"запущенной кампании,запущенным кампаниям,запущенным кампаниям" }} · больше лимита каждой не потратится</div>
     </article>
-    <article class="kpi"><div class="l">Обращения</div><div class="v num">{{ view.requests }}</div><div class="d">звонки, заявки, сообщения</div></article>
-    <article class="kpi"><div class="l">Цена обращения</div><div class="v num">{% if view.cost_per_request %}{{ view.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</div><div class="d">потрачено ÷ обращения</div></article>
+    {% if view.counted %}
+    <article class="kpi"><div class="l">Заявки</div><div class="v num">{{ view.requests }}</div>
+      <div class="d">звонки, формы, сообщения{% if view.gaps %} · без {{ view.gaps|length|plural:"кампании,кампаний,кампаний" }}, где {% if view.gap == "no_metrika" %}не подключена Метрика{% else %}не выбрана цель{% endif %}{% endif %}</div></article>
+    <article class="kpi"><div class="l">Цена заявки</div><div class="v num">{% if view.cost_per_request %}{{ view.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</div>
+      <div class="d">{% if view.cost_range %}от {{ view.cost_range.0|floatformat:"0g" }} до {{ view.cost_range.1|floatformat:"0g" }} ₽ в разных кампаниях; здесь — общий расход ÷ все заявки{% elif view.counted > 1 %}общий расход ÷ все заявки{% else %}потрачено ÷ заявки{% endif %}</div></article>
+    {% else %}
+    <article class="kpi"><div class="l">Заявки</div><div class="v sm-v">не считаются</div>
+      <div class="d">{% if view.gap == "no_metrika" %}Метрика не подключена{% else %}В Метрике не выбрана цель{% endif %} — без неё сервис не видит звонки и заявки</div></article>
+    <article class="kpi"><div class="l">Цена заявки</div><div class="v num">—</div><div class="d">появится, когда начнём считать заявки</div></article>
+    {% endif %}
     <article class="kpi"><div class="l">Продажи</div><div class="v num">{{ view.sales }}</div><div class="d">отмечены вами</div></article>
   </div>
   {% endif %}
 
   {% if view.todos|length > 1 %}
   <article class="todo" x-data="{ all: false }">
-    <header><h3 style="margin:0">Ещё дела</h3><span class="muted">{{ view.todos|length|add:"-1" }}</span></header>
+    <header><h3 style="margin:0">Требует вашего внимания</h3><span class="muted">{{ view.todos|length|add:"-1" }}</span></header>
     {% for t in view.todos|slice:"1:" %}
       <div class="it hide-host" {% if forloop.counter > 2 %}x-show="all" x-cloak{% endif %}>
         <div class="ic {{ t.level }}"><svg class="i"><use href="{% if t.level == 'bad' %}#i-alert{% elif t.level == 'warn' %}#i-help{% else %}#i-chev{% endif %}"/></svg></div>
@@ -69,18 +77,22 @@
   <article class="list">
     <div class="toolbar">
       <nav class="seg" aria-label="Фильтр">
-        {% for key, title, count in tabs %}<a href="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" class="{% if key == tab %}on{% endif %}" hx-get="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}" hx-target="article.list" hx-select="article.list" hx-swap="outerHTML" hx-push-url="true">{{ title }} {{ count }}</a>{% endfor %}
+        {% for key, title, count in tabs %}<a href="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}" class="{% if key == tab %}on{% endif %}" hx-get="?tab={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}" hx-target="article.list" hx-select="article.list" hx-swap="outerHTML" hx-push-url="true">{{ title }} {{ count }}</a>{% endfor %}
       </nav>
+      <select class="sort-m" data-native aria-label="Сортировка" onchange="location.search = this.value">
+        <option value="?tab={{ tab }}{% if query %}&q={{ query|urlencode }}{% endif %}">Сначала недавние</option>
+        {% for col in columns %}<option value="?{{ col.plain_qs }}" {% if col.active %}selected{% endif %}>По {% if col.key == "name" %}названию{% elif col.key == "status" %}состоянию{% elif col.key == "budget" %}бюджету{% elif col.key == "requests" %}заявкам{% else %}цене заявки{% endif %}</option>{% endfor %}
+      </select>
       {% if query %}<span class="muted">Поиск: «{{ query }}» · <a href="?tab={{ tab }}">сбросить</a></span>{% endif %}
     </div>
     <div class="table-wrap">
     <table>
-      <thead><tr><th>Кампания</th><th>Состояние</th><th class="hide-m">Бюджет на период</th><th class="r hide-m">Обращения</th><th class="r hide-m">Цена обращения</th><th></th></tr></thead>
+      <thead><tr>{% for col in columns %}<th class="{{ col.css }}" {% if col.active %}aria-sort="{% if col.desc %}descending{% else %}ascending{% endif %}"{% endif %}><a class="sort{% if col.active %} on{% endif %}" href="?{{ col.qs }}" hx-get="?{{ col.qs }}" hx-target="article.list" hx-select="article.list" hx-swap="outerHTML" hx-push-url="true" title="Сортировать">{{ col.title }}<span class="arr" aria-hidden="true">{% if col.active %}{% if col.desc %}↓{% else %}↑{% endif %}{% else %}↕{% endif %}</span></a></th>{% endfor %}<th></th></tr></thead>
       <tbody>
       {% for c in cards %}
         <tr>
-          <td><a class="camp" href="{{ c.url }}"><span class="fav" style="background:{{ c.color }}">{{ c.business|stringformat:"s"|slice:":1" }}</span>
-            <span><b>{% if c.business.ad_settings.simulated %}<span class="chip sim">Симуляция</span> {% endif %}{{ c.business }}</b><small>{{ c.site }}</small></span></a></td>
+          <td><a class="camp" href="{{ c.url }}"><span class="fav" style="background:{{ c.color }}">{{ c.business|stringformat:"s"|slice:":1" }}{% if c.host %}<img src="https://favicon.yandex.net/favicon/v2/{{ c.host }}?size=32" alt="" loading="lazy" width="20" height="20" onload="if (this.naturalWidth > 1) this.parentNode.classList.add('img'); else this.remove()" onerror="this.remove()">{% endif %}</span>
+            <span><b>{% if c.alert %}<svg class="i alert-ic{% if c.tone == "bad" %} bad{% endif %}" role="img" aria-label="Требует внимания"><title>{{ c.alert }}</title><use href="#i-alert"/></svg> {% endif %}{% if c.business.ad_settings.simulated %}<span class="chip sim">Симуляция</span> {% endif %}{{ c.business }}</b><small>{{ c.site }}</small></span></a></td>
           <td><span class="chip dot {{ c.tone }}">{{ c.status|capfirst }}</span>
             {% if c.sim_progress is not None %}<div class="mini sim-mini"><div class="x num"><span>{{ c.note }}</span></div><div class="bar sm sim"><i style="width:{{ c.sim_progress }}%"></i></div></div>{% endif %}
             {% if c.step %}<div class="steps-mini">{% for i in "1234" %}<i class="{% if forloop.counter < c.step %}f{% endif %}"></i>{% endfor %}</div>{% endif %}</td>
@@ -90,7 +102,7 @@
                 <div class="bar sm {% if c.spent_share >= 90 %}warn{% endif %}"><i style="width:{{ c.spent_share }}%"></i></div></div>
             {% elif c.tone == "run" %}<div class="shim" style="width:140px"></div><small class="muted">{{ c.note }}</small>
             {% else %}<span class="muted note-cell">{{ c.note|capfirst }}</span>{% endif %}</td>
-          <td class="r num hide-m">{% if c.requests is not None %}{{ c.requests }}{% else %}<span class="faint">—</span>{% endif %}</td>
+          <td class="r num hide-m">{% if c.requests is not None %}{{ c.requests }}{% elif c.tracking %}<a class="chip warn gap" href="{% url 'business_tracking' c.business.pk %}" title="Заявки не считаются: {% if c.tracking == "no_metrika" %}Метрика не подключена{% else %}в Метрике не выбрана цель{% endif %}. Нажмите, чтобы подключить.">{% if c.tracking == "no_metrika" %}нет Метрики{% else %}нет цели{% endif %}</a>{% else %}<span class="faint">—</span>{% endif %}</td>
           <td class="r num hide-m">{% if c.cost_per_request %}{{ c.cost_per_request|floatformat:"0g" }} ₽{% else %}<span class="faint">—</span>{% endif %}</td>
           <td class="r nowrap"><a href="{{ c.url }}" role="button" class="secondary sm">{{ c.action }}</a>
             <form method="post" action="{% url 'business_delete' c.business.pk %}" class="inline"
@@ -103,6 +115,7 @@
       </tbody>
     </table>
     </div>
+    {% if pages %}<nav class="pager" aria-label="Страницы">{% for p in pages %}{% if p.qs %}<a href="?{{ p.qs }}" class="{% if p.on %}on{% endif %}" {% if p.on %}aria-current="page"{% endif %} hx-get="?{{ p.qs }}" hx-target="article.list" hx-select="article.list" hx-swap="outerHTML" hx-push-url="true">{{ p.n }}</a>{% else %}<span>…</span>{% endif %}{% endfor %}</nav>{% endif %}
   </article>
 {% endif %}
 {% endblock %}

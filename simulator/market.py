@@ -11,7 +11,7 @@ import zlib
 from bisect import insort
 from datetime import date, datetime, timedelta
 
-from . import words
+from . import quality, words
 from .account import TICK, Account, Campaign
 from .scenario import HOURS, WEEKDAYS, Scenario
 
@@ -29,18 +29,29 @@ def placements(scenario: Scenario, rng: random.Random) -> list[dict]:
     out = []
     for i in range(n):
         is_fraud = i in fraud
+        ctr = scenario.network.ctr_good
         if is_fraud:
-            name = f"com.{rng.choice(FRAUD_APPS)}.{rng.choice(FRAUD_APPS)}{i}"
+            low, high = _ctr_range(scenario.network.ctr_fraud)
+            ctr = math.exp(rng.uniform(math.log(low), math.log(high)))
+            if rng.random() < scenario.network.exchange_share:
+                name = f"dsp-{rng.choice(FRAUD_APPS)}{i}.yandex.ru"
+            else:
+                name = f"com.{rng.choice(FRAUD_APPS)}.{rng.choice(FRAUD_APPS)}{i}"
         elif i % 3 == 0:
             name = f"ru.{rng.choice(GOOD_SITES)}.app{i}"
         else:
             name = f"{rng.choice(GOOD_SITES)}-{i}.ru"
         weight = 1 / (i + 1) ** 1.05 * (scenario.network.fraud_weight if is_fraud else 1)
-        out.append({"name": name, "fraud": is_fraud, "weight": weight})
+        out.append({"name": name, "fraud": is_fraud, "weight": weight, "ctr": ctr})
     total = sum(p["weight"] for p in out)
     for p in out:
         p["weight"] /= total
     return out
+
+
+def _ctr_range(value) -> tuple[float, float]:
+    """A fraud CTR as a range; an old scenario's single number keeps its value."""
+    return (value, value) if isinstance(value, int | float) else (value[0], value[1])
 
 
 def poisson(rng: random.Random, lam: float) -> int:
@@ -213,7 +224,8 @@ def _search(account: Account, c: Campaign, at: datetime, learning: bool, budget:
     # all searches of the tick drawn over the whole universe before matching: what people search for does not
     # depend on our negatives, so variants of a backtest see the same demand
     universe, cumulative, total = account.demand()
-    searches_total = poisson(rng, total * sc.search.volume_scale / 30.4 * per_tick)
+    reach = max(c.bid, 1.0) ** sc.search.reach_elasticity
+    searches_total = poisson(rng, total * sc.search.volume_scale * reach / 30.4 * per_tick)
     if not searches_total:
         return 0.0
     counts: dict[int, int] = {}
@@ -238,10 +250,13 @@ def _search(account: Account, c: Campaign, at: datetime, learning: bool, budget:
         ctr = sc.search.ctr * (0.6 + 0.4 * min(c.bid, 2) / 2)
         if _title_match(account, group_id, intent.query):
             ctr *= sc.search.relevance_boost
+        ctr *= quality.search_ctr(account, group_id) * quality.text_match(account, group_id, intent.query)
         if learning:
             ctr *= rng.uniform(0.7, 1.1)
         clicks = binomial(rng, impressions, min(ctr, 0.5))
-        cpc = intent.cpc * min(c.bid, 1.5) * rng.uniform(0.55, 0.9) * (sc.strategy.learning_cpc if learning else 1)
+        cpc = intent.cpc * min(c.bid, 2.0) * rng.uniform(0.55, 0.9) * (sc.strategy.learning_cpc if learning else 1)
+        if ctype == "AUTOTARGETING":  # Yandex's own wider queries: dearer than our phrases
+            cpc *= sc.search.autotargeting_cpc
         if clicks and spent + clicks * cpc > budget:
             clicks = int((budget - spent) // cpc)
         b = account.bucket(hour, c.id, group_id, "SEARCH", intent.query, criterion, ctype)
@@ -251,8 +266,9 @@ def _search(account: Account, c: Campaign, at: datetime, learning: bool, budget:
             b.clicks += clicks
             b.cost += cost
             spent += cost
-            b.expected += clicks * (0 if intent.junk else intent.cr)
-            for _ in range(binomial(rng, clicks, 0 if intent.junk else intent.cr)):
+            cr = 0 if intent.junk else min(intent.cr * quality.landing_cr(account, group_id), 1.0)
+            b.expected += clicks * cr
+            for _ in range(binomial(rng, clicks, cr)):
                 insort(b.conversions, at + timedelta(hours=_lag(rng, sc.delays.conversion_hours)))
     return spent
 
@@ -263,7 +279,9 @@ def _network(account: Account, c: Campaign, at: datetime, learning: bool, budget
     groups = [g for g, _ in _groups(account, c)]
     if not groups or budget <= 0:
         return 0.0
-    potential = sc.daily_impressions * HOURS[at.hour] / HOUR_SUM / TICKS_PER_HOUR * WEEKDAYS[at.weekday()]
+    shows = sc.daily_impressions * max(c.net_bid, 1.0) ** sc.inventory_elasticity  # a higher bid, more inventory
+    hour_share = sc.night_share / 24 + (1 - sc.night_share) * HOURS[at.hour] / HOUR_SUM
+    potential = shows * hour_share / TICKS_PER_HOUR * WEEKDAYS[at.weekday()]
     excluded = set(c.excluded_sites)
     hour = at.replace(minute=0, second=0, microsecond=0)
     spent = 0.0
@@ -276,11 +294,12 @@ def _network(account: Account, c: Campaign, at: datetime, learning: bool, budget
         impressions = poisson(rng, potential * p["weight"] * win)
         if not impressions:
             continue
-        clicks = binomial(rng, impressions, sc.ctr_fraud if p["fraud"] else sc.ctr_good)
-        cpc = sc.cpc * min(c.net_bid, 1.5) * rng.uniform(0.6, 1.4) * (1.15 if learning else 1)
+        group_id = groups[rng.randrange(len(groups))]
+        ctr = min(p.get("ctr", sc.ctr_good) * quality.network_ctr(account, group_id), 0.5)
+        clicks = binomial(rng, impressions, ctr)
+        cpc = sc.cpc * min(c.net_bid, sc.cpc_bid_cap) * rng.uniform(0.6, 1.4) * (1.15 if learning else 1)
         if clicks and spent + clicks * cpc > budget:
             clicks = int((budget - spent) // cpc)
-        group_id = groups[rng.randrange(len(groups))]
         b = account.bucket(hour, c.id, group_id, "AD_NETWORK", p["name"], "---autotargeting", "AUTOTARGETING")
         b.impressions += impressions
         if clicks:
@@ -288,21 +307,30 @@ def _network(account: Account, c: Campaign, at: datetime, learning: bool, budget
             b.clicks += clicks
             b.cost += cost
             spent += cost
-            b.expected += 0 if p["fraud"] else clicks * sc.cr_good
+            cr = min(sc.cr_good * quality.landing_cr(account, group_id), 1.0)
+            b.expected += 0 if p["fraud"] else clicks * cr
             if p["fraud"]:
                 invalid = binomial(rng, clicks, sc.invalid_clicks)
                 if invalid:
                     b.refund += round(invalid * cpc, 2)
                     b.refund_at = at + timedelta(hours=rng.uniform(12, 36))
             else:
-                for _ in range(binomial(rng, clicks, sc.cr_good)):
+                for _ in range(binomial(rng, clicks, cr)):
                     insort(b.conversions, at + timedelta(hours=_lag(rng, account.scenario.delays.conversion_hours)))
     return spent
 
 
 def _lag(rng: random.Random, bounds: tuple) -> float:
-    low, high = bounds
-    return min(high, low + rng.expovariate(1 / max((high - low) / 4, 0.01)))
+    """Hours from the click to its goal: inverse of the knots' CDF, log-linear between knots."""
+    if not isinstance(bounds[0], (list, tuple)):
+        low, high = bounds
+        return min(high, low + rng.expovariate(1 / max((high - low) / 4, 0.01)))
+    u = rng.random()
+    for (h0, p0), (h1, p1) in zip(bounds, bounds[1:], strict=False):
+        if u <= p1:
+            share = (u - p0) / (p1 - p0) if p1 > p0 else 1.0
+            return math.exp(math.log(h0) + share * (math.log(h1) - math.log(h0)))
+    return bounds[-1][0]
 
 
 def apply_refunds(account: Account) -> None:

@@ -44,9 +44,10 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  worker:
+  worker:  # two of them; one campaign's jobs run one at a time (core/jobs.py)
     <<: *app
     command: python manage.py procrastinate worker
+    scale: 2
     depends_on:
       migrate:
         condition: service_completed_successfully

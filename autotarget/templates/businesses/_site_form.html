@@ -1,36 +1,52 @@
-{# the site question: on the first-visit screen and on «Новая кампания»; quick mode asks three more things #}
+{# the site question: on the first-visit screen and on «Новая кампания»; the same questions in both modes #}
 {% with no_accounts=form.ad_account.field.queryset.exists|yesno:",1" %}
 <form method="post" action="{% url 'business_new' %}" class="start-form">
   {% csrf_token %}
   <div class="site-form">
-    <input type="text" name="site_url" value="{{ form.site_url.value|default:'' }}" placeholder="ваш-сайт.ru" autofocus required
+    <input type="text" name="site_url" value="{{ form.site_url.value|default:'' }}" placeholder="ваш-сайт.ru или vk.ru/сообщество" autofocus required
            aria-label="{{ form.site_url.label }}" {% if no_accounts %}disabled{% endif %}>
   </div>
-  {% if form.site_url.errors %}<p class="hint" style="color:var(--bad)">Проверьте адрес: например, salon-nebo.ru</p>{% endif %}
+  {% if form.site_url.errors %}<p class="hint" style="color:var(--bad)">Проверьте адрес: например, salon-nebo.ru</p>
+  {% else %}<p class="faint site-hint">Подойдёт страница ВКонтакте или Tilda. Несколько филиалов — укажите сайт нужного.</p>{% endif %}
 
-  <div class="mode-switch" role="radiogroup" aria-label="Как настраивать">
-    {% for value, title in form.fields.mode.choices %}
-      <label><input type="radio" name="mode" value="{{ value }}" {% if form.mode.value == value %}checked{% endif %}>
-        <b>{{ title }}</b><small>{% if value == "auto" %}3 вопроса — остальное настроим сами{% else %}Проверю описание, запросы и бюджет на каждом шаге{% endif %}</small></label>
-    {% endfor %}
-  </div>
-
-  <div class="quick">
+  <div class="quick" x-data="period('{{ form.period.value|default:"30" }}', '{{ form.start.value|default:''|date:'Y-m-d' }}', '{{ form.end.value|default:''|date:'Y-m-d' }}')">
     <div class="quick-row">
       <label>{{ form.city.label }}
         <input type="text" name="city" value="{{ form.city.value|default:'' }}" placeholder="например, Казань" maxlength="100">
         <small class="faint">Город или регион. Не знаете — определим по сайту</small></label>
       <label>{{ form.budget.label }}
-        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="300" step="100" placeholder="например, 30000" inputmode="numeric">
-        {% if form.budget.errors %}<small style="color:var(--bad)">{{ form.budget.errors.0 }}</small>{% else %}<small class="faint">Не меньше 300 ₽. Больше этой суммы реклама не потратит.</small>{% endif %}</label>
+        <input type="number" name="budget" value="{{ form.budget.value|default:'' }}" min="300" step="50" placeholder="например, 30000" inputmode="numeric" required>
+        {% if form.budget.errors %}<small style="color:var(--bad)">{{ form.budget.errors.0 }}</small>{% else %}<small class="faint">Больше этой суммы не потратим</small>{% endif %}</label>
     </div>
-    <div class="tiles-label">{{ form.result.label }}</div>
+    <label class="period-field">{{ form.period.label }}
+      <div class="period-row">
+        <select name="period" x-model="kind">
+          {% for value, title in form.fields.period.choices %}<option value="{{ value }}" {% if form.period.value|default:"30" == value %}selected{% endif %}>{{ title }}</option>{% endfor %}
+        </select>
+        <div class="dates" x-show="kind === 'custom'" {% if form.period.value != "custom" %}x-cloak{% endif %}>
+          <input type="date" name="start" x-model="start" :min="today" aria-label="{{ form.start.label }}" :required="kind === 'custom'">
+          <span>—</span>
+          <input type="date" name="end" x-model="end" :min="start || today" aria-label="{{ form.end.label }}" :required="kind === 'custom'">
+        </div>
+      </div>
+      {% if form.start.errors or form.end.errors %}<small style="color:var(--bad)">{{ form.start.errors.0|default:form.end.errors.0 }}</small>
+      {% else %}<small class="faint" x-text="label()">&nbsp;</small>{% endif %}
+    </label>
+    <div class="tiles-label">{{ form.result.label }} <small class="faint">— по нему считаем заявки</small></div>
     <div class="tiles">
       {% for value, title in form.fields.result.choices %}
         <label><input type="radio" name="result" value="{{ value }}" {% if form.result.value|default:"form" == value %}checked{% endif %}>
           <b>{{ title }}</b><small>{% if value == "call" %}Клиенты звонят по телефону с сайта{% elif value == "form" %}Оставляют заявку, пишут в мессенджер или записываются{% else %}Важно, чтобы люди зашли на сайт{% endif %}</small></label>
       {% endfor %}
     </div>
+  </div>
+
+  <div class="tiles-label">Как настраивать</div>
+  <div class="mode-switch" role="radiogroup" aria-label="Как настраивать">
+    {% for value, title in form.fields.mode.choices %}
+      <label><input type="radio" name="mode" value="{{ value }}" {% if form.mode.value|default:"auto" == value %}checked{% endif %}>
+        <b>{{ title }}</b><small>{% if value == "auto" %}Минимум ручных настроек: остальное подберём сами{% else %}Максимум гибкости: проверите и настроите каждый шаг{% endif %}</small></label>
+    {% endfor %}
   </div>
 
   <button type="submit" class="lg start-btn" {% if no_accounts %}disabled{% endif %}>Начать <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>

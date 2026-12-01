@@ -91,15 +91,21 @@ class SiteSnapshot:
     images: list[str] = field(default_factory=list)
     image_pages: dict[str, str] = field(default_factory=dict)  # image → the page it was first found on
     blocked_by_robots: bool = False
+    ad_url: str = ""
 
 
 class SiteCrawler:
-    def __init__(self, *, max_pages: int = 30, **http_kwargs):
+    def __init__(self, *, max_pages: int = 30, vk_token: str = "", **http_kwargs):
+        self._vk_token = vk_token
         self._max_pages = max_pages
         self._http = HttpClient("crawler", headers={"User-Agent": USER_AGENT}, **http_kwargs)
 
     def crawl(self, url: str) -> SiteSnapshot:
         start = _normalize(url)
+        from .vk import VK_HOSTS, crawl_community
+
+        if urlparse(start).hostname in VK_HOSTS:
+            return crawl_community(self._http, start, self._vk_token)
         snapshot = SiteSnapshot(url=start)
         robots = self._robots(start)
         if not robots.can_fetch(USER_AGENT, start):

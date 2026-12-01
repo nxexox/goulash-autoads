@@ -34,7 +34,12 @@ class Business(models.Model):
     stale = models.CharField(
         max_length=8,
         blank=True,
-        choices=[("queries", "Запросы и объявления"), ("ads", "Объявления")],
+        choices=[
+            ("queries", "Запросы и объявления"),
+            ("ads", "Объявления"),
+            ("recheck", "Пересчёт под новые места"),
+            ("region", "Можно подобрать местные запросы"),
+        ],
         help_text="The owner changed what the generated queries/ads depend on; nothing is recomputed until «Обновить»",
     )
     ad_settings = models.JSONField(

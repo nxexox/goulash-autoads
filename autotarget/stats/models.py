@@ -72,6 +72,10 @@ class SimRun(models.Model):
     source = models.ForeignKey(
         "businesses.Business", on_delete=models.SET_NULL, null=True, blank=True, related_name="sim_sources"
     )  # the real campaign this one copies
+    base = models.ForeignKey(
+        "businesses.Business", on_delete=models.SET_NULL, null=True, blank=True, related_name="sim_bases"
+    )  # the settings this version ran with, frozen: «Изменить» copies it, «В Директ» moves it to the real campaign
+    note = models.CharField(max_length=500, blank=True)  # what changed against the version it was edited from
     variant = models.CharField(max_length=32, default="base")
     status = models.CharField(max_length=8, choices=Status, default=Status.RUNNING)
     days = models.PositiveIntegerField(default=15)

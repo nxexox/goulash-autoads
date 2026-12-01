@@ -53,7 +53,9 @@ def collect(
     if direct is not None:  # the advertiser's Direct account: its cards in the Yandex directory by the site URL
         start = f"{snapshot.pages[0].title} {snapshot.pages[0].text}" if snapshot.pages else ""
         site_text = " ".join(f"{p.title} {p.text}" for p in snapshot.pages)
-        points = organizations.choose(organizations.find(direct, snapshot.url), start, site_text)
+        points = organizations.choose(
+            organizations.find(direct, snapshot.url, ad_url=snapshot.ad_url), start, site_text
+        )
     title = snapshot.pages[0].title if snapshot.pages else ""
     domain = urlparse(snapshot.url).netloc.removeprefix("www.")
     search = llm.web_search(
@@ -118,6 +120,7 @@ def profile_data(result: ProfileResult, snapshot: SiteSnapshot, points: list[dic
             "messengers": snapshot.messengers,
             "booking": compact_links(snapshot.booking),
         },
+        **({"ad_url": snapshot.ad_url} if snapshot.ad_url else {}),
         "photos": snapshot.images,
         "photo_pages": snapshot.image_pages,  # photo → its page: a service page's photo goes with that service
         "prompt": result.prompt,

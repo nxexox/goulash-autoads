@@ -64,7 +64,9 @@ class Command(BaseCommand):
             network = None if o["network"] is None else o["network"] == "on"
             base = dict(days=o["days"], budget=o["budget"], judge_error=o["judge_error"],
                         guard_every=o["guard_every"], network=network, direct_budget=o["direct_budget"])  # fmt: skip
-            for name, extra in (("без контура", {"loop": False}), ("с контуром", {})):
+            variants = (("без контура", {"loop": False}), ("контур раз в сутки", {"hourly_loop": False}),
+                        ("с контуром", {}))  # fmt: skip
+            for name, extra in variants:
                 result = backtest.run(business.pk, scenario, backtest.Options(**base, **extra), name=name)
                 rows.append((seed, result))
                 self._print(seed, result)

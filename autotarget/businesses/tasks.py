@@ -4,6 +4,7 @@ from procrastinate.contrib.django import app
 
 from autotarget import clients
 from autotarget.accounts import services as accounts
+from autotarget.core import jobs
 from autotarget.core.http import ApiError
 from autotarget.pipeline import research
 from autotarget.pipeline.runner import step
@@ -14,7 +15,7 @@ RESEARCH_STEPS = ["collect", "profile"]
 
 
 def queue_research(business: Business) -> None:
-    research_business.configure(queueing_lock=f"research-{business.pk}").defer(business_id=business.pk)
+    jobs.defer(research_business, business.pk, f"research-{business.pk}", business_id=business.pk)
 
 
 @app.task(queue="pipeline")

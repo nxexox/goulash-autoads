@@ -5,7 +5,7 @@
 {% block content %}
 {% include "campaigns/_head.html" %}
 {% include "campaigns/_tabs.html" %}
-{% include "campaigns/_action.html" %}
+{% if not business.ad_settings.simulated %}{% include "campaigns/_action.html" %}{% endif %}
 {% include "campaigns/_rejected.html" %}
 
 <div class="cols">
@@ -21,23 +21,15 @@
       <div class="bar lg sim"><i style="width:{{ card.spent_share }}%"></i></div>
       <p class="muted" style="margin:8px 0 0">Деньги условные: счёт в Директе не тратится и не проверяется.</p>
       <div class="facts">
-        <div><b class="num">{{ card.requests|default:0 }}</b><span>обращений</span></div>
-        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена обращения</span></div>
+        <div><b class="num">{{ card.requests|default:0 }}</b><span>всего заявок</span></div>
+        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена заявки</span></div>
         <div><b class="num">{{ card.spent_share }}%</b><span>бюджета потрачено</span></div>
         <div><b class="num">{{ run.days|default:"—" }}</b><span>дней кампании</span></div>
       </div>
-      {% if run.source_id and run.status != "running" %}
-      <details style="margin-top:16px" id="simulation">
-        <summary>Повторить симуляцию</summary>
-        <form method="post" action="{% url 'business_simulate' run.source_id %}" class="inline-form">
-          {% csrf_token %}<input type="hidden" name="from" value="sim">
-          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽">
-          <input type="date" name="start" value="{{ business.ad_settings.start }}" aria-label="С какого числа">
-          <input type="date" name="end" value="{{ business.ad_settings.end }}" aria-label="По какое число">
-          <button type="submit">Повторить симуляцию</button>
-        </form>
-        <p class="hint" style="margin-top:8px">Тот же бизнес и объявления, ваши бюджет и даты. Сезонность пока не учитывается: спрос по месяцам одинаковый.</p>
-      </details>
+      {% if run.base_id and run.status != "running" %}
+      <form method="post" action="{% url 'sim_edit' run.pk %}" style="margin-top:16px">{% csrf_token %}
+        <button type="submit">Изменить настройки и прогнать ещё раз</button></form>
+      <p class="hint" style="margin-top:8px">Все версии и перенос лучшей в Директ — в блоке «Симуляции» внизу страницы.</p>
       {% endif %}
     </article>
     {% endwith %}{% else %}
@@ -62,8 +54,8 @@
             и заранее ставит паузу, если до лимита осталось мало.</div></div>
       {% endif %}
       <div class="facts">
-        <div><b class="num">{{ card.requests|default:0 }}</b><span>обращений</span></div>
-        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена обращения</span></div>
+        <div><b class="num">{{ card.requests|default:0 }}</b><span>всего заявок</span></div>
+        <div><b class="num">{% if card.cost_per_request %}{{ card.cost_per_request|floatformat:"0g" }} ₽{% else %}—{% endif %}</b><span>цена заявки</span></div>
         <div><b class="num">{{ card.spent_share }}%</b><span>бюджета потрачено</span></div>
         <div><b class="num">{{ days_left }}</b><span>дней до конца</span></div>
       </div>
@@ -71,7 +63,7 @@
         <summary>{% if period_over %}Продлить рекламу{% else %}Изменить бюджет или срок{% endif %}</summary>
         <form method="post" action="{% url 'business_action' business.pk 'budget' %}" class="inline-form" data-watch="бюджет и срок" data-confirm-title="Изменить бюджет в Директе?" data-confirm="Новая сумма и срок сразу уйдут в кампанию. Сторож будет следить уже за новым лимитом. Если новый бюджет меньше уже потраченного, реклама остановится.">
           {% csrf_token %}
-          <input type="number" name="budget" min="300" step="100" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" data-budget data-start="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}">
+          <input type="number" name="budget" min="300" step="50" value="{{ business.ad_settings.budget }}" aria-label="Бюджет, ₽" data-budget data-start="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}">
           <input type="date" name="end" value="{{ business.ad_settings.end }}" min="{% if period_over %}{% now "Y-m-d" %}{% else %}{{ business.ad_settings.start }}{% endif %}" aria-label="До какого числа">
           <button type="submit" class="secondary">{% if period_over %}Продлить рекламу{% else %}Изменить бюджет{% endif %}</button>
         </form>
@@ -112,8 +104,8 @@
       </ul>
     </article>
 
-    <a href="{% url 'business_results' business.pk %}" role="button" class="secondary" style="width:100%">Результаты: расход и обращения по дням</a>
+    <a href="{% url 'business_results' business.pk %}" role="button" class="secondary" style="width:100%">Результаты: расход и заявки по дням</a>
   </div>
 </div>
-{% if not business.ad_settings.simulated %}{% include "stats/_simulate_box.html" with sim=business.sim_sources.first %}{% endif %}
+{% if not business.ad_settings.simulated %}{% include "stats/_simulate_box.html" %}{% endif %}
 {% endblock %}

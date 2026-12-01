@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from autotarget.businesses.ad_settings import goal_label
 from autotarget.businesses.models import Business
 from autotarget.campaigns.models import PlatformObject
+from autotarget.core import jobs
 from autotarget.core.models import Spend
 from autotarget.engine import guard
 
@@ -82,8 +83,7 @@ def results(request, pk: int):
 @require_POST
 def refresh(request, pk: int):
     business = get_object_or_404(Business, pk=pk, user=request.user, stage=Business.Stage.LAUNCHED)
-    sync_one.defer(business_id=business.pk)
-    messages.info(request, "Запросили свежие данные у Директа — обновите страницу через минуту.")
+    jobs.defer(sync_one, business.pk, "", business_id=business.pk)
     return redirect("business_results", pk=pk)
 
 
@@ -144,7 +144,7 @@ def _insights(business, rows, days, totals, start, end, sales_count) -> dict:
             "rate_name": "CTR",
         },
         {
-            "name": "Обращения",
+            "name": "Заявки",
             "value": totals["requests"],
             "rate": _pct(totals["requests"], totals["clicks"]),
             "rate_name": "из переходов",
@@ -153,7 +153,7 @@ def _insights(business, rows, days, totals, start, end, sales_count) -> dict:
             "name": "Клиенты",
             "value": sales_count,
             "rate": _pct(sales_count, totals["requests"]),
-            "rate_name": "из обращений",
+            "rate_name": "из заявок",
         },
     ]
     names = {}
@@ -211,7 +211,7 @@ def _insights(business, rows, days, totals, start, end, sales_count) -> dict:
         "chart_metrics": [
             ("cost", "Расход"),
             ("clicks", "Переходы"),
-            ("requests", "Обращения"),
+            ("requests", "Заявки"),
             ("cpc", "Цена перехода"),
         ],
         "pace": pace,
@@ -389,32 +389,71 @@ def sim_stop(request, pk: int):
 @login_required
 @require_POST
 def simulate(request, pk: int):
-    """«Посмотреть, как отработает кампания» on the preview: one run in the worker, a few a day."""
-    from django.utils import timezone
+    """«Запустить симуляцию»: on a campaign (its settings now, or a quick budget/period), or on a version's draft.
+    Each run is a version of the real campaign; no daily limit — it costs nothing, one at a time."""
 
+    from autotarget.stats import versions
     from autotarget.stats.models import SimRun
-    from autotarget.stats.tasks import SIMULATIONS_PER_DAY, simulate_campaign
+    from autotarget.stats.tasks import simulate_campaign
 
     business = get_object_or_404(request.user.businesses, pk=pk)
-    since = timezone.now() - timezone.timedelta(days=1)
-    if business.sim_sources.filter(status="running").exists():
+    if business.ad_settings.get("simulated") and not versions.is_draft(business):
+        return redirect("business_campaign", pk=pk)  # a result or a frozen version: «Изменить» makes a draft
+    if business.clusters.filter(is_selected=True, ad_drafts__isnull=True).exists():
+        messages.error(request, "Не для всех услуг готовы объявления — симуляцию запустим, когда они появятся.")
+        return redirect("business_params", pk=pk)
+    source = versions.source_of(business)
+    if source.sim_sources.filter(status="running").exists():
         messages.info(request, "Симуляция уже идёт.")
-    elif business.sim_sources.filter(started_at__gte=since).count() >= SIMULATIONS_PER_DAY:
-        messages.error(request, f"Не больше {SIMULATIONS_PER_DAY} симуляций в сутки. Попробуйте завтра.")
-    else:
-        plan = {k: request.POST.get(k, "").strip() for k in ("budget", "start", "end")}
-        plan = {k: v for k, v in plan.items() if v}
-        old = Business.objects.filter(sim_runs__source=business, ad_settings__simulated=True).distinct().order_by("-pk")
-        for copy in old[2:]:  # the last three simulations of a campaign are kept, older ones go
-            copy.delete()
-        run = SimRun.objects.create(business=business, source=business, days=0, result={"plan": plan})
-        simulate_campaign.defer(sim_run_id=run.pk)
-        if request.POST.get("from"):  # «Повторить» on a simulation page: watch the new one there
-            return redirect(f"{reverse('business_detail', args=[pk])}#simulation")
-    return redirect(f"{reverse('business_detail', args=[pk])}#simulation")
+        return redirect(_versions_url(source))
+    plan = {k: request.POST.get(k, "").strip() for k in ("budget", "start", "end")}
+    plan = {k: v for k, v in plan.items() if v}
+    parent = SimRun.objects.filter(pk=business.ad_settings.get("sim_parent"), source=source).first()
+    base = versions.freeze(business)
+    if plan:  # «Прогнать с этим бюджетом и сроком»: the version keeps what it ran with
+        base.ad_settings = {**base.ad_settings, **plan}
+        base.save(update_fields=["ad_settings"])
+    note = versions.note(parent.base if parent and parent.base else source, base)
+    if not parent and note == "Без изменений":
+        note = "Как в кампании"
+    run = SimRun.objects.create(business=source, source=source, base=base, note=note, days=0, result={"plan": plan})
+    versions.prune(source)
+    simulate_campaign.defer(sim_run_id=run.pk)
+    return redirect(_versions_url(source))
+
+
+def _versions_url(business) -> str:
+    return f"{reverse('business_detail', args=[business.pk])}#simulation"
+
+
+@login_required
+@require_POST
+def sim_edit(request, run_id: int):
+    """«Изменить»: a draft of the version on the usual screens; «Запустить симуляцию» there runs the next one."""
+    from autotarget.stats import versions
+    from autotarget.stats.models import SimRun
+
+    run = get_object_or_404(SimRun, pk=run_id, source__user=request.user)
+    draft = versions.draft_from(run)
+    return redirect("business_params", pk=draft.pk)
+
+
+@login_required
+@require_POST
+def sim_apply(request, run_id: int):
+    """«Запустить в Директе с этими настройками»: the version's settings go to the real campaign; ads start only
+    with its own button."""
+    from autotarget.stats import versions
+    from autotarget.stats.models import SimRun
+
+    run = get_object_or_404(SimRun, pk=run_id, source__user=request.user)
+    messages.success(request, versions.apply(run))
+    return redirect("business_detail", pk=run.source_id)
 
 
 @login_required
 def simulate_status(request, pk: int):
     business = get_object_or_404(request.user.businesses, pk=pk)
-    return render(request, "stats/_simulate_box.html", {"business": business, "sim": business.sim_sources.first()})
+    from autotarget.stats import versions
+
+    return render(request, "stats/_simulate_box.html", {"business": business, **versions.context(business)})

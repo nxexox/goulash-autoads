@@ -235,3 +235,38 @@ def test_group_with_suspended_ads_stops_serving_and_others_keep_going():
     assert stopped not in shown and running in shown
     state = direct.call("ads", "get", {"SelectionCriteria": {"AdGroupIds": [stopped]}, "FieldNames": ["State"]})
     assert state.result["Ads"][0]["State"] == "SUSPENDED"
+
+
+def test_goal_lag_follows_the_criteo_shape():
+    import random
+
+    from simulator.market import _lag
+    from simulator.scenario import Delays
+
+    rng = random.Random(7)
+    lags = [_lag(rng, Delays().conversion_hours) for _ in range(20000)]
+    share = lambda hours: sum(1 for x in lags if x <= hours) / len(lags)  # noqa: E731
+    assert 0.34 < share(1) < 0.40 and 0.52 < share(24) < 0.58 and max(lags) <= 168
+    assert _lag(rng, (0.2, 30.0)) <= 30  # recorded scenarios keep the old (low, high) lag
+
+
+def test_ad_content_moves_clicks_and_requests_within_narrow_bounds():
+    from simulator import quality
+    from simulator.account import Ad
+
+    account = Account(Scenario(), now=START)
+
+    def serve(gid, **body):
+        body = {"Titles": ["Донаты для стрима"], "Texts": ["Сервис донатов"], "Href": "https://s.ru/", **body}
+        account.ads[gid] = Ad(gid, gid, 1, body, served_version=body)
+
+    serve(1)
+    account.sitelinks[50] = {"Sitelinks": [{}] * 4}
+    serve(
+        2, SitelinkSetId=50, AdExtensionIds=[1, 2], Texts=["Подключите донаты за 5 минут"], Href="https://s.ru/donate"
+    )
+    assert quality.search_ctr(account, 1) == 1.0
+    assert 1.15 < quality.search_ctr(account, 2) <= quality.CTR_RANGE[1]
+    assert quality.text_match(account, 2, "подключить донаты") == 1.1
+    assert quality.landing_cr(account, 1) == 1.0 and quality.landing_cr(account, 2) == 1.1
+    assert quality.network_ctr(account, 1) == 0.8  # no image: a small text ad in the network

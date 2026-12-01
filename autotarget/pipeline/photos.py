@@ -96,9 +96,11 @@ def library(
 
 def for_group(items: list[dict], name: str, limit: int = PER_AD) -> list[dict]:
     """The group's own photos first, then the unbound ones; disabled photos never."""
+    from .photo_fit import best_first
+
     on = [p for p in items if p.get("enabled", True)]
-    own = [p for p in on if name in p.get("groups", [])]
-    general = [p for p in on if not p.get("groups")]
+    own = best_first([p for p in on if name in p.get("groups", [])], name)
+    general = best_first([p for p in on if not p.get("groups")], name)
     return (own + general)[:limit]
 
 

@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from urllib.parse import urlparse
 
 from django.urls import reverse
 from django.utils import timezone
 
 from autotarget.pipeline.plan import plural
 
+from .ad_settings import site_counters
 from .models import Business
 
 S = Business.Stage
@@ -17,7 +19,7 @@ STEP_OF_STAGE = {
     S.PROFILE: 1,
     S.SEMANTICS: 2,
     S.PARAMETERS: 2,
-    S.ADS: 3,
+    S.ADS: 2,
     S.PREVIEW: 3,
     S.CREATING: 3,
     S.CREATED: 4,
@@ -51,7 +53,9 @@ def steps(business: Business | None, current: int) -> list[Step]:
     urls = {
         1: reverse("business_profile", args=[business.pk]) if business.profiles.exists() else None,
         2: reverse("business_params", args=[business.pk]) if business.ad_settings.get("region_options") else None,
-        3: reverse("business_preview", args=[business.pk]) if business.stage == S.PREVIEW else None,
+        3: reverse("business_preview", args=[business.pk])
+        if business.stage == S.PREVIEW and business.ad_settings.get("reviewed")
+        else None,
     }
     return [Step(i, t, urls.get(i) if i <= reached and i != current else None) for i, t in enumerate(titles, 1)]
 
@@ -84,6 +88,13 @@ class Card:
     step: int = 0  # wizard step for drafts, 0 once created
     todo: "Todo | None" = None  # what the owner has to decide here, if anything
     sim_progress: int | None = None  # a simulator run being computed: percent done
+    tracking: str = ""  # why requests are not counted: no_metrika / no_goal; empty — counted or not created yet
+    alert: str = ""  # the to-do that needs the owner here (bad/warn, not hidden): a warning sign by the name
+
+    @property
+    def host(self) -> str:
+        """Domain for the favicon."""
+        return (urlparse(self.business.site_url).hostname or "").removeprefix("www.")
 
     @property
     def group(self) -> str:
@@ -133,10 +144,13 @@ def card(business: Business) -> Card:
         period = (date.fromisoformat(settings["start"]), date.fromisoformat(settings["end"]))
         rows = list(business.stats.filter(date__range=period))
         spent = sum((r.cost for r in rows), Decimal(0))
+        counted = bool(settings.get("goal")) or any(r.conversions for r in rows)
         money = {
             "spent": spent,
             "budget": Decimal(str(settings.get("budget") or 0)) or None,
-            "requests": sum(sum(r.conversions.values()) for r in rows),
+            # no goal — requests are not counted at all: «0» would be a lie
+            "requests": sum(sum(r.conversions.values()) for r in rows) if counted else None,
+            "tracking": "" if counted else _tracking_gap(business),
         }
     else:
         period, money = None, {"spent": None}
@@ -158,7 +172,9 @@ def card(business: Business) -> Card:
     if business.stage == S.LAUNCHED:
         results = reverse("business_results", args=[business.pk])
         last_pause = business.changes.filter(action="pause").first()
-        if period and period[1] < date.today():
+        if state.get("State") == "ARCHIVED":
+            return Card(business, "в архиве Директа", "Результаты", results, tone="idle", **money)
+        if (period and period[1] < date.today()) or state.get("State") == "ENDED":
             todo = Todo(
                 "warn",
                 f"Срок рекламы «{name}» закончился",
@@ -263,6 +279,12 @@ def card(business: Business) -> Card:
     return Card(business, status, action, detail, None, tone="idle", note=note, step=step, todo=todo)
 
 
+def _tracking_gap(business: Business) -> str:
+    """No Metrika counter on the site at all, or a counter without a chosen goal."""
+    metrika = business.ad_account.metrika if business.ad_account else []
+    return "no_goal" if site_counters(metrika or [], business.site_url) else "no_metrika"
+
+
 def _no_shows(business: Business) -> bool:
     """Launched, on, approved — and still no impressions a day after the last start: Yandex limits it somehow."""
     started = business.changes.filter(action__in=["launch", "resume"]).first()
@@ -279,6 +301,11 @@ class Overview:
     budget: Decimal
     requests: int
     sales: int
+    launched: int = 0  # campaigns in the totals: launched ones; drafts in Direct spend nothing
+    counted: int = 0  # of them, where requests are counted
+    counted_spent: Decimal = Decimal(0)  # spend of those: the price of a request is computed only over them
+    gaps: tuple = ()  # tracking gaps of the launched campaigns where requests are not counted
+    cost_range: tuple | None = None  # (min, max) price of a request when campaigns differ
 
     @property
     def spent_share(self) -> int:
@@ -286,11 +313,27 @@ class Overview:
 
     @property
     def cost_per_request(self) -> Decimal | None:
-        return (self.spent / self.requests).quantize(Decimal(1)) if self.requests and self.spent else None
+        """Total spend ÷ total requests over campaigns that count requests (weighted, not an average of prices)."""
+        spent = self.counted_spent or self.spent
+        return (spent / self.requests).quantize(Decimal(1)) if self.requests and spent else None
+
+    @property
+    def gap(self) -> str:
+        """The main reason requests are not counted somewhere: a missing counter outweighs a missing goal."""
+        return "no_metrika" if "no_metrika" in self.gaps else ("no_goal" if self.gaps else "")
+
+    @property
+    def real(self) -> list:
+        return [c for c in self.cards if c.group != "sim"]
+
+    @property
+    def simulations(self) -> int:
+        return len(self.cards) - len(self.real)
 
     @property
     def running(self) -> int:
-        return sum(1 for c in self.cards if c.tone == "ok")
+        """Campaigns showing ads in Direct now; simulator runs never count."""
+        return sum(1 for c in self.real if c.tone == "ok")
 
 
 LEVELS = {"bad": 0, "warn": 1, "ok": 2}
@@ -303,17 +346,30 @@ def overview(businesses, hidden: set[str] = frozenset()) -> Overview:
 
     cards = [card(b) for b in businesses]
     real = [c for c in cards if c.group != "sim"]
-    created = [c for c in real if c.spent is not None]
+    # totals: launched campaigns only — a draft in Direct has a budget but spends nothing
+    live = [c for c in real if c.spent is not None and c.business.stage == S.LAUNCHED]
+    counted = [c for c in live if c.requests is not None]
     sales = 0
-    for c in created:
+    for c in live:
         settings = c.business.ad_settings
         sales += c.business.sales.filter(date__range=(settings["start"], settings["end"])).count()
-    todos = [replace(c.todo, key=f"{c.business.pk}:{c.todo.title}") for c in real if c.todo]
+    todos = [(c.business.pk, replace(c.todo, key=f"{c.business.pk}:{c.todo.title}")) for c in real if c.todo]
+    todos = sorted(((pk, t) for pk, t in todos if t.key not in hidden), key=lambda x: LEVELS[x[1].level])
+    alerts: dict[int, str] = {}
+    for pk, t in todos:
+        if t.level in ("bad", "warn"):
+            alerts.setdefault(pk, t.title)
+    prices = sorted(c.cost_per_request for c in counted if c.cost_per_request)
     return Overview(
-        cards=cards,
-        todos=sorted((t for t in todos if t.key not in hidden), key=lambda t: LEVELS[t.level]),
-        spent=sum((c.spent for c in created), Decimal(0)),
-        budget=sum((c.budget or Decimal(0) for c in created), Decimal(0)),
-        requests=sum(c.requests or 0 for c in created),
+        cards=[replace(c, alert=alerts[c.business.pk]) if c.business.pk in alerts else c for c in cards],
+        todos=[t for _, t in todos],
+        spent=sum((c.spent for c in live), Decimal(0)),
+        budget=sum((c.budget or Decimal(0) for c in live), Decimal(0)),
+        requests=sum(c.requests for c in counted),
         sales=sales,
+        launched=len(live),
+        counted=len(counted),
+        counted_spent=sum((c.spent for c in counted), Decimal(0)),
+        gaps=tuple(c.tracking for c in live if c.requests is None),
+        cost_range=(prices[0], prices[-1]) if len(prices) > 1 and prices[0] != prices[-1] else None,
     )

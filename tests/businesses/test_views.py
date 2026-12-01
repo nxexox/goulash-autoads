@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import pytest
 from django.urls import reverse
 from procrastinate.contrib.django.models import ProcrastinateJob
@@ -25,16 +27,17 @@ def test_anonymous_is_sent_to_login(client):
 
 
 @pytest.mark.django_db
-def test_new_business_normalizes_url_and_queues_research(client, owner):
+@pytest.mark.parametrize("address", ["salon.ru", "vk.ru/kovrikkomp"])
+def test_new_business_normalizes_url_and_queues_research(client, owner, address):
     from autotarget.accounts.models import AdAccount
 
     account = AdAccount.objects.create(user=owner, login="owner", access_token="t")
     page = client.get(reverse("business_new")).content.decode()
     assert "В каком кабинете" not in page  # one account: no question
-    response = client.post(reverse("business_new"), {"site_url": "salon.ru", "ad_account": account.pk})
+    response = client.post(reverse("business_new"), {"site_url": address, "ad_account": account.pk, "budget": "30000"})
     business = Business.objects.get()
     assert response.url == reverse("business_detail", args=[business.pk])
-    assert business.site_url == "https://salon.ru" and business.user == owner and business.ad_account == account
+    assert business.site_url == f"https://{address}" and business.user == owner and business.ad_account == account
     assert ProcrastinateJob.objects.filter(task_name__endswith="research_business").count() == 1
 
 
@@ -46,9 +49,9 @@ def test_several_accounts_owner_chooses_and_cannot_use_a_strangers(client, owner
     second = AdAccount.objects.create(user=owner, login="second", access_token="t")
     strangers = AdAccount.objects.create(user=User.objects.create(username="x"), login="x", access_token="t")
     assert "В каком кабинете" in client.get(reverse("business_new")).content.decode()
-    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": strangers.pk})
+    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": strangers.pk, "budget": "30000"})
     assert not Business.objects.exists()
-    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": second.pk})
+    client.post(reverse("business_new"), {"site_url": "a.ru", "ad_account": second.pk, "budget": "30000"})
     assert Business.objects.get().ad_account == second
 
 
@@ -77,7 +80,8 @@ def test_waiting_screen_fills_ad_cards_as_the_pipeline_learns(client, business, 
     url = reverse("business_progress", args=[business.pk])
     business.stage = Business.Stage.COLLECTING
     business.save()
-    assert client.get(url).content.decode().count('data-state="blank"') == 3  # nothing known yet
+    page = client.get(url).content.decode()  # studying the site: the profile comes next, not ads
+    assert "Здесь появится профиль вашего бизнеса" in page and 'data-state="blank"' not in page
 
     Profile.objects.create(business=business, version=1, data={"services": [{"name": "Маникюр"}, {"name": "Педикюр"}]})
     business.stage = Business.Stage.SEMANTICS
@@ -250,17 +254,24 @@ def test_preview_shows_plan_and_saves_owner_edits(client, with_params):
         "photos": [{"url": "https://x/a.jpg"}, {"url": "https://x/b.jpg"}],
     }
     with_params.save()
-    url = reverse("business_preview", args=[with_params.pk])
-
+    with_params.clusters.exclude(pk=nails.pk).update(is_selected=False)
+    page = client.get(reverse("business_preview", args=[with_params.pk])).content.decode()
+    assert (
+        "Проверка и запуск" in page and "Маникюр" in page and "Маникюр от 900 ₽" not in page
+    )  # the ads live on step 2
+    url = reverse("business_params", args=[with_params.pk])
     page = client.get(url).content.decode()
-    assert "Проверка и запуск" in page and "Маникюр от 900 ₽" in page and "1 услугу" in page
+    assert "Маникюр от 900 ₽" in page and "Учёт заявок" in page
 
-    page = client.post(url, {f"ad-{draft.pk}-titles": ["Лучший маникюр"], f"ad-{draft.pk}-texts": ["Ок текст"]})
+    page = client.post(
+        url, _params_post(with_params, **{f"ad-{draft.pk}-titles": ["Лучший маникюр"], f"ad-{draft.pk}-texts": ["Ок"]})
+    )
     assert "превосходная" in page.content.decode()
 
     client.post(
         url,
         {
+            **_params_post(with_params),
             f"ad-{draft.pk}-titles": ["Маникюр от 700 ₽", ""],
             f"ad-{draft.pk}-texts": ["Запишитесь"],
             "callout": ["Парковка", ""],
@@ -274,8 +285,8 @@ def test_preview_shows_plan_and_saves_owner_edits(client, with_params):
     assert draft.titles == ["Маникюр от 700 ₽"] and draft.edited_by_user
     assert with_params.ad_settings["callouts"] == ["Парковка"]
     assert with_params.ad_settings["photos"] == [  # unchecked is switched off, not dropped
-        {"url": "https://x/a.jpg", "enabled": False, "groups": []},
-        {"url": "https://x/b.jpg", "enabled": True, "groups": ["маникюр"]},
+        {"url": "https://x/a.jpg", "enabled": False, "groups": [], "owner": True},  # changed: the owner's now
+        {"url": "https://x/b.jpg", "enabled": True, "groups": ["маникюр"], "owner": True},
     ]
 
 
@@ -286,7 +297,7 @@ def test_tracking_page_offers_to_create_and_queues_setup(client, business):
     business.ad_account = AdAccount.objects.create(user=business.user, login="o", access_token="t", metrika=[])
     business.save()
     page = client.get(reverse("business_tracking", args=[business.pk])).content.decode()
-    assert "Создать счётчик и цели" in page
+    assert "Подключить Метрику" in page
     client.post(reverse("business_tracking", args=[business.pk]))
     assert ProcrastinateJob.objects.filter(task_name__endswith="setup_tracking").exists()
 
@@ -400,38 +411,72 @@ def test_quick_mode_asks_budget_and_keeps_the_answers(client, owner):
 
     account = AdAccount.objects.create(user=owner, login="owner", access_token="t")
     form = {"site_url": "salon.ru", "ad_account": account.pk, "mode": "auto", "city": "Казань", "result": "call"}
-    page = client.post(reverse("business_new"), {**form, "budget": "200"}).content.decode()
-    assert "от 300 ₽" in page and not Business.objects.exists()
+    page = client.post(reverse("business_new"), {**form, "budget": "1000"}).content.decode()
+    assert "На этот срок — от 1500 ₽" in page and not Business.objects.exists()  # a month: 50 ₽ a day
 
-    client.post(reverse("business_new"), {**form, "budget": "40000"})
+    client.post(reverse("business_new"), {**form, "budget": "40000", "period": "7"})
     business = Business.objects.get()
     assert business.mode == Business.Mode.AUTO
-    assert business.brief == {"city": "Казань", "budget": "40000", "result": "call"}
+    start, end = date.fromisoformat(business.brief["start"]), date.fromisoformat(business.brief["end"])
+    assert start == date.today() + timedelta(days=1) and (end - start).days == 6
+    assert business.brief["budget"] == "40000" and business.brief["result"] == "call"
 
 
 @pytest.mark.django_db
-def test_quick_preview_changes_budget_and_repicks_written_groups(client, with_params):
+def test_expert_mode_asks_the_same_and_checks_own_dates(client, owner):
+    from autotarget.accounts.models import AdAccount
+
+    account = AdAccount.objects.create(user=owner, login="owner", access_token="t")
+    form = {"site_url": "salon.ru", "ad_account": account.pk, "mode": "expert", "budget": "30000", "period": "custom"}
+    today = date.today()
+    page = client.post(reverse("business_new"), {**form, "start": today, "end": today + timedelta(days=120)})
+    assert "Срок — от 2 до 90 дней" in page.content.decode() and not Business.objects.exists()
+    client.post(reverse("business_new"), {**form, "start": today, "end": today + timedelta(days=9)})
+    assert Business.objects.get().brief["end"] == (today + timedelta(days=9)).isoformat()
+
+
+@pytest.mark.django_db
+def test_ads_are_shown_on_step_two_and_the_check_waits_for_all_of_them(client, written):
     from autotarget.campaigns.models import AdDraft
 
-    for cluster in with_params.clusters.all():
-        cluster.keywords = ["фраза"]
-        cluster.save()
-        AdDraft.objects.create(cluster=cluster, titles=["Заголовок"], texts=["Текст"])
-    with_params.mode, with_params.stage = Business.Mode.AUTO, Business.Stage.PREVIEW
-    with_params.brief = {"budget": "30000", "result": "form"}
-    with_params.save()
-    url = reverse("business_quick", args=[with_params.pk])
+    business, _ = written
+    assert client.get(reverse("business_detail", args=[business.pk])).url == reverse(
+        "business_params", args=[business.pk]
+    )
+    url = reverse("business_params", args=[business.pk])
+    pedicure = business.clusters.get(name="Педикюр")
+    pedicure.keywords = ["педикюр"]
+    pedicure.save()
 
-    assert "Где и сколько" in client.get(reverse("business_preview", args=[with_params.pk])).content.decode()
-    client.post(url, {"region": "54", "budget": "100", "end": "2030-01-30", "result": "form"})
-    with_params.refresh_from_db()
-    assert with_params.ad_settings["budget"] == "30000"  # below the minimum: nothing changed
+    # a new service: its ad is written at once; until then no check and no simulation
+    client.post(url, _params_post(business, budget="100000", act="save", **{f"group-{pedicure.pk}": "on"}))
+    assert ProcrastinateJob.objects.filter(task_name__endswith="ads_business").count() == 1
+    page = client.get(url).content.decode()
+    assert "Пишем объявления для" in page and "Педикюр" in page and "Дождитесь объявлений" in page
+    assert client.get(reverse("business_preview", args=[business.pk])).url == url
+    assert client.post(reverse("business_simulate", args=[business.pk])).url == url
+    response = client.post(url, _params_post(business, budget="100000", act="next", **{f"group-{pedicure.pk}": "on"}))
+    assert response.url == url
 
-    client.post(url, {"region": "54", "budget": "1500", "end": "2030-01-30", "result": "visit"})
-    with_params.refresh_from_db()
-    assert with_params.ad_settings["budget"] == "1500" and with_params.ad_settings["goal"] is None
-    assert with_params.brief["result"] == "visit"
-    assert with_params.clusters.filter(is_selected=True).count() >= 1
+    AdDraft.objects.create(cluster=pedicure, titles=["Педикюр"], texts=["Текст"])
+    response = client.post(url, _params_post(business, budget="100000", act="next", **{f"group-{pedicure.pk}": "on"}))
+    assert response.url == reverse("business_preview", args=[business.pk])
+    business.refresh_from_db()
+    assert business.ad_settings["reviewed"]
+    assert client.get(reverse("business_detail", args=[business.pk])).url == response.url
+
+
+@pytest.mark.django_db
+def test_create_needs_marking_data(client, written):
+    business, _ = written
+    business.ad_settings = {**business.ad_settings, "reviewed": True}
+    business.save()
+    page = client.get(reverse("business_preview", args=[business.pk])).content.decode()
+    assert "Сначала укажите данные для маркировки" in page and "Без этого кампанию в Директе не создать" in page
+    response = client.post(reverse("business_create", args=[business.pk]))
+    assert response.url.endswith("#advertiser")
+    business.refresh_from_db()
+    assert business.stage == Business.Stage.PREVIEW
 
 
 @pytest.mark.django_db
@@ -707,7 +752,7 @@ def test_params_save_stays_and_next_goes_on_only_first_time(client, with_params)
 
 
 @pytest.mark.django_db
-def test_params_change_after_ads_exist_asks_before_recomputing(client, written):
+def test_params_change_after_ads_exist_writes_missing_ads(client, written):
     business, draft = written
     url = reverse("business_params", args=[business.pk])
 
@@ -722,14 +767,9 @@ def test_params_change_after_ads_exist_asks_before_recomputing(client, written):
     pedicure = business.clusters.get(name="Педикюр")
     client.post(url, _params_post(business, budget="100000", act="save", **{f"group-{pedicure.pk}": "on"}))
     business.refresh_from_db()
-    assert business.stale == "ads" and business.stage == Business.Stage.PREVIEW
-    assert not ProcrastinateJob.objects.filter(task_name__endswith="ads_business").exists()
-    assert "объявления стоит обновить" in client.get(url).content.decode()
-
-    client.post(reverse("business_refresh", args=[business.pk]))
-    business.refresh_from_db()
-    assert business.stale == "" and business.stage == Business.Stage.ADS
+    assert business.stale == "" and business.stage == Business.Stage.PREVIEW  # written right away, no notice
     assert ProcrastinateJob.objects.filter(task_name__endswith="ads_business").count() == 1
+    assert "Пишем объявления для" in client.get(url).content.decode()
 
 
 @pytest.mark.django_db
@@ -742,7 +782,20 @@ def test_new_region_after_ads_exist_marks_queries_stale(client, written):
     business.save()
     client.post(reverse("business_params", args=[business.pk]), _params_post(business, region="225", act="save"))
     business.refresh_from_db()
-    assert business.stale == "queries" and business.ad_settings["regions"][0]["id"] == 225
+    # no new search forced: a quick recheck runs, the owner may still go on
+    assert business.stale == "recheck" and business.ad_settings["regions"][0]["id"] == 225
+    assert ProcrastinateJob.objects.filter(task_name__endswith="recheck_region").count() == 1
+    assert (
+        "Пересчитываем прогноз под выбранные места: Вся Россия"
+        in client.get(reverse("business_params", args=[business.pk])).content.decode()
+    )
+    business.stale = "region"
+    business.save()
+    page = client.get(reverse("business_params", args=[business.pk])).content.decode()
+    assert "Оставить как есть" in page and "Дождитесь объявлений" not in page
+    client.post(reverse("business_refresh", args=[business.pk]), {"act": "keep"})
+    business.refresh_from_db()
+    assert business.stale == "" and _semantic_jobs().count() == 0
 
 
 @pytest.mark.django_db
@@ -765,15 +818,20 @@ def test_preview_edits_removing_a_title_by_the_bin_and_history_of_ads(client, wr
     business, draft = written
     draft.titles = ["Маникюр от 900 ₽", "Маникюр рядом"]
     draft.save()
-    url = reverse("business_preview", args=[business.pk])
+    url = reverse("business_params", args=[business.pk])
     client.post(
         url,
-        {f"ad-{draft.pk}-titles": ["Маникюр от 900 ₽"], f"ad-{draft.pk}-texts": ["Запишитесь онлайн"], "act": "save"},
+        _params_post(
+            business, **{f"ad-{draft.pk}-titles": ["Маникюр от 900 ₽"], f"ad-{draft.pk}-texts": ["Запишитесь онлайн"]}
+        ),
     )
     draft = AdDraft.objects.get(pk=draft.pk)
     assert draft.titles == ["Маникюр от 900 ₽"]  # the removed row was not sent, so it is gone
 
-    client.post(url, {f"ad-{draft.pk}-titles": ["Маникюр 700 ₽"], f"ad-{draft.pk}-texts": ["Запишитесь онлайн"]})
+    client.post(
+        url,
+        _params_post(business, **{f"ad-{draft.pk}-titles": ["Маникюр 700 ₽"], f"ad-{draft.pk}-texts": ["Запишитесь"]}),
+    )
     versions = list(AdDraftVersion.objects.filter(business=business).order_by("pk"))
     assert [v.source for v in versions] == ["generated", "user", "user"]  # the baseline is kept before the first edit
     assert versions[0].titles == ["Маникюр от 900 ₽", "Маникюр рядом"]
@@ -797,12 +855,15 @@ def test_history_belongs_to_the_owner(client, owner):
 
 @pytest.mark.django_db
 def test_wizard_bar_on_every_step_has_save_and_one_main_button(client, with_params, written):
-    page = client.get(reverse("business_params", args=[with_params.pk])).content.decode()
-    assert 'class="wizbar"' in page and "data-save" in page and "Дальше: написать объявления" in page
     business, _ = written
+    page = client.get(reverse("business_params", args=[business.pk])).content.decode()
+    assert (
+        'class="wizbar"' in page and "data-save" in page and "История" in page and "Дальше: проверка и запуск" in page
+    )
+    business.ad_settings = {**business.ad_settings, "reviewed": True}
+    business.save()
     page = client.get(reverse("business_preview", args=[business.pk])).content.decode()
-    assert 'class="wizbar"' in page and "Сохранить правки" not in page and "История" in page
-    assert 'form="create-form"' in page
+    assert 'class="wizbar"' in page and 'class="save" data-save' not in page and 'form="create-form"' in page
 
 
 @pytest.mark.django_db
@@ -818,9 +879,9 @@ def test_no_city_means_all_of_russia_and_the_page_says_why(client, written):
     Profile.objects.create(
         business=business, version=1, data={"service_area": {"text": "Онлайн-сервис", "source": "owner"}}
     )
-    page = client.get(reverse("business_preview", args=[business.pk])).content.decode()
-    assert 'class="combo-input" value="Вся Россия"' in page
-    assert "город не указан" in page and "Вся Россия" in page
+    page = client.get(reverse("business_params", args=[business.pk])).content.decode()
+    assert 'name="region" value="225"' in page
+    assert "вы работаете онлайн" in page and "Вся Россия" in page
 
 
 def test_defaults_without_region_options_fall_back_to_all_of_russia():
@@ -854,7 +915,7 @@ def test_budget_hint_is_plain(client, owner):
 
     AdAccount.objects.create(user=owner, login="o", access_token="t")
     page = client.get(reverse("business_list")).content.decode()
-    assert "Не меньше 300 ₽. Больше этой суммы реклама не потратит." in page and "1 500" not in page
+    assert "Больше этой суммы не потратим" in page and "1 500" not in page
 
 
 @pytest.mark.django_db
@@ -870,3 +931,52 @@ def test_params_save_without_changes_keeps_selected_groups(client, written):
 
     client.post(url, {**form, "budget": "31000"})  # the budget changed: the choice is redone
     assert dict(business.clusters.values_list("name", "is_selected"))["Педикюр"] is False
+
+
+@pytest.mark.django_db
+def test_home_marks_a_campaign_with_a_problem_and_says_why_requests_are_missing(client, business):
+    from autotarget.campaigns.models import PlatformObject
+
+    business.stage = Business.Stage.LAUNCHED
+    business.ad_settings = {"start": "2030-01-01", "end": "2099-01-01", "budget": "3000"}
+    business.save()
+    PlatformObject.objects.create(
+        business=business, kind="campaign", local_key="campaign", platform_id="1",
+        last_state={"State": "ON", "Status": "REJECTED"},
+    )  # fmt: skip
+    page = client.get(reverse("business_list") + "?sort=-requests").content.decode()
+    assert 'aria-label="Требует внимания"' in page and "нет Метрики" in page
+    assert "favicon.yandex.net/favicon/v2/nebo.salon" in page and 'aria-sort="descending"' in page
+
+
+@pytest.mark.django_db
+def test_campaign_list_pages_by_ten_only_when_more(client, owner):
+    for i in range(10):
+        Business.objects.create(user=owner, site_url=f"https://s{i}.ru/")
+    assert 'class="pager"' not in client.get(reverse("business_list")).content.decode()
+    Business.objects.create(user=owner, site_url="https://s10.ru/")
+    page = client.get(reverse("business_list") + "?page=2").content.decode()
+    assert 'class="pager"' in page and page.count("<tr>") == 1 + 1  # header + one row
+
+
+@pytest.mark.django_db
+def test_services_without_queries_are_named_with_what_to_do(client, with_params):
+    Profile.objects.create(
+        business=with_params, version=9, data={"services": [{"name": "Маникюр"}, {"name": "Кератин для бровей"}]}
+    )
+    page = client.get(reverse("business_params", args=[with_params.pk])).content.decode()
+    assert "из описания без рекламы" in page and "Кератин для бровей" in page
+
+
+@pytest.mark.django_db
+def test_owner_edits_quick_links_on_own_site_only(client, written):
+    business, _ = written
+    url = reverse("business_params", args=[business.pk])
+    rows = {"sitelinks-form": "1", "sitelink-title": ["Цены", ""], "sitelink-desc": ["", ""]}
+    page = client.post(url, _params_post(business, **rows, **{"sitelink-url": ["https://evil.ru/x", ""]}))
+    assert "должна вести на ваш сайт" in page.content.decode()
+    client.post(url, _params_post(business, **rows, **{"sitelink-url": [f"{business.site_url}/ceny", ""]}))
+    business.refresh_from_db()
+    assert business.ad_settings["sitelinks"] == [
+        {"title": "Цены", "description": "", "url": f"{business.site_url}/ceny"}
+    ]

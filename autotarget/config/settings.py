@@ -94,6 +94,7 @@ LOGGING = {
 }
 
 # --- integrations (validated by system checks in autotarget/core/checks.py) ---
+VK_SERVICE_TOKEN = env.str("VK_SERVICE_TOKEN", default="")
 TOKEN_ENCRYPTION_KEY = env.str("TOKEN_ENCRYPTION_KEY", default="")
 # one Yandex OAuth app does both sign-in and ad-account access: direct:api, metrika:read, metrika:write,
 # passport:business (login.yandex.ru/info returns id and login without login:* scopes)

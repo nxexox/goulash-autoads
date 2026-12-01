@@ -44,3 +44,12 @@ def ok(payload: dict | None = None, *, status: int = 200, headers: dict | None =
 def no_paid_pictures(settings):
     """Image generation is on by default in the service; tests that need it turn it on themselves."""
     settings.IMAGES_PER_GROUP = 0
+
+
+@pytest.fixture(autouse=True)
+def no_photo_downloads(settings, monkeypatch):
+    """Backtests in tests never fetch real photos or score them with CLIP."""
+    from simulator import vision
+
+    settings.SIM_REAL_PHOTOS = False
+    monkeypatch.setattr(vision, "ENABLED", False)

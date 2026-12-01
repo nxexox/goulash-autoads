@@ -40,18 +40,29 @@ class Search:
     ctr: float = 0.05  # CTR at a good position for a matching title
     relevance_boost: float = 1.4  # all query words in a title
     autotargeting_share: float = 0.35  # of related queries autotargeting catches
+    autotargeting_cpc: float = 1.75  # its click ÷ the phrases' entry price (sendonate live, 32 clicks at 56 ₽ vs 32 ₽)
     volume_scale: float = 0.5  # Wordstat counts overlap (a phrase includes its longer forms)
+    # reach grows with the bid: with budget left the autostrategy goes up the page and autotargeting/broad match
+    # catch more queries. Sendonate 27.11.2026, search only, 5 000 ₽ a day: 186 shows, 17 clicks, 884 ₽ a day —
+    # ≈3.7× what the fixed demand gave (50 shows, 1–6 clicks)
+    reach_elasticity: float = 2.0  # searches matched ∝ bid ** this (bid ≥ 1)
 
 
 @dataclass
 class Network:
-    daily_impressions: float = 4000  # inventory for the audience at a full bid
-    placements: int = 200
-    fraud_share: float = 0.2  # of placements: apps that click a lot and never convert
+    daily_impressions: float = 4000  # inventory for the audience at the competitors' bid
+    # the network has shows for any budget: the autostrategy raises the bid and gets more of them. Sendonate
+    # 27.11.2026, 10 000 ₽ for 2 days, search demand tiny: 32 thousand shows, 1 547 clicks, 4 538 ₽ by 11:00
+    inventory_elasticity: float = 3.0  # shows ∝ bid ** this
+    night_share: float = 0.5  # flat part of the network's day: apps are played at night too (search's curve × the rest)
+    placements: int = 300  # sendonate: 1 124 placements in a night, the top 300 took most of the money
+    fraud_share: float = 0.35  # of placements: apps and exchanges that click a lot and never convert
     fraud_weight: float = 2.0  # fraud placements get this many times more traffic
+    exchange_share: float = 0.3  # of fraud placements: ad exchanges (dsp-*.yandex.ru), the rest mobile games
     ctr_good: float = 0.008
-    ctr_fraud: float = 0.07  # sendonate, live: 7.3% CTR on the network, all mobile apps
-    cpc: float = 1.3  # sendonate, live: 1.28 ₽ a click
+    ctr_fraud: tuple = (0.012, 0.18)  # log-uniform per placement; sendonate 27.11: 1.3% (an exchange) … 17% (mahjong)
+    cpc: float = 1.3  # sendonate, live: 1.28 ₽ a click at the usual bid…
+    cpc_bid_cap: float = 2.25  # …2.93 ₽ when the strategy pushes the bid to spend (27.11)
     cr_good: float = 0.01
     invalid_clicks: float = 0.25  # of fraud clicks Direct writes off the next day
 
@@ -69,7 +80,11 @@ class Strategy:
 @dataclass
 class Delays:
     stats_min: tuple = (40, 180)  # minutes before a click shows in reports
-    conversion_hours: tuple = (0.2, 30.0)  # lognormal-ish lag of a goal after the click
+    # lag of a goal after the click: (hours, share arrived by then) knots, the shape of the Criteo attribution
+    # dataset (16.5M impressions, docs/SIMULATOR.md) cut at a week; a plain (low, high) pair is the old
+    # exponential lag kept for recorded scenarios
+    conversion_hours: tuple = ((0.02, 0.0), (1, 0.37), (4, 0.43), (12, 0.47), (24, 0.55), (30, 0.59), (72, 0.75),
+                               (168, 1.0))  # fmt: skip
     moderation_hours: tuple = (0.3, 6.0)
     report_polls: int = 1  # offline reports answer 201 this many times before the data
 

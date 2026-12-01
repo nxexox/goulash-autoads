@@ -1,10 +1,12 @@
-{# region with search over Direct's dictionary; the hidden «region» is what the form sends #}
-<div class="combo">
-  <input type="hidden" name="region" value="{{ current.id }}">
-  <input type="hidden" name="region_name" value="{{ current.name }}">
-  <input type="text" class="combo-input" value="{{ current.name }}" autocomplete="off" aria-label="Город или регион"
-         placeholder="Начните вводить город или регион" name="region_q"
-         hx-get="{% url 'region_search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="next .combo-list"
-         hx-vals='{"options": "{% for r in options %}{{ r.id }}:{{ r.name }}{% if not forloop.last %}|{% endif %}{% endfor %}"}'>
+{% load wizard %}{# several cities/regions with search over Direct's dictionary: each chip sends «region» + «region_name»; «region_key» is the set, for the «why» hint #}
+<div class="combo multi" data-regions>
+  <input type="hidden" name="region_key" value="{{ current|region_key }}">
+  <div class="rchips">
+    {% for r in current %}<span class="rchip"><input type="hidden" name="region" value="{{ r.id }}"><input type="hidden" name="region_name" value="{{ r.name }}">{{ r.name }}<button type="button" class="rchip-x" aria-label="Убрать {{ r.name }}" title="Убрать">×</button></span>{% endfor %}
+    <input type="text" class="combo-input" autocomplete="off" aria-label="Добавить город или регион"
+           placeholder="{% if current %}Добавить ещё город или регион{% else %}Начните вводить город или регион{% endif %}" name="region_q"
+           hx-get="{% url 'region_search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="next .combo-list"
+           hx-vals='{"options": "{% for r in options %}{{ r.id }}:{{ r.name }}{% if not forloop.last %}|{% endif %}{% endfor %}"}'>
+  </div>
   <div class="combo-list" role="listbox"></div>
 </div>

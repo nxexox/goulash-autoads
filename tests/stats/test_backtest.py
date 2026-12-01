@@ -51,7 +51,14 @@ def business():
 def test_scenario_takes_the_business_demand(business):
     s = backtest.scenario_from_business(business, label_noise=0)
     assert {i.query: i.junk for i in s.intents} == {"донаты для стрима": False, "донаты для стрима бесплатно": True}
-    assert s.intents[0].cpc == 20
+    assert s.intents[0].cpc == 6  # the forecast's 20 ₽ × FORECAST_TO_AUCTION: the entry; autotargeting pays more
+    business.ad_settings = {
+        **business.ad_settings,
+        "auction": {"at": "2026-11-27", "prices": {"донаты для стрима": 31.5}},
+    }
+    business.save()
+    live = backtest.scenario_from_business(business, label_noise=0)
+    assert {i.query: i.cpc for i in live.intents}["донаты для стрима"] == 31.5  # the live auction wins
 
 
 def test_run_rolls_back_and_scores(business, settings):

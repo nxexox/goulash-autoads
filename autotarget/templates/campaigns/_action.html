@@ -14,7 +14,8 @@
         <div><b>Директ не принял: {{ action.label }}</b><span>{{ action.error }}</span>
           <span class="muted">В кампании ничего не изменилось. Попробуйте ещё раз или откройте кабинет Директа — там видно, что именно не принято.</span></div>
       {% endif %}
-      {% if action.state != "run" %}<button type="button" class="ib" aria-label="Скрыть" onclick="this.parentNode.remove()">×</button>{% endif %}
+      {% if action.state != "run" %}<button type="button" class="ib" aria-label="Скрыть" onclick="try { localStorage.setItem('hide-' + this.parentNode.dataset.key, 1) } catch (e) {} this.parentNode.remove()">×</button>
+      <script>try { if (localStorage.getItem("hide-{{ action.key }}")) document.currentScript.parentNode.remove() } catch (e) {}</script>{% endif %}
     </div>
   {% endif %}
 </div>

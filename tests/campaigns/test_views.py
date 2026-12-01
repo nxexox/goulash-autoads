@@ -11,6 +11,7 @@ pytestmark = pytest.mark.django_db
 
 def test_create_freezes_plan_and_queues_executor(client, with_params):  # noqa: F811
     with_params.stage = Business.Stage.PREVIEW
+    with_params.ad_settings = {**with_params.ad_settings, "advertiser": {"kind": "ip", "inn": "1", "name": "ИП"}}
     with_params.save()
     response = client.post(reverse("business_create", args=[with_params.pk]))
     assert response.url == reverse("business_detail", args=[with_params.pk])

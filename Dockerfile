@@ -8,7 +8,10 @@ COPY autotarget ./autotarget
 COPY simulator ./simulator
 COPY manage.py ./
 # editable: code, templates and prompts run from /app, so BASE_DIR and file lookups match local dev
-RUN pip install -e .
+# vision: CPU-only torch (the default wheel drags in GBs of CUDA); CLIP models baked in so the worker never downloads
+ENV HF_HOME=/app/.hf
+RUN pip install -e ".[vision]" --extra-index-url https://download.pytorch.org/whl/cpu \
+ && python -c "from simulator import vision; assert vision._models()"
 RUN DJANGO_DEBUG=1 TOKEN_ENCRYPTION_KEY=build python manage.py collectstatic --noinput
 
 # media/ belongs to the app user: a fresh named volume copies this ownership, so photo uploads can write there

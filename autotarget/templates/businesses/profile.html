@@ -21,7 +21,7 @@
   {% csrf_token %}
   <button type="submit" name="act" value="save" class="vh" tabindex="-1" aria-hidden="true">Сохранить</button>{# Enter in a field saves and stays #}
   <div class="block-head tools-row">
-    <span class="muted">Правки не пересчитывают запросы, пока вы сами не нажмёте «Обновить» или «Дальше».</span>
+    <span class="muted">Описание не подходит? Можем заново изучить сайт и составить его ещё раз — прежнее останется в истории.</span>
     <button type="submit" class="tool" formaction="{% url 'business_rewrite' business.pk 'profile' %}" {% if not rewrites_left %}disabled{% endif %}
             title="{% if rewrites_left %}Заново изучим сайт и составим описание — минуту-две. Осталось попыток на сутки: {{ rewrites_left }}{% else %}Лимит на сутки исчерпан{% endif %}"
             onclick="return confirm('Заново изучим сайт и составим описание. Ваши несохранённые правки на этой странице пропадут, прежнее описание останется в истории.')">

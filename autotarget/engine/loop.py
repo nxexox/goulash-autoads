@@ -9,6 +9,7 @@ Decisions are pure functions over report rows; applying them is the executor's j
 """
 
 import math
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -25,9 +26,15 @@ MIN_PLACEMENT_COST = Decimal(100)  # rubles without a request before a site is e
 MAX_EXCLUDED_SITES = 1000  # Direct limit
 SUSPICIOUS_CTR = 0.03  # sites run 0.5–1%; apps clicked by accident far more
 SUSPICIOUS_CLICKS = 5
+MAX_SUSPICIOUS_CTR = 0.06  # junk everywhere lifts the «typical» site too; the limit stops here (sendonate 27.11)
+NETWORK_DAY_SHARE = 0.2  # the network spent this share of the day's budget today…
+NETWORK_JUNK_SHARE = 0.5  # …more than half of it on suspicious placements, no request: the network is off
+NETWORK_PAUSE_DAYS = (1, 7)  # back the next day; a repeat — a week later (a channel, not more often than weekly)
 GROUP_STOPLOSS = True  # suspend a service with a far dearer request (round 3: +1%, never worse; docs/SIMULATOR.md)
 GROUP_MIN_CONVERSIONS = 5  # the campaign's requests in the window before services are compared
 GROUP_CPA_RATIO = 2.0  # «far dearer»: the request costs more than this × the campaign's
+# the owner's priority of a service moves the bar: an important one is suspended later, a minor one sooner
+PRIORITY_CPA_RATIO = {"high": 3.0, "low": 1.5}
 GROUP_CONFIDENCE = 0.9  # how sure, by the Gamma-Poisson posterior, before suspending
 GROUP_MIN_SERVING = 2  # never leave fewer services running
 BUDGET_LIMITED_SHARE = 0.85  # spent ≥ this share of the plan to date: the budget, not demand, is the limit
@@ -59,6 +66,7 @@ class Decisions:
     checked_sites: int = 0
     paused_groups: list[int] = field(default_factory=list)
     paused_why: dict[int, dict] = field(default_factory=dict)  # group → {cost, conversions, cpa, campaign_cpa}
+    network: str = ""  # "off" — the breaker tripped, "on" — the network is back after its pause
 
 
 def judge_queries(
@@ -78,7 +86,11 @@ def judge_queries(
 
 
 def decide_queries(
-    judged: list[tuple[QueryRow, Judged]], kept_phrases: list[str], existing_negatives: set[str], decisions: Decisions
+    judged: list[tuple[QueryRow, Judged]],
+    kept_phrases: list[str],
+    existing_negatives: set[str],
+    decisions: Decisions,
+    no_new_phrases: set[int] = frozenset(),
 ) -> None:
     """Negatives from junk queries (protected against forms of kept phrases); good queries with clicks become
     phrases of the group that showed them."""
@@ -96,7 +108,12 @@ def decide_queries(
     by_group: dict[int, list[str]] = defaultdict(list)
     for row, j in sorted(judged, key=lambda pair: (-pair[0].clicks, -pair[0].impressions)):
         enough = row.clicks >= NEW_PHRASE_MIN_CLICKS and row.impressions >= NEW_PHRASE_MIN_IMPRESSIONS
-        if j.label == "relevant" and enough and len(by_group[row.ad_group_id]) < MAX_NEW_KEYWORDS_PER_GROUP:
+        if (
+            j.label == "relevant"
+            and enough
+            and row.ad_group_id not in no_new_phrases  # a minor service the owner keeps small
+            and len(by_group[row.ad_group_id]) < MAX_NEW_KEYWORDS_PER_GROUP
+        ):
             by_group[row.ad_group_id].append(j.phrase)
     decisions.keywords = dict(by_group)
 
@@ -122,18 +139,18 @@ def decide_sites(
         shows[r["placement"]] += r.get("impressions", 0)
     rates = sorted(clicks[p] / shows[p] for p in shows if shows[p] >= 100)
     typical = rates[len(rates) // 2] if rates else 0.0
-    ctr_limit = max(SUSPICIOUS_CTR, 3 * typical)
+    ctr_limit = min(max(SUSPICIOUS_CTR, 3 * typical), MAX_SUSPICIOUS_CTR)
 
     def wasteful(p: str) -> bool:
         if not p or p in already_excluded or requests[p]:
             return False
         if has_goal and spend[p] >= min_cost:
-            decisions.sites_why[p] = f"потратил {spend[p]:.0f} ₽ без единого обращения"
+            decisions.sites_why[p] = f"потратил {spend[p]:.0f} ₽ без единой заявки"
             return True
         if clicks[p] >= SUSPICIOUS_CLICKS and shows[p] and clicks[p] / shows[p] >= ctr_limit:
             decisions.sites_why[p] = (
                 f"кликают подозрительно часто: {clicks[p] / shows[p] * 100:.0f}% показов против обычных "
-                f"{typical * 100:.1f}%, обращений нет — похоже на случайные нажатия"
+                f"{typical * 100:.1f}%, заявок нет — похоже на случайные нажатия"
             )
             return True
         return False
@@ -146,6 +163,33 @@ def decide_sites(
     decisions.sites_cost = sum((spend[p] for p in decisions.sites), Decimal(0))
 
 
+APP = re.compile(r"^(com|ru|net|org|io|ai|me|app|co|air|tv)\.[\w-]+\.", re.IGNORECASE)  # com.vitastudio.mahjong
+
+
+def looks_untargeted(placement: str) -> bool:
+    """A mobile app (a reversed domain) or an ad exchange (dsp-*.yandex.ru): where accidental taps live.
+    Sendonate 27.11.2026: 96% of the night's network money."""
+    return bool(APP.match(placement)) or (placement.startswith("dsp") and placement.endswith(".yandex.ru"))
+
+
+def decide_network(today: list[dict], day_budget: Decimal, has_goal: bool = True) -> dict | None:
+    """The network's breaker: today it ate a fair share of the day's budget, mostly on placements clicked
+    suspiciously often, and brought no request — turn it off before the night spends the rest. Sendonate 27.11.2026:
+    4.5 thousand ₽ overnight, 3.4 thousand of them on mobile games. Returns why, or None."""
+    spent = sum((r["cost"] for r in today), Decimal(0))
+    if not spent or any(r["conversions"] for r in today) or spent < day_budget * Decimal(str(NETWORK_DAY_SHARE)):
+        return None
+    probe = Decisions()
+    decide_sites(today, set(), probe, has_goal=False)  # the CTR rule only: which of today's placements look clicked
+    flagged = set(probe.sites_why)
+    if not has_goal:  # nothing counts requests: apps and exchanges are the junk we can name
+        flagged |= {r["placement"] for r in today if looks_untargeted(r["placement"])}
+    junk = sum((r["cost"] for r in today if r["placement"] in flagged), Decimal(0))
+    if junk < spent * Decimal(str(NETWORK_JUNK_SHARE)):
+        return None
+    return {"spent": f"{spent:.0f}", "junk": f"{junk:.0f}", "share": f"{junk / spent * 100:.0f}"}
+
+
 def _prob_rate_below(shape: int, rate: float, x: float) -> float:
     """P(λ < x) for λ ~ Gamma(shape, rate) with an integer shape: 1 − Poisson(shape − 1; rate·x) tail."""
     y = rate * x
@@ -156,7 +200,13 @@ def _prob_rate_below(shape: int, rate: float, x: float) -> float:
     return max(0.0, 1.0 - total)
 
 
-def decide_groups(rows: list[QueryRow], serving: set[int], budget_limited: bool, decisions: Decisions) -> None:
+def decide_groups(
+    rows: list[QueryRow],
+    serving: set[int],
+    budget_limited: bool,
+    decisions: Decisions,
+    priorities: dict[int, str] | None = None,
+) -> None:
     """The service whose requests are, with `GROUP_CONFIDENCE`, more than `GROUP_CPA_RATIO` times dearer than the
     campaign's → suspended (one a day). Requests per ruble of a service ~ Gamma-Poisson with the campaign's rate
     as the prior worth one request, so a service is not judged by its first 1–2 requests or by none."""
@@ -174,7 +224,8 @@ def decide_groups(rows: list[QueryRow], serving: set[int], budget_limited: bool,
     rate = total_conv / total_cost  # requests per ruble
     worst = None
     for g, spent in cost.items():
-        p = _prob_rate_below(1 + conv[g], 1 / rate + spent, rate / GROUP_CPA_RATIO)
+        ratio = PRIORITY_CPA_RATIO.get((priorities or {}).get(g, ""), GROUP_CPA_RATIO)
+        p = _prob_rate_below(1 + conv[g], 1 / rate + spent, rate / ratio)
         if p >= GROUP_CONFIDENCE and (worst is None or p > worst[1]):
             worst = (g, p)
     if worst:

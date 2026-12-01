@@ -1,0 +1,3 @@
+{# a background job this page waits for: a spinner, then the page reloads by itself. tasks, text #}
+<div class="wait-note" role="status" hx-get="{% url 'business_jobs_wait' business.pk %}?tasks={{ tasks|urlencode }}" hx-trigger="every 3s">
+  <span class="spin"></span><span>{{ text }}</span></div>

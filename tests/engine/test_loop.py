@@ -86,3 +86,48 @@ def test_a_service_is_not_judged_by_too_little_money_or_left_alone(monkeypatch):
     monkeypatch.setattr(loop, "GROUP_STOPLOSS", False)
     loop.decide_groups(group_rows({1: (6000, 12), 2: (5000, 10), 3: (6000, 1)}), {1, 2, 3}, True, d)
     assert d.paused_groups == []
+
+
+def _site(name, cost, clicks=10, shows=100, conversions=0):
+    return {"placement": name, "cost": Decimal(cost), "conversions": conversions, "clicks": clicks,
+            "impressions": shows}  # fmt: skip
+
+
+def test_apps_and_exchanges_look_untargeted():
+    assert loop.looks_untargeted("com.vitastudio.mahjong") and loop.looks_untargeted("ai.socialapps.speakmaster")
+    assert loop.looks_untargeted("dsp-opera-exchange.yandex.ru") and loop.looks_untargeted("dsp.yandex.ru")
+    assert not loop.looks_untargeted("avito.ru") and not loop.looks_untargeted("Яндекс")
+
+
+def test_breaker_trips_when_the_network_eats_the_day_on_junk():
+    night = [_site("com.vitastudio.mahjong", 700, clicks=3, shows=900), _site("dsp.yandex.ru", 300, 2, 600),
+             _site("avito.ru", 100, 1, 300)]  # fmt: skip
+    why = loop.decide_network(night, Decimal(5000), has_goal=False)
+    assert why == {"spent": "1100", "junk": "1000", "share": "91"}
+    assert loop.decide_network(night, Decimal(10000), has_goal=False) is None  # too little of the day yet
+    assert loop.decide_network(night, Decimal(5000), has_goal=True) is None  # a goal: only clicked-often counts
+    night[2]["conversions"] = 1
+    assert loop.decide_network(night, Decimal(5000), has_goal=False) is None  # a request: the network works
+
+
+def test_typical_junk_does_not_lift_the_ctr_limit_above_the_cap():
+    rows = [_site(f"com.game.app{i}", 10, clicks=7, shows=100) for i in range(9)] + [_site("news.ru", 10, 1, 100)]
+    d = Decisions()
+    loop.decide_sites(rows, set(), d, has_goal=False)
+    assert len(d.sites) == 9  # 7% everywhere: still suspicious, the limit stops at MAX_SUSPICIOUS_CTR
+
+
+def test_an_important_service_is_suspended_later(monkeypatch):
+    monkeypatch.setattr(loop, "GROUP_STOPLOSS", True)
+    monkeypatch.setattr(loop, "PRIORITY_CPA_RATIO", {"high": 50.0, "low": 1.5})
+    rows = group_rows({1: (6000, 12), 2: (5000, 10), 3: (6000, 1)})
+    d = Decisions()
+    loop.decide_groups(rows, {1, 2, 3}, budget_limited=True, decisions=d, priorities={3: "high"})
+    assert d.paused_groups == []
+
+
+def test_no_new_phrases_for_a_minor_service():
+    judged = [pair("маникюр недорого", "relevant", 5, group=9), pair("педикюр недорого", "relevant", 5, group=8)]
+    d = Decisions()
+    loop.decide_queries(judged, [], set(), d, no_new_phrases={8})
+    assert 8 not in d.keywords and 9 in d.keywords

@@ -64,3 +64,32 @@ def test_lookup_errors_mean_no_cards_and_only_checked_points_reach_the_model():
     points = organizations.choose([card(1, EKB), card(2, MSK)], "Екатеринбург", "")
     block = organizations.sources_block(points)
     assert block.startswith("### yandex-business") and "Кузнецова" in block and "Ереванская" not in block
+
+
+def test_vk_delivery_cities_do_not_turn_unrelated_cards_into_branches():
+    class Directory:
+        def call(self, service, method, params):
+            self.lookup = params["SelectionCriteria"]["Url"]
+            return DirectResponse(
+                {
+                    "Businesses": [
+                        card(1, MSK, Urls={"Items": ["https://shared.example/stores/rugs"]}),
+                        card(2, EKB, Urls={"Items": ["https://m.vk.com/KovrikKomp/?from=maps"]}),
+                        card(3, EKB, Urls={"Items": ["https://vk.ru/kovrikkomp2"]}),
+                        card(4, MSK, Urls={"Items": ["https://shared.example/stores/other"]}),
+                        card(5, MSK),
+                    ]
+                },
+                None,
+                "id",
+            )
+
+    direct = Directory()
+    community = "https://vk.ru/kovrikkomp"
+    shop = "https://shared.example/stores/rugs"
+    cards = organizations.find(direct, community, ad_url=shop)
+    assert direct.lookup == shop
+    points = organizations.choose(cards, "Доставка: Москва, Екатеринбург", "")
+    assert {p["id"] for p in points} == {1, 2}
+    assert [c["Id"] for c in organizations.find(direct, community)] == [2]
+    assert direct.lookup == community

@@ -1,7 +1,9 @@
 """Wizard screens. Work happens in the worker; views only read state and enqueue steps (no external calls here)."""
 
-from datetime import date
-from decimal import Decimal, InvalidOperation
+import logging
+from datetime import date, timedelta
+from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -14,23 +16,34 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from autotarget.accounts.services import current_account
-from autotarget.accounts.tasks import setup_tracking
+from autotarget.accounts.tasks import setup_tracking, sync_metrika
 from autotarget.campaigns import history as ad_history
 from autotarget.campaigns import regenerate
 from autotarget.campaigns.models import AdDraft, AdDraftVersion
-from autotarget.campaigns.tasks import ADS_STEPS, CREATE_STEPS, queue_ads, queue_create, set_advertiser
+from autotarget.campaigns.tasks import (
+    ADS_STEPS,
+    CREATE_STEPS,
+    queue_ads,
+    queue_create,
+    queue_fit_photos,
+    set_advertiser,
+)
+from autotarget.core import jobs
 from autotarget.pipeline import ads, forecast, geo, marking, photos, plan, semantics
 from autotarget.pipeline.runner import latest_runs, progress
 from autotarget.semantics import services as negative_words
 from autotarget.semantics.services import selection as group_selection
-from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_semantics, to_simple
+from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_recheck, queue_semantics, to_simple
+from autotarget.stats import versions as sim_versions
 
 from . import ad_settings, wizard
 from . import history as versions
-from .forms import RESULTS, SiteForm
+from .forms import SiteForm
 from .models import Business, Profile, StepRun
 from .profile_form import ProfileEditor, affects_generation
 from .tasks import RESEARCH_STEPS, queue_research
+
+log = logging.getLogger(__name__)
 
 STEP_TITLES = {
     "collect": "Изучаем сайт и ищем отзывы о вас",
@@ -133,12 +146,72 @@ RETRY = {
 }
 
 
+TONE_ORDER = {"bad": 0, "warn": 1, "ok": 2, "run": 3, "idle": 4}
+# key → (title, column class, value; None goes last either way, numbers start from the largest)
+SORTS = {
+    "name": ("Кампания", "", lambda c: str(c.business).lower()),
+    "status": ("Состояние", "", lambda c: (not c.alert, TONE_ORDER.get(c.tone, 9), c.step)),
+    "budget": ("Бюджет на период", "hide-m", lambda c: c.budget),
+    "requests": ("Заявки", "r hide-m", lambda c: c.requests),
+    "cost": ("Цена заявки", "r hide-m", lambda c: c.cost_per_request),
+}
+NUMERIC = ("budget", "requests", "cost")
+
+
+def _sort_cards(cards: list, sort: str) -> list:
+    key = sort.removeprefix("-")
+    if key not in SORTS:
+        return cards  # default: recently changed first
+    value = SORTS[key][2]
+    present = [c for c in cards if value(c) is not None]
+    return sorted(present, key=value, reverse=sort.startswith("-")) + [c for c in cards if value(c) is None]
+
+
+PER_PAGE = 10
+
+
+def _qs(tab: str, query: str, sort: str, page: int = 1) -> str:
+    params = {"tab": tab, "q": query, "sort": sort, "page": page if page > 1 else ""}
+    return urlencode({k: v for k, v in params.items() if v})
+
+
+def _pages(cards: list, number: str, tab: str, query: str, sort: str) -> tuple[list, list[dict]]:
+    """Ten rows a page; one page — no pager at all."""
+    from django.core.paginator import Paginator
+
+    page = Paginator(cards, PER_PAGE).get_page(number)
+    if page.paginator.num_pages < 2:
+        return list(page), []
+    links = [
+        {"n": n, "qs": _qs(tab, query, sort, n), "on": n == page.number}
+        for n in page.paginator.get_elided_page_range(page.number, on_each_side=1, on_ends=1)
+    ]  # «…» comes as Paginator.ELLIPSIS with an empty qs
+    return list(page), [{**link, "qs": "" if isinstance(link["n"], str) else link["qs"]} for link in links]
+
+
+def _sort_columns(tab: str, query: str, sort: str) -> list[dict]:
+    """Table headers: a click sorts by the column, a second click flips the order."""
+    columns = []
+    for key, (title, css, _) in SORTS.items():
+        active = sort.removeprefix("-") == key
+        desc = sort.startswith("-") if active else key in NUMERIC
+        flip = ("" if desc else "-") if active else ("-" if desc else "")
+        columns.append({
+            "key": key, "title": title, "css": css, "active": active, "desc": desc,
+            "qs": _qs(tab, query, flip + key),
+            "plain_qs": _qs(tab, query, ("-" if key in NUMERIC else "") + key),  # phone: a list, default order
+        })  # fmt: skip
+    return columns
+
+
 @login_required
 def business_list(request):
     businesses = request.user.businesses.order_by("-updated_at")
     account = current_account(request)
     if account:
         businesses = businesses.filter(ad_account=account)
+    for mark in ("sim_base", "sim_draft"):  # simulation versions are not campaigns
+        businesses = businesses.exclude(ad_settings__contains={mark: True})
     view = wizard.overview(businesses, set(request.user.hidden_todos.values_list("key", flat=True)))
     query = request.GET.get("q", "").strip().lower()
     shown = view.cards
@@ -149,7 +222,9 @@ def business_list(request):
     def in_tab(c, key):
         return c.group == key or (key == "all" and c.group != "sim")
 
-    shown = [c for c in shown if in_tab(c, tab)]
+    sort = request.GET.get("sort", "")
+    shown = _sort_cards([c for c in shown if in_tab(c, tab)], sort)
+    shown, pages = _pages(shown, request.GET.get("page", 1), tab, query, sort)
     tabs = [(key, title, sum(1 for c in view.cards if in_tab(c, key))) for key, title in wizard.GROUPS]
     tabs = [t for t in tabs if t[0] != "sim" or t[2]]  # the simulations tab only when there are any
     return render(
@@ -161,6 +236,9 @@ def business_list(request):
             "tabs": tabs,
             "tab": tab,
             "query": query,
+            "sort": sort if sort.removeprefix("-") in SORTS else "",
+            "columns": _sort_columns(tab, query, sort),
+            "pages": pages,
             "form": SiteForm(user=request.user, initial=_account_initial(request)),
         },
     )
@@ -202,8 +280,9 @@ def business_detail(request, pk: int):
         return render(request, "businesses/progress.html", _progress_context(business))
     if business.stage == Business.Stage.PARAMETERS:
         return redirect("business_params", pk=pk)
-    if business.stage == Business.Stage.PREVIEW:
-        return redirect("business_preview", pk=pk)
+    if business.stage == Business.Stage.PREVIEW:  # the ads are shown on step 2 first; step 3 once the owner moved on
+        reviewed = business.ad_settings.get("reviewed") and not _missing_ads(business)
+        return redirect("business_preview" if reviewed else "business_params", pk=pk)
     if business.stage in (Business.Stage.CREATED, Business.Stage.LAUNCHED):
         return redirect("business_campaign", pk=pk)
     return render(request, "businesses/next_stage.html", {"business": business, "wizard_step": 3})
@@ -294,6 +373,13 @@ def business_refresh(request, pk: int):
     """«Обновить»: the only way stale queries or ads are recomputed (the owner saw the notice and agreed)."""
     business = _own(request, pk)
     stale, business.stale = business.stale, ""
+    if stale == "recheck":  # still running: nothing to do yet
+        return redirect("business_params", pk=pk)
+    if stale == "region" and request.POST.get("act") == "keep":  # «Оставить как есть»
+        business.save(update_fields=["stale", "updated_at"])
+        return redirect("business_params", pk=pk)
+    if stale == "region":
+        stale = "queries"
     if stale == "queries":
         business.stage = Business.Stage.SEMANTICS
     elif stale == "ads":
@@ -304,6 +390,16 @@ def business_refresh(request, pk: int):
     elif stale == "ads":
         queue_ads(business)
     return redirect("business_detail", pk=pk)
+
+
+@login_required
+def business_stale(request, pk: int):
+    """HTMX: the notice polls while the forecast is recomputed for new places; when done, the page reloads."""
+    business = _own(request, pk)
+    response = render(request, "businesses/_stale.html", {"business": business, "polling": True})
+    if business.stale != "recheck":
+        response["HX-Refresh"] = "true"
+    return response
 
 
 @login_required
@@ -349,7 +445,7 @@ def business_delete(request, pk: int):
     business = _own(request, pk)
     name = business.name or business.site_url
     if business.platform_objects.filter(kind="campaign").exists():
-        delete_business.configure(queueing_lock=f"delete-{pk}").defer(business_id=pk)
+        jobs.defer(delete_business, pk, f"delete-{pk}", business_id=pk)
         messages.info(request, f"Удаляем «{name}» из Директа и из сервиса — через минуту кампания исчезнет из списка.")
     else:
         business.delete()
@@ -379,12 +475,29 @@ def business_mode(request, pk: int):
 
 @login_required
 def business_params(request, pk: int):
-    """«Реклама и бюджет»: where, when, what counts as a result, how much — and which groups the budget covers."""
+    """«Реклама и бюджет»: where, when, what counts as a result, how much, which services — and, once written,
+    the ads themselves. «Дальше» before the ads: write them; after: go to the check."""
     business = _own(request, pk)
     if not business.ad_settings:
         return redirect("business_detail", pk=pk)
+    if request.method == "GET":
+        _fresh_metrika(business)
+        profile = business.profiles.first()
+        metrika = business.ad_account.metrika if business.ad_account else []
+        if profile and ad_settings.refresh_goal(business.ad_settings, profile.data, metrika, business.site_url):
+            business.save(update_fields=["ad_settings"])
+        if business.stage == Business.Stage.PREVIEW and any(
+            not p.get("fit") and not p.get("fit_tried") for p in business.ad_settings.get("photos") or []
+        ):
+            queue_fit_photos(business)  # once: a waiting job is not queued twice
     metrika = business.ad_account.metrika if business.ad_account else []
     clusters = list(business.clusters.order_by("-priority"))
+    with_ads = business.stage == Business.Stage.PREVIEW
+    if with_ads and request.method == "GET" and business.stale != "queries" and _missing_ads(business):
+        if business.stale == "ads":  # the old «Обновить» notice: missing ads are now written without asking
+            business.stale = ""
+            business.save(update_fields=["stale"])
+        queue_ads(business)  # once: a job already waiting is not queued again
     settings, errors = business.ad_settings, []
     if request.method == "POST":
         settings, errors = ad_settings.parse(
@@ -397,13 +510,13 @@ def business_params(request, pk: int):
         negatives = negative_words.parse_lines(request.POST.get("negatives", ""))
         if not errors:
             go_next = request.POST.get("act") == "next"
-            first_pass = business.stage == Business.Stage.PARAMETERS
-            region_changed = (
-                ad_settings.current_region(business.ad_settings)["id"] != ad_settings.current_region(settings)["id"]
-            )
+            region_changed = ad_settings.region_key(
+                ad_settings.chosen_regions(business.ad_settings)
+            ) != ad_settings.region_key(ad_settings.chosen_regions(settings))
             before = business.ad_settings
+            drafts = _selected_drafts(business)  # the ads on the page the owner edited, before the services change
             with transaction.atomic():
-                business.ad_settings = settings
+                business.ad_settings = {**settings, "reviewed": before.get("reviewed", False)}
                 fields = ["ad_settings", "updated_at"]
                 negative_words.replace_negatives(business, negatives)
                 if _selection_inputs(before) != _selection_inputs(settings):
@@ -413,24 +526,37 @@ def business_params(request, pk: int):
                         c.is_selected = c.name in selection.selected
                     business.clusters.bulk_update(clusters, ["is_selected"])
                 ready = _ads_ready(business, settings)
-                if first_pass and go_next:
+                if not with_ads and go_next:
                     business.stage = Business.Stage.PREVIEW if ready else Business.Stage.ADS
                     fields.append("stage")
-                elif not first_pass and business.stage == Business.Stage.PREVIEW:
-                    # ads exist already: a new region needs new queries, new groups or photos need new ads —
-                    # the owner is told and decides; nothing is recomputed silently
-                    if region_changed:
-                        business.stale = "queries"
-                    elif not ready and business.stale != "queries":
-                        business.stale = "ads"
+                if region_changed and business.stale != "queries":
+                    # other places: a quick recheck of the found queries now, a new search only if the owner wants
+                    business.stale = "recheck"
                     fields.append("stale")
                 business.save(update_fields=fields)
-            if business.stage == Business.Stage.ADS and first_pass and go_next:
+            if region_changed and business.stale == "recheck":
+                queue_recheck(business)
+            if with_ads:
+                errors = list(_save_preview(request.POST, business, drafts, request.FILES).values())
+                if not ready and business.stale not in ("queries", "recheck"):
+                    queue_ads(business)  # new services get their ads at once; written ones and edits are kept
+            if business.stage == Business.Stage.ADS and go_next:
                 queue_ads(business)
-            if go_next:
-                return redirect("business_detail", pk=pk)
-            messages.success(request, "Сохранено. Можно поправить ещё раз или перейти дальше.")
-            return redirect("business_params", pk=pk)
+            if not errors:
+                if go_next and with_ads:
+                    if business.stale == "recheck":
+                        messages.error(request, "Пересчитываем прогноз для новых мест — это около 20 секунд.")
+                        return redirect("business_params", pk=pk)
+                    if _missing_ads(business) or business.stale in ("queries", "ads"):
+                        messages.error(request, "Дождитесь объявлений для всех услуг — потом можно к проверке.")
+                        return redirect("business_params", pk=pk)
+                    business.ad_settings = {**business.ad_settings, "reviewed": True}
+                    business.save(update_fields=["ad_settings"])
+                    return redirect("business_preview", pk=pk)
+                if go_next:
+                    return redirect("business_detail", pk=pk)
+                messages.success(request, "Сохранено. Можно поправить ещё раз или перейти дальше.")
+                return redirect("business_params", pk=pk)
     return render(
         request,
         "businesses/params.html",
@@ -439,7 +565,7 @@ def business_params(request, pk: int):
             "settings": settings,
             "errors": errors,
             "wizard_step": 2,
-            "goal_choices": ad_settings.goal_choices(metrika, business.site_url),
+            "goal_choices": ad_settings.goal_groups(metrika, business.site_url),
             "start_label": date.fromisoformat(settings["start"]).strftime("%d.%m.%Y"),
             "goal_key": f"{settings['goal']['counter_id']}:{settings['goal']['goal_id']}"
             if settings.get("goal")
@@ -447,11 +573,160 @@ def business_params(request, pk: int):
             "negatives": negative_words.negatives_text(business),
             "negative_groups": negative_words.negative_groups(business),
             "why": ad_settings.why(settings, _profile_data(business)),
-            "region_now": ad_settings.current_region(settings),
+            "region_now": ad_settings.chosen_regions(settings),
             "simple": business.mode == Business.Mode.AUTO,
+            "with_ads": with_ads,
+            **tracking_context(business),
+            "done_in": _done_in(business, RUNNING_STAGES[Business.Stage.ADS]) if with_ads else "",
+            **(_ads_context(business) if with_ads else {}),
+            **sim_versions.context(business),
             **_groups_context(business, clusters, settings),
         },
     )
+
+
+METRIKA_FRESH = timedelta(minutes=10)
+
+
+def _fresh_metrika(business: Business) -> None:
+    """Counters and goals made in Metrika after the account was connected: re-read them, at most every 10 minutes."""
+    account = business.ad_account
+    if account is None or (account.metrika_synced_at and timezone.now() - account.metrika_synced_at < METRIKA_FRESH):
+        return
+    try:
+        sync_metrika(ad_account_id=account.pk)
+        account.refresh_from_db(fields=["metrika", "metrika_synced_at"])
+    except Exception:  # Metrika is down or the token expired: the page shows what we have
+        log.exception("metrika refresh failed for business %s", business.pk)
+
+
+def _marking_run(business: Business) -> dict:
+    """The last «send advertiser data» to Direct: shown as accepted for 10 minutes, or as the reason it failed."""
+    run = latest_runs(business, ["advertiser"])["advertiser"]
+    fresh = bool(run and run.finished_at and timezone.now() - run.finished_at < timedelta(minutes=10))
+    return {"marking_run": run, "marking_fresh": fresh}
+
+
+def tracking_context(business: Business) -> dict:
+    """The Metrika counter of the site, its goals and the setup run — for the tracking block and page."""
+    metrika = business.ad_account.metrika if business.ad_account else []
+    counter = next(iter(ad_settings.site_counters(metrika, business.site_url)), None)
+    run = latest_runs(business, ["tracking"])["tracking"]
+    return {
+        "counter": counter,
+        "run": run,
+        "busy": bool(run and run.status in (StepRun.Status.RUNNING, StepRun.Status.QUEUED)),
+        "code": (business.ad_settings.get("tracking") or {}).get("code", ""),
+        "goals": counter["goals"] if counter else [],
+    }
+
+
+def _profile_services(business: Business) -> list[str]:
+    profile = business.profiles.first()
+    return [s.get("name", "") for s in (profile.data.get("services") or [] if profile else []) if s.get("name")]
+
+
+def _fit_view(photo: dict, services: list[str]) -> list[tuple[str, str, str]]:
+    """Our model's estimate of how well a photo fits each service of the ad, in the ads' order:
+    (service, word, tone); word and tone are empty where there is no estimate."""
+    from autotarget.pipeline import photo_fit
+
+    out = []
+    for name in services:
+        score = (photo.get("fit") or {}).get(name)
+        if score is None:
+            out.append((name, "", ""))
+            continue
+        word, tone = (
+            ("хорошо подходит к этому объявлению", "ok")
+            if score >= photo_fit.BIND
+            else ("подходит частично: часть смысла объявления на фото не видна", "warn")
+            if score >= photo_fit.FAIR
+            else ("скорее не подходит к этому объявлению", "bad")
+        )
+        out.append((name, word, tone))
+    return out
+
+
+def _selected_drafts(business: Business) -> list[AdDraft]:
+    return list(
+        AdDraft.objects.filter(cluster__business=business, cluster__is_selected=True)
+        .select_related("cluster")
+        .order_by("-cluster__priority")
+    )
+
+
+def _missing_ads(business: Business) -> list[str]:
+    """Services in the ad without an ad yet: they are being written; until then no check, no simulation, no Direct."""
+    return list(
+        business.clusters.filter(is_selected=True, ad_drafts__isnull=True)
+        .order_by("-priority")
+        .values_list("name", flat=True)
+    )
+
+
+def _ads_context(business: Business) -> dict:
+    """The ad editor on step 2: every ad as it looks in search and the network, callouts, photos."""
+    drafts = _selected_drafts(business)
+    names = [d.cluster.name for d in drafts]
+    library = [{**p, "fit_view": _fit_view(p, names)} for p in business.ad_settings.get("photos", [])]
+    for p in library:
+        p["fit_any"] = any(tone for *_, tone in p["fit_view"])
+    for draft in drafts:  # the photo its network card shows: the group's own first
+        own = photos.for_group(library, draft.cluster.name)  # only the photos chosen for this ad
+        draft.photo_url = own[0]["url"] if own else ""
+        draft.photo_urls = [p["url"] for p in own]  # Direct rotates them: the preview lets the owner flip through
+    return {
+        "rewrites_left": regenerate.left(business),
+        "running": regenerate.running(business),
+        "plan": plan.build(business),
+        "library": library,
+        "group_names": [d.cluster.name for d in drafts],
+        "draw_groups": [(d.cluster.pk, d.cluster.name) for d in drafts],
+        "draw_failed": _draw_failed(business),
+        "draw_last": _draw_last(business),
+        "drafts": drafts,
+        "missing_ads": _missing_ads(business),
+        "limits": {
+            "title": ads.TITLE_MAX,
+            "text": ads.TEXT_MAX,
+            "callout": ads.CALLOUT_MAX,
+            "sitelink_title": ads.SITELINK_TITLE_MAX,
+            "sitelink_desc": ads.SITELINK_DESC_MAX,
+        },
+        "sitelink_rows": (list(business.ad_settings.get("sitelinks") or []) + [{}] * 4)[:4],
+        "site": wizard.Card(business, "", "", "", None).site,
+    }
+
+
+@login_required
+def business_ads_status(request, pk: int):
+    """HTMX poll while ads for new services are written: nothing, then reload the page."""
+    business = _own(request, pk)
+    response = HttpResponse(status=204)
+    if not _missing_ads(business):
+        response = HttpResponse()
+        response["HX-Refresh"] = "true"
+    return response
+
+
+@login_required
+def business_jobs_wait(request, pk: int):
+    """HTMX poll from _wait.html: nothing while the named jobs run, then reload the page."""
+    business = _own(request, pk)
+    if jobs.pending(business.pk, *request.GET.get("tasks", "").split()):
+        return HttpResponse(status=204)
+    return HttpResponse(headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_POST
+def business_write_ads(request, pk: int):
+    """«Написать ещё раз»: the ads for services that have none (if the first try got stuck)."""
+    business = _own(request, pk)
+    if business.stage == Business.Stage.PREVIEW and _missing_ads(business):
+        queue_ads(business)
+    return redirect(reverse("business_params", args=[pk]) + "#ads")
 
 
 @login_required
@@ -475,101 +750,33 @@ def business_params_groups(request, pk: int):
 
 @login_required
 def business_preview(request, pk: int):
-    """«Проверка и запуск»: the plan in plain words and every ad as it will look in search; texts are editable."""
+    """«Проверка и запуск»: the campaign in plain words, the forecast, marking, simulation and «Создать»."""
     business = _own(request, pk)
     if business.stage != Business.Stage.PREVIEW:
         return redirect("business_detail", pk=pk)
-    drafts = list(
-        AdDraft.objects.filter(cluster__business=business, cluster__is_selected=True)
-        .select_related("cluster")
-        .order_by("-cluster__priority")
-    )
-    errors: dict[str, str] = {}
-    if request.method == "POST":
-        errors = _save_preview(request.POST, business, drafts, request.FILES)
-        if not errors:
-            return redirect("business_preview", pk=pk)
+    missing = _missing_ads(business)
+    if missing:
+        messages.info(request, "Сначала дождитесь объявлений для всех услуг.")
+        return redirect("business_params", pk=pk)
     current = plan.build(business)
-    library = business.ad_settings.get("photos", [])
-    for draft in drafts:  # the photo its network card shows: the group's own first
-        own = photos.for_group(library, draft.cluster.name)  # only the photos chosen for this ad
-        draft.photo_url = own[0]["url"] if own else ""
-        draft.photo_urls = [p["url"] for p in own]  # Direct rotates them: the preview lets the owner flip through
+    services = list(business.clusters.exclude(forecast={}))
     return render(
         request,
         "businesses/preview.html",
         {
-            "rewrites_left": regenerate.left(business),
-            "running": regenerate.running(business),
             "business": business,
             "plan": current,
-            "library": library,
-            "group_names": [d.cluster.name for d in drafts],
-            "draw_groups": [(d.cluster.pk, d.cluster.name) for d in drafts],
-            "draw_failed": _draw_failed(business),
-            "draw_last": _draw_last(business),
-            "done_in": _done_in(business, RUNNING_STAGES[Business.Stage.ADS]),
-            "forecast": forecast.build(list(business.clusters.exclude(forecast={})), business.ad_settings),
-            "services_why": _groups_context(
-                business, list(business.clusters.exclude(forecast={})), business.ad_settings
-            ),
+            "forecast": forecast.build(services, business.ad_settings),
+            "services_why": _groups_context(business, services, business.ad_settings),
             "summary": plan.summary(current),
-            "drafts": drafts,
-            "errors": errors,
-            "limits": {"title": ads.TITLE_MAX, "text": ads.TEXT_MAX, "callout": ads.CALLOUT_MAX},
             "advertiser": business.ad_settings.get("advertiser"),
             "advertiser_types": marking.TYPES,
+            **_marking_run(business),
             "wizard_step": 3,
-            "quick": business.mode == Business.Mode.AUTO,
-            "site": wizard.Card(business, "", "", "", None).site,
-            "why": ad_settings.why(business.ad_settings, _profile_data(business)),
-            "region_now": ad_settings.current_region(business.ad_settings),
-            "results": [(k, title) for k, (title, _) in RESULTS.items()],
+            "simple": business.mode == Business.Mode.AUTO,
+            **sim_versions.context(business),
         },
     )
-
-
-@login_required
-@require_POST
-def business_quick(request, pk: int):
-    """Quick mode, last screen: region, budget, period and result; groups are re-picked among the written ads."""
-    business = _own(request, pk)
-    if business.stage != Business.Stage.PREVIEW:
-        return redirect("business_detail", pk=pk)
-    settings = dict(with_region(request.POST, business.ad_settings))
-    options = {str(r["id"]): r for r in settings.get("region_options", [])}
-    region_before = ad_settings.current_region(business.ad_settings)["id"]
-    if request.POST.get("region") in options:
-        settings["regions"] = [options[request.POST["region"]]]
-    try:
-        budget = Decimal(request.POST.get("budget", "").replace(" ", ""))
-        end = date.fromisoformat(request.POST.get("end", ""))
-    except (InvalidOperation, ValueError):
-        messages.error(request, "Проверьте сумму и дату.")
-        return redirect("business_preview", pk=pk)
-    start = date.fromisoformat(settings["start"])
-    period = (end - start).days + 1
-    minimum = max(ad_settings.MIN_PERIOD_BUDGET, ad_settings.MIN_DAILY_BUDGET * period)
-    if not ad_settings.MIN_DAYS <= period <= ad_settings.MAX_DAYS or budget < minimum:
-        messages.error(
-            request, f"Минимальный бюджет на этот срок — {minimum:.0f} ₽, срок — до {ad_settings.MAX_DAYS} дней."
-        )
-        return redirect("business_preview", pk=pk)
-    settings.update(budget=str(budget.quantize(Decimal(1))), end=end.isoformat())
-    result = request.POST.get("result")
-    if result in RESULTS and result != business.brief.get("result"):
-        actions = RESULTS[result][1]
-        metrika = business.ad_account.metrika if business.ad_account else []
-        settings["goal"] = ad_settings.pick_goal(metrika, business.site_url, actions) if actions else None
-        business.brief = {**business.brief, "result": result}
-    written = business.clusters.filter(ad_drafts__is_enabled=True).exclude(keywords=[]).distinct()
-    with transaction.atomic():
-        business.ad_settings = settings
-        if ad_settings.current_region(settings)["id"] != region_before:
-            business.stale = "queries"  # the queries were searched for another region: the owner decides to update
-        business.save(update_fields=["ad_settings", "brief", "stale", "updated_at"])
-        negative_words.select_groups(business, settings, at_least_one=True, among=written.order_by("-priority"))
-    return redirect("business_preview", pk=pk)
 
 
 def _own_site(url: str, site_url: str) -> bool:
@@ -592,11 +799,12 @@ def _save_preview(post, business: Business, drafts: list[AdDraft], files=None) -
                     errors[f"{draft.pk}-{kind}"] = f"«{line}»: {problem}"
             if lines:
                 setattr(draft, kind, lines)
+    ad_site = _profile_data(business).get("ad_url") or business.site_url
     for draft in drafts:  # where the ad leads: a page of the owner's own site
         landing = (post.get(f"ad-{draft.pk}-landing") or "").strip()
         if landing and landing != draft.cluster.landing_url:
-            if not _own_site(landing, business.site_url):
-                errors[f"{draft.pk}-landing"] = f"Ссылка «{landing[:60]}» должна вести на ваш сайт {business.site_url}"
+            if not _own_site(landing, ad_site):
+                errors[f"{draft.pk}-landing"] = f"Ссылка «{landing[:60]}» должна вести на вашу страницу {ad_site}"
             else:
                 draft.cluster.landing_url = landing[:500]
                 draft.cluster.save(update_fields=["landing_url"])
@@ -611,21 +819,55 @@ def _save_preview(post, business: Business, drafts: list[AdDraft], files=None) -
         ad_history.record(draft, ad_history.Source.USER)
     settings = dict(business.ad_settings)
     settings["callouts"] = [c for c in (ads.clean(v) for v in post.getlist("callout")) if c][:4]
+    if "sitelinks-form" in post:
+        links, problem = _sitelinks_from(post, ad_site)
+        if problem:
+            errors["sitelinks"] = problem
+        else:
+            settings["sitelinks"] = links
     if "photos-form" in post:  # the photo block was on the page: an unchecked photo is switched off, never dropped
         on = set(post.getlist("photo-on"))
         settings["photos"] = [
-            {**p, "enabled": p["url"] in on, "groups": post.getlist(f"photo-groups-{i}")}
+            _photo_choice(p, p["url"] in on, post.getlist(f"photo-groups-{i}"))
             for i, p in enumerate(settings.get("photos", []))
         ]
+    uploaded = False
     for upload in (files.getlist("photo-upload") if files else [])[:10]:
         photo, problem = photos.save_upload(business.pk, upload.read())
         if problem:
             errors["photos"] = f"Фото «{upload.name}»: {problem}."
         else:
             settings["photos"] = [photo, *settings.get("photos", [])]
+            uploaded = True
     business.ad_settings = settings
     business.save(update_fields=["ad_settings", "updated_at"])
+    if uploaded:
+        queue_fit_photos(business)  # a new photo gets its scores against the ads in a few seconds
     return errors  # a rejected photo is reported; everything else is already saved
+
+
+def _sitelinks_from(post, ad_site: str) -> tuple[list[dict], str]:
+    """Quick links from the owner's rows; empty rows are dropped, each must lead to the owner's site."""
+    links = []
+    rows = zip(
+        post.getlist("sitelink-title"), post.getlist("sitelink-desc"), post.getlist("sitelink-url"), strict=False
+    )
+    for title, desc, url in rows:
+        title, desc, url = ads.clean(title), ads.clean(desc), url.strip()
+        if not title and not url:
+            continue
+        if not title or not url:
+            return [], "У быстрой ссылки нужны и название, и адрес."
+        if len(title) > ads.SITELINK_TITLE_MAX or len(desc) > ads.SITELINK_DESC_MAX:
+            return (
+                [],
+                f"Название быстрой ссылки — до {ads.SITELINK_TITLE_MAX} символов, "
+                f"описание — до {ads.SITELINK_DESC_MAX}.",
+            )
+        if not _own_site(url, ad_site):
+            return [], f"Быстрая ссылка «{title}» должна вести на ваш сайт {ad_site}"
+        links.append({"title": title, "description": desc, "url": url[:500]})
+    return links[:4], ""
 
 
 def _selection_inputs(settings: dict) -> tuple:
@@ -634,8 +876,16 @@ def _selection_inputs(settings: dict) -> tuple:
         settings.get("budget"),
         settings.get("end"),
         sorted(settings.get("excluded_groups", [])),
-        ad_settings.current_region(settings)["id"],
+        sorted(settings.get("included_groups", [])),
+        sorted((settings.get("priorities") or {}).items()),
+        ad_settings.region_key(ad_settings.chosen_regions(settings)),
     )
+
+
+def _photo_choice(photo: dict, on: bool, groups: list[str]) -> dict:
+    """The owner's switch and services for a photo; a changed photo is the owner's from then on (photo_fit keeps it)."""
+    changed = on != photo.get("enabled", True) or sorted(groups) != sorted(photo.get("groups", []))
+    return {**photo, "enabled": on, "groups": groups, "owner": photo.get("owner") or changed}
 
 
 def _groups_context(business, clusters, settings) -> dict:
@@ -649,6 +899,8 @@ def _groups_context(business, clusters, settings) -> dict:
                 "selected": c.name in selection.selected,
                 "reason": selection.reserve.get(c.name, ""),
                 "excluded": c.name in settings.get("excluded_groups", []),
+                "included": c.name in settings.get("included_groups", []),
+                "priority": (settings.get("priorities") or {}).get(c.name, ""),
                 "clicks": round(int(c.forecast["clicks"]) * scale),
                 "need": (Decimal(c.forecast["budget"]) * scale).quantize(Decimal(1)),
                 "share": selection.allocation.get(c.name),
@@ -658,14 +910,19 @@ def _groups_context(business, clusters, settings) -> dict:
         )
     rows.sort(key=lambda r: (not r["selected"], -r["clicks"]))
     bought = sum(selection.clicks.values())
+    names = {c.name for c in clusters}
     return {
         "groups": rows,
+        # services of the profile that got no queries at all: nobody searches for them in these words
+        "no_demand": [s for s in _profile_services(business) if s not in names],
         "budget": Decimal(settings.get("budget") or 0),
         "bought_clicks": bought,
         "selected_count": len(selection.selected),
         "too_few_clicks": bool(selection.selected) and bought < semantics.MIN_LEARN_CLICKS,
         "recommended": semantics.round_budget(selection.recommended),
         "days": ad_settings.days(settings),
+        "allocated": sum(selection.allocation.values(), Decimal(0)),
+        "network": bool(settings.get("placements", {}).get("network")),
     }
 
 
@@ -681,9 +938,15 @@ def business_advertiser(request, pk: int):
         for error in errors:
             messages.error(request, error)
     else:
-        set_advertiser.defer(business_id=business.pk, kind=advertiser.kind, inn=advertiser.inn, name=advertiser.name)
-        messages.info(request, "Передаём данные в Директ.")
-    return redirect("business_preview", pk=pk)
+        jobs.defer(
+            set_advertiser,
+            business.pk,
+            business_id=business.pk,
+            kind=advertiser.kind,
+            inn=advertiser.inn,
+            name=advertiser.name,
+        )
+    return redirect(reverse("business_preview", args=[pk]) + "#advertiser")
 
 
 @login_required
@@ -693,19 +956,7 @@ def business_tracking(request, pk: int):
     if request.method == "POST":
         setup_tracking.defer(business_id=business.pk)
         return redirect("business_tracking", pk=pk)
-    metrika = business.ad_account.metrika if business.ad_account else []
-    counter = next(iter(ad_settings.site_counters(metrika, business.site_url)), None)
-    runs = latest_runs(business, ["tracking"])
-    run = runs["tracking"]
-    context = {
-        "business": business,
-        "counter": counter,
-        "run": run,
-        "busy": bool(run and run.status in (StepRun.Status.RUNNING, StepRun.Status.QUEUED)),
-        "code": (business.ad_settings.get("tracking") or {}).get("code", ""),
-        "goals": counter["goals"] if counter else [],
-        "back": request.GET.get("back", ""),
-    }
+    context = {"business": business, **tracking_context(business), "back": request.GET.get("back", "")}
     template = "businesses/_tracking.html" if request.htmx else "businesses/tracking.html"
     return render(request, template, context)
 
@@ -727,17 +978,17 @@ def region_search(request):
 
 
 def with_region(post, settings: dict) -> dict:
-    """Settings whose options include the region picked by search, so the form parser accepts it."""
-    region_id = post.get("region", "")
+    """Settings whose options include the regions picked by search, so the form parser accepts them."""
     known = {str(r["id"]) for r in settings.get("region_options", [])}
-    if not region_id.isdigit() or region_id in known:
-        return settings
-    dictionary = geo.dictionary() or []
-    region = geo.find(int(region_id), dictionary)
-    if region is None:
-        return settings
-    name = post.get("region_name") or region.name  # the label with its region, as the owner saw it
-    return {**settings, "region_options": [*settings.get("region_options", []), {"id": region.id, "name": name}]}
+    names = dict(zip(post.getlist("region"), post.getlist("region_name"), strict=False))
+    added = []
+    for region_id in dict.fromkeys(post.getlist("region")):
+        if not region_id.isdigit() or region_id in known:
+            continue
+        region = geo.find(int(region_id), geo.dictionary() or [])
+        if region is not None:  # the label with its region, as the owner saw it
+            added.append({"id": region.id, "name": names.get(region_id) or region.name})
+    return {**settings, "region_options": [*settings.get("region_options", []), *added]} if added else settings
 
 
 def _ads_ready(business: Business, settings: dict) -> bool:
@@ -878,7 +1129,7 @@ def _progress_context(business: Business) -> dict:
         "overall": sum(p for _, _, p in steps) // len(steps) if steps else 0,
         "failed": failed,
         "error": failed_run.error if failed_run else "",
-        "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 3, Business.Stage.CREATING: 3}.get(
+        "wizard_step": {Business.Stage.SEMANTICS: 2, Business.Stage.ADS: 2, Business.Stage.CREATING: 3}.get(
             business.stage, 1
         ),
         **_ad_cards(business),

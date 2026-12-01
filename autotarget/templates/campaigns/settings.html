@@ -17,7 +17,8 @@
             {% include "_negatives_editor.html" %}
           </fieldset>
           <p class="hint">Смена цели или мест показа заставит Яндекс заново подстроить показы — первые дни реклама может работать хуже.</p>
-          <button type="submit" class="secondary">Применить в Директе</button>
+          {% if business.ad_settings.simulated %}<p class="muted">Это симуляция: настройки после прогона не меняются — запустите новую версию.</p>
+          {% else %}<button type="submit" class="secondary">Применить в Директе</button>{% endif %}
         </form>
     </div>
 </div>

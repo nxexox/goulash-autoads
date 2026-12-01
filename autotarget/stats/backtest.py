@@ -45,20 +45,26 @@ def scenario_from_business(
     The truth «junk» follows our judge's labels with `label_noise` of them flipped — the market must not agree
     with us by construction. `cr_spread` — services convert differently (lognormal σ of a hidden per-group factor,
     the mean kept): the optimiser does not see it and has to learn it from requests."""
+    from autotarget.stats.auction import FORECAST_TO_AUCTION
+
     rng = random.Random(seed)
+    auction = (business.ad_settings.get("auction") or {}).get("prices") or {}  # live, per phrase, when in Direct
     prices = {}
     for c in business.clusters.all():
         f = c.forecast or {}
         clicks, budget = f.get("clicks") or 0, float(f.get("budget") or 0)
-        if clicks and budget:
-            prices[c.pk] = budget / clicks
-    default_cpc = sorted(prices.values())[len(prices) // 2] if prices else 30.0
+        live = sorted(auction[k] for k in c.keywords or [] if k in auction)
+        if live:
+            prices[c.pk] = live[len(live) // 2]
+        elif clicks and budget:
+            prices[c.pk] = budget / clicks * FORECAST_TO_AUCTION
+    default_cpc = sorted(prices.values())[len(prices) // 2] if prices else 30.0 * FORECAST_TO_AUCTION
     intents = []
     for q in business.queries.exclude(frequency=0):
         junk = q.label == "irrelevant" or (q.label == "partial" and rng.random() < 0.5)
         if rng.random() < label_noise:
             junk = not junk
-        cpc = prices.get(q.cluster_id, default_cpc)
+        cpc = auction.get(q.phrase) or prices.get(q.cluster_id, default_cpc)  # the entry; autotargeting pays more
         cr = 0.0 if junk else LABEL_CR.get(q.label, 0.03) * _cr_factor(seed, q.cluster_id, cr_spread)
         intents.append(Intent(q.phrase, float(q.frequency), junk, round(cpc, 2), round(cr, 5)))
     return Scenario(name=f"business-{business.pk}", seed=seed, intents=intents)
@@ -79,6 +85,7 @@ class Options:
     days: int = 14
     budget: Decimal = Decimal(7000)
     loop: bool = True  # the daily loop (negatives, new phrases, excluded sites)
+    hourly_loop: bool = True  # the optimiser every hour, as live since 27.11.2026; False — once a day at 7:00
     guard: bool = True
     guard_every: int = 60  # minutes; the live test ran every 10
     judge_error: float = 0.1  # the oracle mislabels this share of queries
@@ -119,12 +126,46 @@ class Result:
         return round(self.spent / self.conversions, 1) if self.conversions else None
 
 
-def _jpeg(url: str) -> bytes:
-    """Any photo the executor downloads: a plain picture (the simulator only checks it is an image)."""
-    import io
+_REAL_HTTP = httpx.Client
 
+
+def _jpeg(url: str) -> bytes:
+    """The photo the executor downloads: the real one (the market scores how it fits the ad, simulator/vision.py),
+    cached on disk so reruns do not fetch again; a plain picture when it cannot be had."""
+    import hashlib
+    import io
+    from pathlib import Path
+
+    from django.conf import settings
     from PIL import Image
 
+    cache = Path(settings.MEDIA_ROOT) / "sim-photos" / hashlib.md5(url.encode()).hexdigest()
+    if cache.exists() and getattr(settings, "SIM_REAL_PHOTOS", True):
+        return cache.read_bytes()
+    data = None
+    if not getattr(settings, "SIM_REAL_PHOTOS", True):
+        pass
+    elif url.startswith(settings.MEDIA_URL):
+        local = Path(settings.MEDIA_ROOT) / url.removeprefix(settings.MEDIA_URL)
+        data = local.read_bytes() if local.is_file() else None
+    elif url.startswith("http"):
+        try:  # the real client: inside the virtual world httpx.Client is the simulator
+            with _REAL_HTTP(timeout=20, follow_redirects=True) as http:
+                response = http.get(url)
+            data = response.content if response.status_code == 200 else None
+        except Exception:  # noqa: BLE001 — a gone photo is a plain one
+            data = None
+    if data:
+        try:
+            image = Image.open(io.BytesIO(data)).convert("RGB")
+            image.thumbnail((1200, 1200))  # what Direct takes; keeps CLIP and memory light
+            buf = io.BytesIO()
+            image.save(buf, "JPEG", quality=85)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(buf.getvalue())
+            return buf.getvalue()
+        except Exception:  # not an image after all
+            pass
     buf = io.BytesIO()
     Image.new("RGB", (1200, 800), (200, 180, 160)).save(buf, "JPEG")
     return buf.getvalue()
@@ -240,6 +281,7 @@ def run(
     sim_run=None,
     isolate: bool = False,
     start_day: date | None = None,
+    on_progress=None,
 ) -> Result:
     """`keep` — the run stays in the database on a copy of the business (marked simulated, skipped by the real
     tasks) to be seen in the cabinet; `past` — the campaign ran the last `days` days up to now; `pace` — real
@@ -262,9 +304,12 @@ def run(
             if isolate and not keep:  # a throwaway copy: the real campaign is never locked or touched
                 business = clone(business, business.name)
             if keep and sim_run is not None:  # requested from the cabinet: the run already exists
+                stale = sim_run.business_id  # a retry after a worker restart: the first attempt's half-made copy
                 business = clone(business, business.name)
                 sim_run.business = business
                 sim_run.save(update_fields=["business"])
+                if stale and stale not in (business_id, sim_run.source_id, sim_run.base_id):
+                    Business.objects.filter(pk=stale, ad_settings__simulated=True).delete()
             elif keep:
                 from autotarget.stats.models import SimRun
 
@@ -279,8 +324,9 @@ def run(
             with mock.patch.object(loop_module, "judge_queries", _oracle(account, opts.judge_error)):
                 try:
                     result = _simulate(
-                        account, business, plan, opts, name, campaign_tasks, stats_tasks, pace if live else 0, sim_run
-                    )
+                        account, business, plan, opts, name, campaign_tasks, stats_tasks, pace if live else 0, sim_run,
+                        on_progress=on_progress,
+                    )  # fmt: skip
                 except Exception as exc:
                     if sim_run and live:
                         sim_run.status, sim_run.error = "failed", str(exc)[:1000]
@@ -352,7 +398,7 @@ def clone(business: Business, name: str) -> Business:
 
 
 def _simulate(
-    account, business, plan, opts, name, campaign_tasks, stats_tasks, pace: float = 0, sim_run=None
+    account, business, plan, opts, name, campaign_tasks, stats_tasks, pace: float = 0, sim_run=None, on_progress=None
 ) -> Result:
     errors: list[str] = []
     campaign_tasks.create_campaign(business_id=business.pk, plan_id=plan.pk)
@@ -372,9 +418,13 @@ def _simulate(
     t = account.now
     stopped_at = None
     days: dict[str, dict] = {}
+    first, ticks = t, 0
     while t < end:
         t += step
         account.advance(t)
+        ticks += 1
+        if on_progress is not None and ticks % 24 == 0:  # a background run (the range): the bar keeps moving
+            on_progress(min((t - first) / (end - first), 1.0) if end > first else 1.0)
         if sim_run is not None:
             first_t = getattr(sim_run, "_first", None) or t
             sim_run._first = first_t
@@ -398,8 +448,10 @@ def _simulate(
                 stats_tasks.sync_and_guard(business)
             else:
                 campaign_tasks.sync_status(business)
-            if opts.loop and t.hour == 7 and t.minute < opts.guard_every and t.date() > campaign.start:
-                stats_tasks.daily_loop(business)
+            if opts.loop and t.minute < opts.guard_every:
+                full = t.hour == 7 and t.date() > campaign.start
+                if full or opts.hourly_loop:  # as live: every hour, in full once a day
+                    stats_tasks.daily_loop(business, hourly=not full)
         except Exception as exc:  # noqa: BLE001 — a failure is a finding, the run goes on
             errors.append(f"{t:%d.%m %H:%M} {type(exc).__name__}: {exc}"[:300])
             log.exception("backtest step failed")

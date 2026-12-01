@@ -131,4 +131,12 @@ def generate(
 def missing(drawn: list[str], groups: list[str], library: list[dict]) -> list[str]:
     """Groups to draw for automatically: no usable photo from the site or the owner and never drawn before (so
     pictures the owner deleted do not come back). More pictures are drawn only by button."""
-    return [g for g in groups if g not in set(drawn) and not photos.for_group(library, g)]
+    return [g for g in groups if g not in set(drawn) and not _has_photo(library, g)]
+
+
+def _has_photo(library: list[dict], group: str) -> bool:
+    """Once photos are scored (photo_fit), only a photo bound to the group counts: a general one fits nothing well."""
+    usable = photos.for_group(library, group)
+    if any(p.get("fit") for p in library):
+        return any(group in p.get("groups", []) or p.get("source") != "site" for p in usable)
+    return bool(usable)

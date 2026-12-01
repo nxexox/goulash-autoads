@@ -73,6 +73,9 @@ Python 3.12 (`requires-python = ">=3.12,<3.13"`). Версии — устано�
 | pillow | `>=10` | 13.0.0 | MIT-CMU | Фото: проверка размера, обрезка |
 | pymorphy3 | `>=2` | 2.0.6 | MIT | Падеж города в объявлениях, формы слов |
 | pymorphy3-dicts-ru | — | 2.4.417150.4580142 | MIT (по метаданным пакета; лицензия исходного словаря OpenCorpora — уточнить) | Словарь русского языка |
+| sentence-transformers (extra `vision`) | `>=3` | 6.3.0 | Apache-2.0 | Симулятор: насколько картинка объявления подходит к его тексту (`simulator/vision.py`), локально, без API |
+| torch (CPU), transformers | — | 2.15.0 / 5.24.1 | Apache-2.0 и BSD (torch — набор лицензий) | Зависимости sentence-transformers; в Docker — CPU-сборка torch |
+| Модели `clip-ViT-B-32`, `clip-ViT-B-32-multilingual-v1` | — | — | MIT / Apache-2.0 | Готовые модели с Hugging Face, скачиваются при сборке образа (~1 ГБ), не обучаются |
 
 Для разработки (`[dev]`): ruff 0.17.5 (MIT), pytest 9.2.0 (MIT), pytest-django 4.14.0 (BSD-3-Clause).
 

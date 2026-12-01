@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load wizard %}
 {% block stepper %}{% endblock %}
 {% block messages %}{% endblock %}
 {% block content %}
@@ -9,10 +9,11 @@
     <div class="title-line"><h1>{{ business }}</h1>{% if business.is_demo %}<span class="chip warn">демонстрационные данные</span>{% endif %}</div>
     <p class="muted">Период {{ period.0|date:"d.m" }} — {{ period.1|date:"d.m.Y" }} · цифры из отчётов Яндекс Директа — те же, что в вашем кабинете</p>
   </div>
-  {% if business.stage == "launched" %}
+  {% if business.stage == "launched" %}{% jobs_pending business "sync_one" as syncing %}
   <form method="post" action="{% url 'business_results_refresh' business.pk %}">{% csrf_token %}
-    <button class="secondary">Обновить данные</button></form>{% endif %}
+    <button class="secondary" {% if syncing %}disabled{% endif %}>Обновить данные</button></form>{% endif %}
 </div>
+{% if syncing %}{% include "_wait.html" with tasks="sync_one" text="Забираем свежие данные из Директа — страница обновится сама" %}{% endif %}
 {% include "campaigns/_tabs.html" with tab="results" %}
 
 {% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}
@@ -22,10 +23,10 @@
     <div class="d">из {{ business.ad_settings.budget }} ₽</div></article>
   <article class="kpi"><div class="l">Переходы на сайт</div><div class="v num">{{ totals.clicks }}</div>
     <div class="d">{% if cpc %}по {{ cpc }} ₽{% else %}пока нет{% endif %}</div></article>
-  <article class="kpi"><div class="l">Обращения</div><div class="v num">{{ totals.requests }}</div>
+  <article class="kpi"><div class="l">Заявки</div><div class="v num">{{ totals.requests }}</div>
     <div class="d">{% if goal %}{{ goal.name }}{% else %}цель не выбрана{% endif %}</div></article>
-  <article class="kpi"><div class="l">Цена обращения</div><div class="v num">{% if cost_per_request %}{{ cost_per_request }} ₽{% else %}—{% endif %}</div>
-    <div class="d">потрачено ÷ обращения</div></article>
+  <article class="kpi"><div class="l">Цена заявки</div><div class="v num">{% if cost_per_request %}{{ cost_per_request }} ₽{% else %}—{% endif %}</div>
+    <div class="d">потрачено ÷ заявки</div></article>
 </div>
 {% if all_time.cost and all_time.cost != totals.cost %}<p class="hint">За всё время: {{ all_time.cost|floatformat:"0g" }} ₽, {{ all_time.clicks }} переходов.</p>{% endif %}
 
@@ -53,7 +54,7 @@
   <article>
     {% if days %}
     <h3 style="margin:0 0 4px">По дням</h3>
-    <p class="hint" style="margin:0 0 8px">Наведите на столбик — покажем все цифры дня. Зелёная точка — день с обращениями, бледный столбик — сегодня, данные ещё неполные.</p>
+    <p class="hint" style="margin:0 0 8px">Наведите на столбик — покажем все цифры дня. Зелёная точка — день с заявками, бледный столбик — сегодня, данные ещё неполные.</p>
     <div class="minis">
       {% for key, name in chart_metrics %}
       <div class="mini" x-data="dayChart({{ chart_json }}, '{{ key }}')">
@@ -64,7 +65,7 @@
             <div class="grid-lines"><i></i><i></i><i></i></div>
             <template x-for="(d, i) in days" :key="d.d">
               <div class="bar-slot" @mouseenter="hover = i" @focus="hover = i" tabindex="0" :aria-label="d.d + ': ' + fmt(d[metric])">
-                {% if forloop.first %}<span class="req-dot" x-show="d.requests > 0" title="В этот день были обращения"></span>{% endif %}
+                {% if forloop.first %}<span class="req-dot" x-show="d.requests > 0" title="В этот день были заявки"></span>{% endif %}
                 <i :style="'height:' + height(d) + '%'" :class="{ partial: d.partial, on: hover === i }"></i>
               </div>
             </template>
@@ -75,7 +76,7 @@
                 <div><span>Показы</span><span x-text="days[hover].impressions"></span></div>
                 <div><span>Переходы</span><span x-text="days[hover].clicks"></span></div>
                 <div><span>Цена перехода</span><span x-text="days[hover].clicks ? money(days[hover].cpc) : '—'"></span></div>
-                <div><span>Обращения</span><span x-text="days[hover].requests"></span></div>
+                <div><span>Заявки</span><span x-text="days[hover].requests"></span></div>
               </div></template>
             </div>
           </div>
@@ -86,7 +87,7 @@
     </div>
     <details class="day-table"><summary>Таблица по дням</summary>
       <div class="table-wrap"><table>
-        <thead><tr><th>Дата</th><th class="r">Показы</th><th class="r">Переходы</th><th class="r">Расход</th><th class="r">Обращения</th></tr></thead>
+        <thead><tr><th>Дата</th><th class="r">Показы</th><th class="r">Переходы</th><th class="r">Расход</th><th class="r">Заявки</th></tr></thead>
         <tbody>{% for d in days %}<tr><td>{{ d.date|date:"d.m" }}{% if d.partial %} <span class="chip">неполные</span>{% endif %}</td>
           <td class="r num">{{ d.impressions }}</td><td class="r num">{{ d.clicks }}</td><td class="r num">{{ d.cost|floatformat:"0g" }} ₽</td><td class="r num">{{ d.requests }}</td></tr>{% endfor %}
         </tbody></table></div></details>
@@ -99,7 +100,7 @@
 
   <article>
     <header><h3 style="margin:0">Клиенты</h3></header>
-    <p class="hint">Обращение — это звонок, заявка или сообщение. Клиент — тот, кто действительно купил. Отмечайте
+    <p class="hint">Заявка — это звонок, заполненная форма или сообщение. Клиент — тот, кто действительно купил. Отмечайте
       продажи от рекламы, и мы посчитаем, во сколько обошёлся клиент.</p>
     <div class="facts" style="grid-template-columns:1fr 1fr;margin:0 0 16px">
       <div><b class="num">{{ sales_count }}</b><span>клиентов{% if sales_amount %} на {{ sales_amount|floatformat:"0g" }} ₽{% endif %}</span></div>
@@ -125,7 +126,7 @@
         {% if f.rate %}<span class="fn-rate">{{ f.rate }} <small class="muted">{{ f.rate_name }}</small></span>{% elif not forloop.first %}<span class="fn-rate muted">—</span>{% endif %}
       </div>{% endfor %}
     </div>
-    <p class="hint">Сколько людей дошло от показа до покупки. Переходы из показов (CTR) у хорошей поисковой рекламы — 3–10%; обращения из переходов зависят от сайта.</p>
+    <p class="hint">Сколько людей дошло от показа до покупки. Переходы из показов (CTR) у хорошей поисковой рекламы — 3–10%; заявки из переходов зависят от сайта.</p>
   </article>
   {% if by_network %}<article>
     <h3>Где тратится бюджет</h3>
@@ -133,7 +134,7 @@
       {% for n in by_network %}{% if n.pct %}<i class="{{ n.key }}" style="width:{{ n.pct }}%" title="{{ n.name }}: {{ n.cost|floatformat:'0g' }} ₽ ({{ n.pct }}%)"></i>{% endif %}{% endfor %}
     </div>
     <ul class="split-legend">{% for n in by_network %}<li><span class="sw {{ n.key }}"></span>{{ n.name }} <b class="num">{{ n.cost|floatformat:"0g" }} ₽</b> <span class="muted">{{ n.pct }}%</span></li>{% endfor %}</ul>
-    <p class="hint">Площадки на сайтах без обращений сервис каждый день отключает сам.</p>
+    <p class="hint">Площадки на сайтах без заявок сервис каждый день отключает сам.</p>
   </article>{% endif %}
 </div>
 
@@ -141,7 +142,7 @@
 <article>
   <h3>По услугам</h3>
   <div class="table-wrap"><table class="by-group">
-    <thead><tr><th>Услуга</th><th>Расход</th><th class="r">Переходы</th><th class="r">Цена перехода</th><th class="r">Обращения</th></tr></thead>
+    <thead><tr><th>Услуга</th><th>Расход</th><th class="r">Переходы</th><th class="r">Цена перехода</th><th class="r">Заявки</th></tr></thead>
     <tbody>{% for g in by_group %}<tr>
       <td>{{ g.name|capfirst|truncatechars:60 }}</td>
       <td><div class="gbar"><i style="width:{{ g.bar }}%"></i><span class="num">{{ g.cost|floatformat:"0g" }} ₽</span></div></td>

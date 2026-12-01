@@ -18,7 +18,8 @@ from django.views.decorators.http import require_POST
 
 from autotarget.businesses import ad_settings, wizard
 from autotarget.businesses.models import Business
-from autotarget.businesses.views import with_region
+from autotarget.businesses.views import tracking_context, with_region
+from autotarget.core import jobs
 from autotarget.pipeline import ads as ad_rules
 from autotarget.pipeline import plan as plans
 from autotarget.pipeline.runner import latest_runs
@@ -51,6 +52,15 @@ AD_STATUS = {
 def create(request, pk: int):
     """Freezes the current plan and asks the executor to build it in Direct (as drafts)."""
     business = _own(request, pk, stages=[Business.Stage.PREVIEW, Business.Stage.CREATING])
+    if business.ad_settings.get("simulated"):  # a simulation version: «В Директ» moves it to the real campaign
+        return redirect("business_preview", pk=pk)
+    if business.stage == Business.Stage.PREVIEW:
+        if not business.ad_settings.get("advertiser"):
+            messages.error(request, "Сначала укажите данные для маркировки — без них Директ не примет рекламу.")
+            return redirect(reverse("business_preview", args=[pk]) + "#advertiser")
+        if business.clusters.filter(is_selected=True, ad_drafts__isnull=True).exists():
+            messages.error(request, "Не для всех услуг готовы объявления.")
+            return redirect("business_params", pk=pk)
     with transaction.atomic():
         snapshot = plans.build(business)
         version = (business.plans.order_by("-version").values_list("version", flat=True).first() or 0) + 1
@@ -145,6 +155,9 @@ def campaign(request, pk: int):
     context = _context(request, business, "overview")
     context["summary"] = plans.summary(plans.build(business))
     context["service_spend"] = business.spends.aggregate(total=Sum("cost"))["total"]
+    from autotarget.stats import versions
+
+    context.update(versions.context(business))  # the «Симуляции» block: versions of this campaign
     partial = request.htmx and request.htmx.target == "status"  # the sim banner refreshes the whole <main>
     template = "campaigns/_status.html" if partial else "campaigns/campaign.html"
     return render(request, template, context)
@@ -167,11 +180,13 @@ def settings_page(request, pk: int):
     profile = business.profiles.first()
     context.update(
         settings=settings_,
-        goal_choices=ad_settings.goal_choices(metrika, business.site_url),
+        goal_choices=ad_settings.goal_groups(metrika, business.site_url),
         goal_key=f"{settings_['goal']['counter_id']}:{settings_['goal']['goal_id']}" if settings_.get("goal") else "",
         negatives=negative_words.negatives_text(business),
         negative_groups=negative_words.negative_groups(business),
         why=ad_settings.why(settings_, profile.data if profile else {}),
+        region_now=ad_settings.chosen_regions(settings_),
+        **tracking_context(business),
     )
     return render(request, "campaigns/settings.html", context)
 
@@ -266,6 +281,8 @@ def action(request, pk: int, name: str):
 def save_settings(request, pk: int):
     """Region, placements, schedule, goal and negative words after creation — applied in Direct by the worker."""
     business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    if business.ad_settings.get("simulated"):  # a finished simulation is a record: a new version changes things
+        return redirect("business_campaign", pk=pk)
     metrika = business.ad_account.metrika if business.ad_account else []
     post = request.POST.copy()
     post.update(
@@ -274,6 +291,7 @@ def save_settings(request, pk: int):
     keep_start = date.fromisoformat(business.ad_settings["start"]) - timedelta(days=1)  # parse never moves it back
     new, errors = ad_settings.parse(post, with_region(post, business.ad_settings), metrika, {}, keep_start)
     new["excluded_groups"] = business.ad_settings.get("excluded_groups", [])
+    new["included_groups"] = business.ad_settings.get("included_groups", [])
     if errors:
         for error in errors:
             messages.error(request, error)
@@ -287,6 +305,8 @@ def save_settings(request, pk: int):
 def save_ads(request, pk: int):
     """New ad texts; checked by the same rules as before creation, then sent to Direct and to moderation."""
     business = _own(request, pk, stages=[Business.Stage.CREATED, Business.Stage.LAUNCHED])
+    if business.ad_settings.get("simulated"):  # a finished simulation is a record: a new version changes things
+        return redirect("business_campaign", pk=pk)
     changes, problems = {}, []
     for item in _ads(business):
         titles = [ad_rules.clean(v) for v in request.POST.getlist(f"ad-{item['ad_id']}-titles") if ad_rules.clean(v)]
@@ -344,7 +364,7 @@ def rewrite(request, pk: int, kind: str):
     (`group`) run in the background (the block is greyed out until done); the profile is collected and built again."""
     business = get_object_or_404(Business, pk=pk, user=request.user)
     if kind not in ("ad", "extras", "profile", "images"):
-        return redirect("business_preview", pk=pk)
+        return redirect("business_params", pk=pk)
     target, anchor = "", ""
     if kind == "ad":
         draft = get_object_or_404(AdDraft, pk=request.POST.get("draft"), cluster__business=business)
@@ -358,7 +378,7 @@ def rewrite(request, pk: int, kind: str):
     if regen is None:
         if not regenerate.left(business):
             messages.warning(request, "Лимит переписываний исчерпан — он обновится в течение суток.")
-        return redirect(reverse("business_profile" if kind == "profile" else "business_preview", args=[pk]) + anchor)
+        return redirect(reverse("business_profile" if kind == "profile" else "business_params", args=[pk]) + anchor)
     if kind == "profile":
         from autotarget.businesses.tasks import queue_research  # noqa: PLC0415
 
@@ -369,8 +389,8 @@ def rewrite(request, pk: int, kind: str):
     if kind == "images":  # the owner's wish: a short «what to show», checked by the LLM before drawing
         regen.note = " ".join(request.POST.get("wish", "").split())[:150]
         regen.save(update_fields=["note"])
-    rewrite_task.defer(regeneration_id=regen.pk)
-    return redirect(reverse("business_preview", args=[pk]) + anchor)
+    jobs.defer(rewrite_task, business.pk, regeneration_id=regen.pk)
+    return redirect(reverse("business_params", args=[pk]) + anchor)
 
 
 @login_required

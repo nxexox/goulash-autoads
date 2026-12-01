@@ -1,0 +1,179 @@
+{# step 2, once the ads are written: the ads of the selected services, callouts and photos — inside the #params form #}
+{% load wizard %}
+<section id="ads" class="ads-step">
+  <div class="block-head"><h2>Объявления</h2><span class="muted">{{ drafts|length|plural:"объявление,объявления,объявлений" }} — по одному на услугу</span></div>
+  {% if missing_ads %}
+  <div class="note-run" role="status" hx-get="{% url 'business_ads_status' business.pk %}" hx-trigger="every 3s">
+    <span class="spin"></span>
+    <div><b>Пишем объявления для {{ missing_ads|length|plural:"новой услуги,новых услуг,новых услуг" }}: {{ missing_ads|join:", " }}.</b>
+      Обычно 1–2 минуты, страница обновится сама. Пока их нет, перейти к проверке и запустить симуляцию нельзя.
+      <button type="submit" class="link" form="write-ads">Написать ещё раз</button></div>
+  </div>
+  {% endif %}
+  {% if running %}<div hidden hx-get="{% url 'business_rewrite_status' business.pk %}" hx-trigger="every 2s"></div>{% endif %}
+  {% for draft in drafts %}
+    {% with group=draft.cluster %}
+    {% with pk=draft.pk|stringformat:"s" %}{% with busy_key="ad:"|add:pk %}
+    <section class="ad-group ad-box busy-host{% if busy_key in running %} is-busy{% endif %}" id="ad-{{ draft.pk }}">
+      <div class="ad-head">
+        <div class="ad-name">
+          <small class="muted">Объявление для услуги {{ forloop.counter }} из {{ drafts|length }}</small>
+          <h3 title="{{ group.name|capfirst }}">{{ group.name|capfirst }}</h3>
+          <small class="muted">{{ draft.titles|length|plural:"заголовок,заголовка,заголовков" }} · {{ draft.texts|length|plural:"текст,текста,текстов" }} · {{ group.keywords|length|plural:"фраза,фразы,фраз" }}
+            · ведёт на <a href="{{ group.landing_url }}" target="_blank" rel="noopener">{{ group.landing_url|cut:"https://"|cut:"http://"|truncatechars:40 }}</a></small>
+        </div>
+        <button type="submit" class="tool" formnovalidate formaction="{% url 'business_rewrite' business.pk 'ad' %}" name="draft" value="{{ draft.pk }}"
+                {% if not rewrites_left or busy_key in running %}disabled{% endif %}
+                title="{% if rewrites_left %}Напишем объявление заново — около 20 секунд. Осталось попыток на сутки: {{ rewrites_left }}{% else %}Лимит переписываний на сутки исчерпан{% endif %}">
+          <svg class="i"><use href="#i-refresh"/></svg>Переписать <span class="count">{{ rewrites_left }}</span></button>
+      </div>
+      {% if busy_key in running %}<div class="busy-veil" role="status"><span class="spin"></span>Переписываем объявление…</div>{% endif %}
+      <div class="ad-previews">
+      <div><div class="k">В поиске Яндекса</div>
+      <div class="serp">
+        <span class="serp-label">Реклама</span>
+        <a class="serp-title">{{ draft.titles.0 }}</a>
+        <div class="serp-url">{{ group.landing_url|cut:"https://"|cut:"http://"|truncatechars:50 }}</div>
+        <p class="serp-text">{{ draft.texts.0 }}</p>
+        {% if plan.sitelinks %}<div class="serp-links">{% for s in plan.sitelinks %}<a>{{ s.title }}</a>{% endfor %}</div>{% endif %}
+        {% if plan.callouts %}<div class="serp-callouts">{{ plan.callouts|join:" · " }}</div>{% endif %}
+      </div></div>
+      {% if business.ad_settings.placements.network and draft.photo_url %}
+        {% with photo_url=draft.photo_url %}
+        <div><div class="k">На сайтах и в приложениях · фото меняются</div>
+          {% with sid="photos-"|add:pk %}{{ draft.photo_urls|json_script:sid }}
+          <div class="net-slider" x-data="{ i: 0, urls: JSON.parse(document.getElementById('{{ sid }}').textContent) }"
+               x-effect="$el.querySelector('.net-img img').src = urls[i]">
+            {% include "campaigns/_network_card.html" with photo=photo_url title=draft.titles.0 text=draft.texts.0 site=site %}
+            {% if draft.photo_urls|length > 1 %}
+            <button type="button" class="net-nav prev" title="Предыдущее фото — Директ сам показывает разные фото из выбранных"
+                    @click.prevent="i = (i + urls.length - 1) % urls.length">‹</button>
+            <button type="button" class="net-nav next" title="Следующее фото — Директ сам показывает разные фото из выбранных"
+                    @click.prevent="i = (i + 1) % urls.length">›</button>
+            <span class="net-count" x-text="(i + 1) + ' из ' + urls.length">1 из {{ draft.photo_urls|length }}</span>
+            {% endif %}
+          {% endwith %}
+          </div></div>
+        {% endwith %}
+      {% endif %}
+      </div>
+      <details>
+        <summary><svg class="i" style="width:14px"><use href="#i-edit"/></svg><span>Изменить текст · все варианты заголовков — Яндекс покажет лучшие сочетания</span></summary>
+        <p class="hint">Заголовок — до {{ limits.title }} символов, текст — до {{ limits.text }}. Без телефонов и слов «лучший», «самый».</p>
+        <div class="k">Заголовки</div>
+        {% with name="ad-"|add:pk|add:"-titles" %}
+        {% include "businesses/_str_list.html" with values=draft.titles name=name max_len=limits.title aria="Заголовок" add_label="Добавить заголовок" placeholder="Ещё заголовок" %}
+        {% endwith %}
+        <div class="k">Тексты</div>
+        {% with name="ad-"|add:pk|add:"-texts" %}
+        {% include "businesses/_str_list.html" with values=draft.texts name=name max_len=limits.text aria="Текст" add_label="Добавить текст" placeholder="Ещё текст" textarea=True %}
+        {% endwith %}
+        <label class="landing"><span class="k">Куда ведёт объявление</span>
+          <input type="url" name="ad-{{ draft.pk }}-landing" value="{{ group.landing_url }}" placeholder="{{ business.site_url }}">
+          <small class="muted">Страница вашего сайта, на которую попадёт человек после клика. Мы выбрали страницу этой услуги, если нашли её; иначе — главную.</small></label>
+        <p class="hint">По клику объявление ведёт на страницу <a href="{{ group.landing_url }}" target="_blank" rel="noopener">{{ group.landing_url|cut:"https://"|cut:"http://"|truncatechars:60 }}</a>.
+          Показываем его по {{ group.keywords|length|plural:"фразе,фразам,фразам" }}.</p>
+      </details>
+    </section>
+    {% endwith %}
+    {% endwith %}
+    {% endwith %}
+  {% endfor %}
+
+  {% if simple %}<details class="more-box"{% if 'extras' in running %} open{% endif %}><summary>Уточнения и быстрые ссылки — мы подобрали сами, можно не трогать</summary>{% endif %}
+  <fieldset id="extras" class="busy-host{% if 'extras' in running %} is-busy{% endif %}">
+    <div class="block-head">
+      <legend>Уточнения и быстрые ссылки</legend>
+      <button type="submit" class="tool" formnovalidate formaction="{% url 'business_rewrite' business.pk 'extras' %}"
+              {% if not rewrites_left or 'extras' in running %}disabled{% endif %}
+              title="Предложим другие уточнения и быстрые ссылки — не такие, как сейчас. Осталось попыток на сутки: {{ rewrites_left }}">
+        <svg class="i"><use href="#i-refresh"/></svg>Переписать <span class="count">{{ rewrites_left }}</span></button>
+    </div>
+    {% if 'extras' in running %}<div class="busy-veil" role="status"><span class="spin"></span>Переписываем уточнения и быстрые ссылки…</div>{% endif %}
+    <p class="hint">Показываются под текстом объявления во всех услугах. «Переписать» предложит другие варианты и того и другого.</p>
+    <div class="k">Уточнения — короткие факты о вас, до {{ limits.callout }} символов</div>
+    {% include "businesses/_str_list.html" with values=plan.callouts name="callout" max_len=limits.callout aria="Уточнение" add_label="Добавить уточнение" placeholder="Например: Бесплатная парковка" max_items=4 %}
+    <div class="k">Быстрые ссылки — разделы вашего сайта под объявлением, до 4</div>
+    <input type="hidden" name="sitelinks-form" value="1">
+    <div class="sitelinks">{% for s in sitelink_rows %}
+      <div class="sitelink-row">
+        <input type="text" name="sitelink-title" value="{{ s.title }}" maxlength="{{ limits.sitelink_title }}" placeholder="Название, до {{ limits.sitelink_title }} символов" aria-label="Название ссылки">
+        <input type="text" name="sitelink-desc" value="{{ s.description }}" maxlength="{{ limits.sitelink_desc }}" placeholder="Описание, необязательно" aria-label="Описание ссылки">
+        <input type="url" name="sitelink-url" value="{{ s.url }}" placeholder="{{ business.site_url }}" aria-label="Куда ведёт">
+      </div>{% endfor %}
+      <small class="muted">Пустые строки не сохраняются. Ссылки должны вести на страницы вашего сайта.</small>
+    </div>
+  </fieldset>
+
+  {% if simple %}</details>{% endif %}
+
+  {% with drawing=running|join:" " %}
+  <fieldset id="photos" class="photos-block busy-host{% if "images:" in drawing %} is-busy{% endif %}">
+    <div class="block-head"><legend>Фото для объявлений</legend></div>
+    <p class="hint">{% if business.ad_settings.placements.network %}Фото показываются на сайтах и в приложениях партнёров Яндекса.
+      Отметьте, какие показывать и к каким услугам: без отметок фото подходит к любой услуге. Лучше всего работают фото работ и зала.
+      {% else %}Сейчас реклама только в поиске, там фото не показываются. Они пригодятся, если включите показы на сайтах
+      и в приложениях в настройках выше.{% endif %}</p>
+    {% if "images:" in drawing %}<div class="busy-veil" role="status"><span class="spin"></span>Рисуем картинки — это займёт около минуты…</div>{% endif %}
+    <div class="add-photos">
+      <div class="drop" x-data="{ files: [], over: false }"
+           @dragover.prevent="over = true" @dragleave.prevent="over = false"
+           @drop.prevent="over = false; $refs.input.files = $event.dataTransfer.files; files = [...$refs.input.files].map(f => f.name)"
+           :class="{ over }">
+        <b>Загрузите свои фото</b>
+        <input type="file" name="photo-upload" accept="image/jpeg,image/png,image/webp" multiple hidden x-ref="input"
+               @change="files = [...$refs.input.files].map(f => f.name)">
+        <div class="drop-zone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <p class="hint">Перетащите фото сюда или выберите файлы.<br>JPEG, PNG или WebP, от 450 px по меньшей стороне.</p>
+          <div class="drop-actions">
+            <button type="button" class="secondary" @click="$refs.input.click()">Выбрать файлы</button>
+            <button type="submit" name="act" value="save" x-show="files.length" x-cloak>Загрузить <span x-text="files.length"></span></button>
+          </div>
+          <small class="muted" x-show="files.length" x-text="files.join(', ')" x-cloak></small>
+        </div>
+      </div>
+      {% if draw_groups %}
+      <div class="draw">
+        <b>Нарисовать нейросетью</b>
+        <p class="hint">Одна картинка за нажатие: без пожелания — по описанию услуги, с пожеланием — как вы просите; пожелание проверит нейросеть — если оно не подходит для рекламы, скажем почему и ничего не нарисуем. Входит в лимит перегенераций — осталось {{ rewrites_left }}.</p>
+        <label><span class="lbl">Услуга</span><select name="group">{% for pk, name in draw_groups %}<option value="{{ pk }}" {% if pk == draw_last.group %}selected{% endif %}>{{ forloop.counter }}. {{ name|capfirst|truncatechars:60 }}</option>{% endfor %}</select></label>
+        <label x-data="{ n: {{ draw_last.wish|length }} }"><span class="lbl">Что изобразить · до 150 символов <span class="muted" x-text="n ? n + '/150' : ''"></span></span><input type="text" name="wish" maxlength="150" value="{{ draw_last.wish }}" @input="n = $el.value.length" placeholder="Необязательно. Например: букет белых роз в вазе на столе"
+          {% if draw_failed %}aria-invalid="true"{% endif %}></label>
+        {% if draw_failed %}<p class="note bad">Не нарисовали: {{ draw_failed }}. Попытку не засчитали — поправьте пожелание и нажмите ещё раз{% if draw_last.wish %} или очистите поле, чтобы нарисовать просто по услуге{% endif %}.</p>{% endif %}
+        <button type="submit" formnovalidate formaction="{% url 'business_rewrite' business.pk 'images' %}" {% if not rewrites_left or "images:" in drawing %}disabled{% endif %}>Нарисовать</button>
+      </div>
+      {% endif %}
+    </div>
+    <input type="hidden" name="photos-form" value="1">
+    {% jobs_pending business "fit_photos" as fitting %}
+    {% if fitting %}{% include "_wait.html" with tasks="fit_photos" text="Оцениваем, к каким объявлениям подходят фото — несколько секунд" %}{% endif %}
+    <div class="photo-lib">
+      {% for p in library %}
+        <div class="photo-card{% if p.enabled is False %} off{% endif %}">
+          <img src="{{ p.url }}" alt="" loading="lazy">
+          <label><input type="checkbox" name="photo-on" value="{{ p.url }}" {% if p.enabled is not False %}checked{% endif %}> Показывать</label>
+          <div class="photo-src">{% if p.source == "generated" %}<span class="chip warn" title="Проверьте, что картинка подходит. Описание: {{ p.prompt }}">Нарисовано ИИ</span>{% if p.wish %}<small class="muted" title="{{ p.wish }}">по пожеланию</small>{% endif %}
+            {% elif p.source == "upload" %}<small class="muted">Загружено вами</small>
+            {% elif p.page %}<small class="muted">Источник: <a href="{{ p.page }}" target="_blank" rel="noopener" title="{{ p.page }}">{{ p.page|cut:"https://"|cut:"http://"|truncatechars:30 }}</a></small>
+            {% else %}<small class="muted">Источник: <a href="{{ p.url }}" target="_blank" rel="noopener">ваш сайт</a></small>{% endif %}</div>
+          <div class="photo-fit"><small class="muted">Подходит к услугам:</small>
+            {% for name, word, tone in p.fit_view %}{% if tone %}<span class="fit {{ tone }}" tabindex="0" data-tip="{{ forloop.counter }}. {{ name|capfirst }} — {{ word }}">{% include "_fit_icon.html" %}{{ forloop.counter }}</span>{% endif %}{% endfor %}
+            {% if not p.fit_any %}<small class="muted">{% if fitting %}оцениваем…{% else %}без оценки{% endif %}</small>{% endif %}
+          </div>
+          {% if group_names %}
+          <details class="ms" x-data="{ sel: [] }" x-init="sel = [...$el.querySelectorAll('input:checked')].map(i => i.dataset.n + '. ' + i.value)"
+                   @change="sel = [...$el.querySelectorAll('input:checked')].map(i => i.dataset.n + '. ' + i.value)">
+            <summary><small class="muted">Для услуг:</small> <span x-text="sel.length ? (sel.length === 1 ? sel[0] : sel.length + ' из {{ group_names|length }}') : 'все'" class="ms-val">{% if p.groups %}{{ p.groups|length }}{% else %}все{% endif %}</span></summary>
+            <div class="ms-list">{% for g, word, tone in p.fit_view %}
+              <label title="{{ g|capfirst }}{% if word %} — {{ word }}{% endif %}"><input type="checkbox" name="photo-groups-{{ forloop.parentloop.counter0 }}" value="{{ g }}" data-n="{{ forloop.counter }}" {% if g in p.groups %}checked{% endif %}>{% if tone %}<span class="fit {{ tone }}" data-tip="{{ word|capfirst }}">{% include "_fit_icon.html" %}</span>{% endif %}{{ forloop.counter }}. {{ g|capfirst }}</label>{% endfor %}
+              <small class="muted">Ничего не отмечено — фото подходит к любой услуге.</small></div>
+          </details>{% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">На сайте не нашли подходящих фото. Загрузите свои — фото работ, зала, команды.</p>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endwith %}
+</section>

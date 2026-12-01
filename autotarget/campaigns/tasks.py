@@ -8,9 +8,11 @@ from procrastinate.contrib.django import app
 
 from autotarget import clients
 from autotarget.accounts import services as accounts
+from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
+from autotarget.core import jobs
 from autotarget.engine.executor import Executor
-from autotarget.pipeline import ad_mix, ads, images, marking, photos, semantics
+from autotarget.pipeline import ad_mix, ads, images, marking, photo_fit, photos, semantics
 from autotarget.pipeline.research import usage_cost
 from autotarget.pipeline.runner import step
 from autotarget.semantics.services import replace_negatives
@@ -26,14 +28,14 @@ QUICK_GROUPS = 8
 
 
 def queue_ads(business: Business) -> None:
-    ads_business.configure(queueing_lock=f"ads-{business.pk}").defer(business_id=business.pk)
+    jobs.defer(ads_business, business.pk, f"ads-{business.pk}", business_id=business.pk)
 
 
 @app.task(queue="pipeline")
 def ads_business(business_id: int) -> None:
     """Step 7–8 inputs: ads for every selected group, sitelinks and callouts, photos, final keywords."""
     business = Business.objects.select_related("ad_account").get(pk=business_id)
-    profile = business.profiles.first().data
+    profile = ad_settings.local_profile(business.profiles.first().data, business.ad_settings)  # owner's places
     clusters = list(business.clusters.filter(is_selected=True))
     if business.mode == Business.Mode.AUTO:  # spare groups too: the budget can change on the last screen at once
         spare = [
@@ -89,7 +91,20 @@ def ads_business(business_id: int) -> None:
             picked = photos.library(
                 profile.get("photos", []), profile.get("photo_pages", {}), clients.site_crawler().fetch_bytes, landings
             )
-        run.result = {"photos": len(picked), "bound": sum(bool(p.get("groups")) for p in picked)}
+        # which photo fits which ad (CLIP, locally); drawing below is only for services nothing fits
+        drafts = {d.cluster.name: d for d in AdDraft.objects.filter(cluster__in=clusters).select_related("cluster")}
+        texts = {
+            c.name: photo_fit.group_text(c.name, drafts[c.name].titles, drafts[c.name].texts)
+            if c.name in drafts
+            else c.name
+            for c in clusters
+        }
+        picked = photo_fit.fit(picked, texts, clients.site_crawler().fetch_bytes)
+        run.result = {
+            "photos": len(picked),
+            "bound": sum(bool(p.get("groups")) for p in picked),
+            "off": sum(not p.get("enabled", True) for p in picked),
+        }
 
     drawn = list(business.ad_settings.get("images_drawn") or [])
     draw = images.missing(drawn, [c.name for c in clusters], picked) if settings.IMAGES_PER_GROUP else []
@@ -126,8 +141,9 @@ def ads_business(business_id: int) -> None:
     with transaction.atomic():
         for cluster in clusters:
             cluster.keywords = final.get(cluster.name, [])
-            cluster.landing_url = _landing(services.get(cluster.name), business.site_url)
+            cluster.landing_url = _landing(services.get(cluster.name), business.site_url, profile.get("ad_url"))
         business.clusters.bulk_update(clusters, ["keywords", "landing_url"])
+        business.refresh_from_db(fields=["ad_settings"])  # the owner may have changed budget or region meanwhile
         business.ad_settings = {
             **business.ad_settings,
             "sitelinks": sitelinks,
@@ -141,8 +157,38 @@ def ads_business(business_id: int) -> None:
     sync_advertiser(business_id=business.pk)  # marking data Direct already has — not asked twice
 
 
-def _landing(service: dict | None, site_url: str) -> str:
+def queue_fit_photos(business: Business) -> None:
+    jobs.defer(fit_photos, business.pk, f"fit-{business.pk}", business_id=business.pk)
+
+
+@app.task(queue="pipeline")
+def fit_photos(business_id: int) -> None:
+    """Scores of every photo against every ad in the campaign — uploaded and drawn ones too; only the scores change,
+    the owner's choices of photos and services stay."""
+    business = Business.objects.get(pk=business_id)
+    clusters = list(business.clusters.filter(is_selected=True))
+    drafts = {d.cluster.name: d for d in AdDraft.objects.filter(cluster__in=clusters).select_related("cluster")}
+    texts = {
+        c.name: photo_fit.group_text(c.name, drafts[c.name].titles, drafts[c.name].texts)
+        if c.name in drafts
+        else c.name
+        for c in clusters
+    }
+    scored = photo_fit.fit(business.ad_settings.get("photos") or [], texts, clients.site_crawler().fetch_bytes)
+    fits = {p["url"]: p["fit"] for p in scored if p.get("fit")}
+    business.refresh_from_db(fields=["ad_settings"])  # the owner may have switched photos meanwhile
+    library = [  # fit_tried: a photo the model could not read is not queued again on every page load
+        {**p, "fit": fits.get(p["url"], p.get("fit")), "fit_tried": True}
+        for p in business.ad_settings.get("photos") or []
+    ]
+    business.ad_settings = {**business.ad_settings, "photos": library}
+    business.save(update_fields=["ad_settings", "updated_at"])
+
+
+def _landing(service: dict | None, site_url: str, ad_url: str | None = None) -> str:
     """The service's own page when the profile cites one, otherwise the home page."""
+    if ad_url:
+        return ad_url
     source = (service or {}).get("source") or ""
     return source if source.startswith("http") else site_url
 
@@ -177,14 +223,14 @@ CREATE_STEPS = ["create"]
 
 
 def queue_create(business: Business, plan_id: int) -> None:
-    create_campaign.configure(queueing_lock=f"direct-{business.pk}").defer(business_id=business.pk, plan_id=plan_id)
+    jobs.defer(create_campaign, business.pk, f"direct-{business.pk}", business_id=business.pk, plan_id=plan_id)
 
 
 def queue_action(business: Business, action: str, **params) -> None:
     if business.ad_settings.get("simulated"):  # nothing in Direct to act on: the screen says so
         return
-    campaign_action.configure(queueing_lock=f"direct-{business.pk}").defer(
-        business_id=business.pk, action=action, params=params
+    jobs.defer(
+        campaign_action, business.pk, f"direct-{business.pk}", business_id=business.pk, action=action, params=params
     )
 
 
@@ -215,7 +261,12 @@ def campaign_action(business_id: int, action: str, params: dict) -> None:
         elif action == "resume":
             executor.resume()
         elif action == "settings":
-            executor.update_settings(business.ad_settings, params["new"], params["negatives"])
+            old, fresh = business.ad_settings, params["new"]
+            if (str(old["budget"]), old["end"]) != (str(fresh["budget"]), fresh["end"]):  # a simulation version moved
+                executor.set_budget(fresh["budget"], old["start"], fresh["end"], before=old["budget"])
+                fresh = {**fresh, "start": old["start"]}
+            executor.update_settings(old, fresh, params["negatives"])
+            params = {**params, "new": fresh}
             business.ad_settings = params["new"]
             business.save(update_fields=["ad_settings", "updated_at"])
             replace_negatives(business, params["negatives"])
@@ -241,7 +292,7 @@ def campaign_action(business_id: int, action: str, params: dict) -> None:
 def sync_all_statuses(timestamp: int) -> None:
     """Moderation results and campaign state for every campaign in Direct, every 10 minutes."""
     for business in Business.objects.filter(stage__in=[Business.Stage.CREATED, Business.Stage.LAUNCHED]).exclude(
-        ad_settings__simulated=True
+        ad_settings__contains={"simulated": True}  # `ad_settings__simulated=True` would drop every real one too
     ):
         try:
             sync_status(business)
@@ -336,6 +387,7 @@ def rewrite(regeneration_id: int) -> None:
             rewrite_extras(regen.business)
         elif regen.target.startswith("images:"):
             redraw(regen.business, int(regen.target.removeprefix("images:")), regen.note)
+            fit_photos(regen.business_id)  # a drawn picture is judged like any other: the wish may miss
         status = Regeneration.Status.DONE
     except Exception as exc:
         log.exception("rewrite %s failed", regen.target)

@@ -19,6 +19,23 @@
     // the waiting screen's «thinking» line: a random phrase every 5 s; it survives the page part being redrawn
     // every 2 s (state on window), so it animates only when the phrase really changes
     document.addEventListener("alpine:init", () => {
+      // «Срок» on the new campaign form: a ready period from tomorrow or own dates; the range is shown under it
+      Alpine.data("period", (kind, start, end) => ({
+        kind, start, end, today: new Date().toLocaleDateString("sv"),
+        label() {
+          const day = (d) => d.toLocaleDateString("ru-RU");
+          let from, to;
+          if (this.kind === "custom") {
+            if (!this.start || !this.end) return "Выберите начало и конец — от 2 до 90 дней";
+            from = new Date(this.start); to = new Date(this.end);
+          } else {
+            from = new Date(); from.setDate(from.getDate() + 1);
+            to = new Date(from); to.setDate(to.getDate() + Number(this.kind) - 1);
+          }
+          const days = Math.round((to - from) / 864e5) + 1;
+          return `${day(from)} — ${day(to)} · ${days} дн.`;
+        },
+      }));
       Alpine.data("thinking", () => ({
         text: "", until: 0, key: "", timer: null,
         phrases() {
@@ -109,7 +126,7 @@
     <a class="nav {% if url_name == 'ad_accounts' %}on{% endif %}" href="{% url 'ad_accounts' %}">
       <svg class="i"><use href="#i-globe"/></svg>Кабинеты Директа</a>
     <a class="nav {% if url_name == 'spend' %}on{% endif %}" href="{% url 'spend' %}">
-      <svg class="i"><use href="#i-wallet"/></svg>Расходы</a>
+      <svg class="i"><use href="#i-wallet"/></svg>Расходы сервиса</a>
     <div class="side-foot">
       <details class="menu up side-account">
         <summary title="Кабинет Яндекс Директа, с которым вы работаете. Баланс обновляется раз в час">
@@ -184,7 +201,7 @@
 
     <main class="{% block main_class %}{% endblock %}">
       {% block stepper %}{% if wizard_step %}{% include "businesses/_stepper.html" %}{% endif %}{% endblock %}
-      {% block messages %}{% for message in messages %}<article role="alert">{{ message }}</article>{% endfor %}{% endblock %}
+      {% block messages %}{% for message in messages %}<article role="alert" class="{{ message.tags }}">{{ message }}</article>{% endfor %}{% endblock %}
       {% block content %}{% endblock %}
     </main>
   </div>
@@ -247,6 +264,13 @@
     document.querySelectorAll("[data-budget]").forEach(budgetMin);
   });
   ["input", "change"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("form[data-watch]")) unsavedCheck(); }); });
+  // an error or a new notice may sit above the fold (the form is long, «Сохранить» keeps the scroll): bring it into view
+  function scrollToNotice(root) {
+    var el = root.querySelector && root.querySelector("article.error[role=alert], [data-scroll]");
+    if (el) el.scrollIntoView({behavior: "smooth", block: "center"});
+  }
+  document.addEventListener("DOMContentLoaded", function () { scrollToNotice(document); });
+  document.addEventListener("htmx:load", function (e) { if (e.detail.elt.tagName === "MAIN") scrollToNotice(e.detail.elt); });
   document.addEventListener("submit", function (e) {  // after every other handler: a cancelled confirm is not leaving
     setTimeout(function () { if (e.target.matches("form[data-watch]") && !e.defaultPrevented) leaving = true; });
   });
@@ -376,28 +400,65 @@
     var btn = e.target.closest("[data-why-reset]");
     if (!btn) return;
     var w = btn.closest("[data-why-field]"), form = w.closest("form"), field = w.dataset.whyField, value = w.dataset.whyDefault;
+    if (field === "region_key" && w.dataset.whyRegions) {  // the picker: put back the suggested chips
+      var picker = form.querySelector("[data-regions]");
+      picker.querySelectorAll(".rchip").forEach(function (c) { c.remove(); });
+      JSON.parse(w.dataset.whyRegions).forEach(function (r) { regionAdd(picker, r.id, r.name); });
+      regionChanged(picker);
+      return;
+    }
     var el = form.elements[field];
     if (el.type === "checkbox") el.checked = value === "on";
     else if (el instanceof RadioNodeList || el.length && el[0] && el[0].type === "radio") [].forEach.call(el, function (r) { r.checked = r.value === value; });
     else el.value = value;
-    if (field === "region" && w.dataset.whyLabel) {  // the picker shows a label next to the hidden id
-      var combo = form.querySelector(".combo");
-      combo.querySelector("[name=region_name]").value = w.dataset.whyLabel;
-      combo.querySelector(".combo-input").value = w.dataset.whyLabel;
-    }
     (el.length && el[0] ? el[0] : el).dispatchEvent(new Event("change", { bubbles: true }));
   });
-  // region picker: choose an option, close the list on outside click
+  // region picker: several cities/regions as chips; at least one stays
+  function regionAdd(picker, id, name) {
+    if (picker.querySelector('[name=region][value="' + id + '"]')) return;
+    var chip = document.createElement("span"); chip.className = "rchip";
+    [["region", id], ["region_name", name]].forEach(function (p) {
+      var h = document.createElement("input"); h.type = "hidden"; h.name = p[0]; h.value = p[1]; chip.appendChild(h);
+    });
+    chip.appendChild(document.createTextNode(name));
+    var x = document.createElement("button"); x.type = "button"; x.className = "rchip-x"; x.title = "Убрать";
+    x.setAttribute("aria-label", "Убрать " + name); x.textContent = "×"; chip.appendChild(x);
+    picker.querySelector(".rchips").insertBefore(chip, picker.querySelector(".combo-input"));
+  }
+  function regionChanged(picker) {
+    var ids = [].map.call(picker.querySelectorAll("[name=region]"), function (h) { return h.value; }).sort();
+    picker.querySelector("[name=region_key]").value = ids.join(",");
+    var input = picker.querySelector(".combo-input");
+    input.placeholder = ids.length ? "Добавить ещё город или регион" : "Начните вводить город или регион";
+    picker.querySelectorAll(".rchip-x").forEach(function (b) { b.disabled = ids.length < 2; });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  window.regionAdd = regionAdd; window.regionChanged = regionChanged;
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-regions]").forEach(function (p) {
+      p.querySelectorAll(".rchip-x").forEach(function (b) { b.disabled = p.querySelectorAll(".rchip").length < 2; });
+    });
+  });
+  document.addEventListener("keydown", function (e) {  // Backspace in the empty field removes the last chip
+    if (e.key !== "Backspace" || !e.target.matches("[data-regions] .combo-input") || e.target.value) return;
+    var picker = e.target.closest("[data-regions]"), chips = picker.querySelectorAll(".rchip");
+    if (chips.length > 1) { chips[chips.length - 1].remove(); regionChanged(picker); }
+  });
   document.addEventListener("click", function (e) {
+    var x = e.target.closest(".rchip-x");
+    if (x) {
+      var p = x.closest("[data-regions]");
+      if (p.querySelectorAll(".rchip").length > 1) { x.closest(".rchip").remove(); regionChanged(p); }
+      return;
+    }
     var opt = e.target.closest(".combo-opt");
     if (opt) {
-      var combo = opt.closest(".combo");
-      combo.querySelector("[name=region]").value = opt.dataset.id;
-      combo.querySelector("[name=region_name]").value = opt.dataset.name;
-      var input = combo.querySelector(".combo-input");
-      input.value = opt.dataset.name;
+      var combo = opt.closest(".combo"), input = combo.querySelector(".combo-input");
+      regionAdd(combo, opt.dataset.id, opt.dataset.name);
+      input.value = "";
       combo.querySelector(".combo-list").innerHTML = "";
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      regionChanged(combo);
+      input.focus();
       return;
     }
     document.querySelectorAll(".combo-list").forEach(function (l) { if (!l.parentNode.contains(e.target)) l.innerHTML = ""; });
@@ -411,6 +472,68 @@
     var q = document.getElementById("q");
     if (q && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); q.focus(); }
   });
+</script>
+<script>
+  // Selects look like the search suggestions: the native <select> stays in the form (values, events, x-model),
+  // a button and a list are drawn over it. An option's data-hint is shown under its text. data-native keeps it plain.
+  (function () {
+    function label(sel) { const o = sel.options[sel.selectedIndex]; return o ? o.text : ""; }
+    function build(sel) {
+      if (sel.multiple || sel.dataset.native !== undefined || sel.closest(".sel")) return;
+      const box = document.createElement("div"); box.className = "sel";
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "sel-btn";
+      btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+      const list = document.createElement("div"); list.className = "sel-list"; list.setAttribute("role", "listbox"); list.hidden = true;
+      sel.parentNode.insertBefore(box, sel); box.append(sel, btn, list);
+      sel.classList.add("sel-native"); sel.tabIndex = -1;
+      const sync = () => { btn.textContent = label(sel); btn.disabled = sel.disabled; };
+      const close = () => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+      const option = (o) => {
+        const b = document.createElement("button"); b.type = "button"; b.className = "sel-opt" + (o.selected ? " on" : "");
+        b.setAttribute("role", "option"); b.disabled = o.disabled;
+        const t = document.createElement("span"); t.textContent = o.text; b.append(t);
+        if (o.dataset.hint) { const h = document.createElement("small"); h.textContent = o.dataset.hint; b.append(h); }
+        b.addEventListener("click", () => {
+          sel.value = o.value; sync(); close(); btn.focus();
+          sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        return b;
+      };
+      const open = () => {
+        sync(); list.replaceChildren();
+        for (const child of sel.children) {
+          if (child.tagName === "OPTGROUP") {
+            const g = document.createElement("div"); g.className = "sel-group"; g.textContent = child.label; list.append(g);
+            for (const o of child.children) list.append(option(o));
+          } else list.append(option(child));
+        }
+        list.hidden = false; btn.setAttribute("aria-expanded", "true");
+        (list.querySelector(".sel-opt.on") || list.querySelector(".sel-opt"))?.focus();
+      };
+      btn.addEventListener("click", () => (list.hidden ? open() : close()));
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { close(); btn.focus(); }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          if (list.hidden) return open();
+          const items = [...list.querySelectorAll(".sel-opt:not(:disabled)")];
+          const i = items.indexOf(document.activeElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+        }
+      });
+      document.addEventListener("click", (e) => { if (!box.contains(e.target)) close(); });
+      sel.addEventListener("change", sync);
+      sync(); setTimeout(sync, 0);  // Alpine's x-model sets the value right after start
+    }
+    // a link to a block inside a closed <details> (e.g. after «Переписать» reloads the page): open it
+    document.addEventListener("DOMContentLoaded", () => {
+      let el = location.hash && document.getElementById(location.hash.slice(1));
+      while (el) { if (el.tagName === "DETAILS") el.open = true; el = el.parentElement; }
+    });
+    const all = (root) => root.querySelectorAll && root.querySelectorAll("select").forEach(build);
+    document.addEventListener("DOMContentLoaded", () => all(document));
+    document.addEventListener("htmx:afterSettle", (e) => all(e.target));
+  })();
 </script>
 </body>
 </html>

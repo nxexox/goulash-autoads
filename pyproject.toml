@@ -23,6 +23,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "pytest>=8", "pytest-django>=4.8"]
 probes = []
+# image fit in the simulator (simulator/vision.py); CPU torch: pip install --extra-index-url https://download.pytorch.org/whl/cpu
+vision = ["sentence-transformers>=3"]
 
 [build-system]
 requires = ["setuptools>=69"]

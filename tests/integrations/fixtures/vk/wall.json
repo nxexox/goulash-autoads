@@ -1,0 +1,1 @@
+{"response":{"items":[{"id":7,"text":"Доставка по городу","attachments":[{"type":"photo","photo":{"sizes":[{"width":50,"url":"https://images.example/small.jpg"},{"width":900,"url":"https://images.example/post.jpg"}]}},{"type":"video","video":{"url":"https://images.example/video.mp4"}}]}]}}
