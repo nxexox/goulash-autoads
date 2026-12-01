@@ -21,6 +21,7 @@ jobs:
         options: --health-cmd "pg_isready -U autotarget" --health-interval 3s --health-retries 20
     env:
       DJANGO_DEBUG: "1"
+      TOKEN_ENCRYPTION_KEY: 2X4AXSDMRKLnvAQFdetLgV1KRWN4qmmvxK6lxPFQkRU=  # test-only key, encrypts nothing real
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
