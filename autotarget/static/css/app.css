@@ -1392,9 +1392,6 @@ li.feed-waste .ic { color: #ea580c; }
 .s-login-card h1 { font-size: 30px; }
 .s-yaid { display: inline-block; margin: 12px 0 16px; line-height: 0; }
 .s-yaid img { height: 56px; width: auto; }
-.s-yaid .on-dark { display: none; }
-:root[data-theme="dark"] .s-yaid .on-light { display: none; }
-:root[data-theme="dark"] .s-yaid .on-dark { display: inline; }
 .s-alert { background: rgba(244, 63, 117, .1); border: 1px solid rgba(244, 63, 117, .3); border-radius: 12px; padding: 10px 14px; }
 .s-login-steps { padding-left: 1.2rem; display: grid; gap: 14px; }
 .s-login-steps ul { margin-top: 6px; color: var(--s-muted); }

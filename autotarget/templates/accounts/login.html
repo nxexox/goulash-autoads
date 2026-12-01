@@ -3,7 +3,8 @@
 {% block title %}Вход — EasyTarget{% endblock %}
 {% block page %}
 {% comment %} Sign-in: the official «Войти с Яндекс ID» button, unchanged as Yandex requires (its colour, stroke, text,
-   icon and paddings may not be altered; only the official variants and sizes). {% endcomment %}
+   icon and paddings may not be altered; only the official variants and sizes). The black one in both themes: the
+   official «white» variants are transparent with black text, made for light pages only. {% endcomment %}
 <section class="s-login">
   <div class="s-wrap s-login-grid">
     <div class="s-login-card">
@@ -11,8 +12,7 @@
       <p>Войдите под логином Яндекса, где у вас кабинет Яндекс Директа. Отдельная регистрация не нужна.</p>
       {% for message in messages %}<p role="alert" class="s-alert">{{ message }}</p>{% endfor %}
       <a class="s-yaid" href="{% url 'yandex_start' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
-        <img class="on-light" src="{% static 'img/yandex-id-black.svg' %}" alt="Войти с Яндекс ID" width="260" height="56">
-        <img class="on-dark" src="{% static 'img/yandex-id-white.svg' %}" alt="Войти с Яндекс ID" width="260" height="56">
+        <img src="{% static 'img/yandex-id-black.svg' %}" alt="Войти с Яндекс ID" width="260" height="56">
       </a>
       <p class="s-small">Нет кабинета Директа? Заведите его бесплатно на
         <a href="https://direct.yandex.ru/" rel="noopener">direct.yandex.ru</a> и возвращайтесь.</p>
