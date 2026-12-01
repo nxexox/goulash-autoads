@@ -1,36 +1,41 @@
-# АвтоТаргет (autoads)
+# EasyTarget
 
-Сервис автоматического запуска рекламы в Яндекс Директе для малого бизнеса: сайт → профиль бизнеса (LLM) →
-запросы (Wordstat) → кампания → запуск по подтверждению → статистика.
+Сервис запуска рекламы в Яндекс Директе для малого бизнеса без знаний о рекламе: адрес сайта → профиль бизнеса
+(LLM) → ключевые запросы (Wordstat) → кампания → запуск по подтверждению → статистика и цели. Дальше сервис сам
+следит за бюджетом и каждый день чистит запросы и площадки.
 
-Статус: каркас сервиса (модели, клиенты API, воркер, мастер-заглушка). Шаги конвейера — следующими итерациями.
-Архитектура и решения — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Стенд: https://easy-target.ru · Архитектура и решения: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-## Документация для передачи
+## Состав сдачи (договор, п. 6.1)
 
-- [docs/DEPLOY.md](docs/DEPLOY.md) — развёртывание на своём сервере, `.env`, OAuth-приложение, AI Studio, обновление,
-  бэкап и восстановление, замена ключей
-- [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — внешние сервисы, тарифы и квоты, Python-пакеты и лицензии, фронтенд, образы
-- [docs/MODELS_AND_PROMPTS.md](docs/MODELS_AND_PROMPTS.md) — модели и промпты по шагам, какие данные уходят в LLM,
-  как их поменять
-- [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — известные ограничения
-- [docs/TESTING.md](docs/TESTING.md) — автотесты, демо-данные, сценарий приёмки, замеры качества
-- [docs/EVAL.md](docs/EVAL.md) — замеры качества, [docs/MARKING.md](docs/MARKING.md) — маркировка рекламы
+| Пункт | Что | Где |
+|---|---|---|
+| а | Работающий сервис | https://easy-target.ru; автодеплой при push в `main` (`.github/workflows/deploy.yml`) |
+| б | Исходный код | этот репозиторий |
+| в | Установка, запуск, обновление, восстановление | [DEPLOY.md](docs/DEPLOY.md) |
+| г | Настройка OAuth-приложения, Директа, Wordstat, Метрики, LLM; замена ключей | [DEPLOY.md](docs/DEPLOY.md) §3, §4, §9; шаблон — `.env.example` |
+| д | Зависимости, лицензии, тарифы, ограничения API | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
+| е | Модели, промпты, какие данные уходят в LLM | [MODELS_AND_PROMPTS.md](docs/MODELS_AND_PROMPTS.md), промпты — `autotarget/prompts/` |
+| ж | Тесты, сценарий приёмки, демо-данные | [TESTING.md](docs/TESTING.md) |
+| з | Известные ограничения | [LIMITATIONS.md](docs/LIMITATIONS.md) |
+| п. 2.10 | Маркировка: что делает сервис, что — рекламодатель | [MARKING.md](docs/MARKING.md) |
+
+Рабочие материалы разработки (не требуются для эксплуатации): исследование рынка и API — `RESEARCH.md`, замеры
+качества — `EVAL.md`, симулятор Директа — `SIMULATOR.md`, интерфейс — `UX.md`, `UX_TEST.md`, план — `PLAN.md`.
 
 ## Быстрый старт (локально)
 
 ```
-cp .env.example .env      # заполнить; ключи генерируются по подсказкам в файле
-make venv                 # .venv на Python 3.12 (pyenv 3.12.4)
+cp .env.example .env      # заполнить; подсказки — в файле и в DEPLOY.md §4
+make venv                 # .venv на Python 3.12
 make db                   # Postgres 16 в Docker на :5440
 make migrate
 make check                # проверка конфигурации: чего не хватает
-.venv/bin/python manage.py createsuperuser   # вход пока через /admin, позже — «Войти через Яндекс»
-make run                  # http://localhost:8000
+make run                  # http://localhost:8000, вход через Яндекс
 make worker               # фоновые задачи (отдельный терминал)
 ```
 
-Полный стек в Docker: `docker compose up --build` (db → migrate → web + worker).
+Полный стек в Docker: `docker compose up --build` (db → migrate → web + 2 worker).
 
 ## Структура
 
@@ -50,8 +55,9 @@ autotarget/
   templates/       шаблоны (Django + HTMX)
 tests/             повторяет структуру autotarget/
 scripts/probes/    проверки живых API; сырые ответы — в scripts/probes/out/ (не в git)
-docs/              архитектура, исследование
-private/           договор, задание (не в git)
+simulator/        симулятор API Директа для проверок без денег
+deploy/           продовый compose и Caddy (HTTPS) для стенда
+docs/              документация
 ```
 
 ## Правила кода

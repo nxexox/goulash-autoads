@@ -40,11 +40,11 @@ class Search:
     ctr: float = 0.05  # CTR at a good position for a matching title
     relevance_boost: float = 1.4  # all query words in a title
     autotargeting_share: float = 0.35  # of related queries autotargeting catches
-    autotargeting_cpc: float = 1.75  # its click ÷ the phrases' entry price (sendonate live, 32 clicks at 56 ₽ vs 32 ₽)
+    autotargeting_cpc: float = 1.75  # its click ÷ the phrases' entry price (sendonate live: 56 ₽ vs 32 ₽)
     volume_scale: float = 0.5  # Wordstat counts overlap (a phrase includes its longer forms)
     # reach grows with the bid: with budget left the autostrategy goes up the page and autotargeting/broad match
-    # catch more queries. Sendonate 27.11.2026, search only, 5 000 ₽ a day: 186 shows, 17 clicks, 884 ₽ a day —
-    # ≈3.7× what the fixed demand gave (50 shows, 1–6 clicks)
+    # catch more queries. Sendonate 27.11.2026, search only, a large daily budget:
+    # ≈3.7× the shows the fixed demand gave
     reach_elasticity: float = 2.0  # searches matched ∝ bid ** this (bid ≥ 1)
 
 
@@ -52,7 +52,7 @@ class Search:
 class Network:
     daily_impressions: float = 4000  # inventory for the audience at the competitors' bid
     # the network has shows for any budget: the autostrategy raises the bid and gets more of them. Sendonate
-    # 27.11.2026, 10 000 ₽ for 2 days, search demand tiny: 32 thousand shows, 1 547 clicks, 4 538 ₽ by 11:00
+    # 27.11.2026, search demand tiny: 32 thousand network shows overnight
     inventory_elasticity: float = 3.0  # shows ∝ bid ** this
     night_share: float = 0.5  # flat part of the network's day: apps are played at night too (search's curve × the rest)
     placements: int = 300  # sendonate: 1 124 placements in a night, the top 300 took most of the money

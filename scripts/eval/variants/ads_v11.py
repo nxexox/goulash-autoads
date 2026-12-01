@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from autotarget.pipeline import ad_mix, ads
 
-SPEND_CAP_RUB = 30.0  # 15 holdout tasks, ~1 ₽ each; the user approved ~20–30 ₽
+SPEND_CAP_RUB = 30.0  # stop the run past this
 TITLE_MAX, TEXT_MAX = 56, 81
 KEEP_TITLES, KEEP_TEXTS = 5, 3
 CHECK_TITLES, CHECK_TEXTS = 14, 8

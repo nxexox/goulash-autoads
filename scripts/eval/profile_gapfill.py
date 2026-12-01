@@ -2,7 +2,7 @@
 """Profile, second pass «what is missing»: a cheap call reads the sources and the finished profile and lists facts
 an ad needs that the profile lost (hours, offers with their conditions, guarantees, years and counters, service
 prices, metro/district), each with a verbatim quote; code keeps an item only if the quote is in the sources, then
-merges it. Paid (Qwen, ~1 ₽ a site). Coverage is measured without an LLM (gold facts, a lenient word/number match),
+merges it. Paid (Qwen). Coverage is measured without an LLM (gold facts, a lenient word/number match),
 paired against the profile without the pass.
 
     python scripts/eval/profile_gapfill.py

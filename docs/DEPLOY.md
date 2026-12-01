@@ -1,16 +1,16 @@
-# Развёртывание АвтоТаргета на своём сервере
+# Развёртывание EasyTarget на своём сервере
 
 Инструкция для администратора: установка с нуля, первый запуск, проверка, обновление, бэкап и восстановление,
-замена ключей. Всё работает в Docker Compose (`docker-compose.yml` в корне `autoads/`).
+замена ключей. Всё работает в Docker Compose (`docker-compose.yml` и `deploy/docker-compose.prod.yml`).
 
 ## 1. Что нужно
 
-**Сервер.** Linux с Docker Engine и плагином Docker Compose v2. Ориентир по ресурсам — 2 vCPU / 4 ГБ RAM
-(оценка из `ARCHITECTURE.md` §12; сколько памяти занимает LanguageTool под нагрузкой — уточнить на своём
-железе). Диск: база, фото владельцев (том `media`) и образы.
+**Сервер.** Linux с Docker Engine и плагином Docker Compose v2.24+. Минимум 2 vCPU / 4 ГБ RAM / 40 ГБ диска:
+под нагрузкой (подбор запросов) сервис занимает ~2,5 ГБ, образ собирается на сервере. Стенд работает на
+4 vCPU / 6 ГБ / 80 ГБ, Ubuntu 24.04.
 
-**Домен и HTTPS.** Публичный адрес нужен для входа через Яндекс (Callback URL). HTTPS-прокси в состав
-`docker-compose.yml` не входит — ставится отдельно (nginx, Caddy и т. п.), см. §5.
+**Домен.** Нужен для входа через Яндекс (Callback URL) и HTTPS. A-записи домена и `www` — на IP сервера.
+HTTPS даёт Caddy из `deploy/docker-compose.prod.yml`: сертификат Let's Encrypt выпускается и продлевается сам.
 
 **Учётные записи и доступы** (получаются один раз, подробно — §3):
 
@@ -20,9 +20,9 @@
 | Одобренная заявка на доступ к API Директа | Интерфейс Директа → «API» | Без неё API Директа не отвечает |
 | Облако Yandex Cloud с платёжным аккаунтом, каталог, сервисный аккаунт и API-ключ | console.yandex.cloud / AI Studio | LLM и Wordstat |
 
-Порты, которые открывает `docker-compose.yml` на хосте: `8000` (приложение), `5440` (Postgres), `8010`
-(LanguageTool). Наружу должен смотреть только HTTPS-прокси: закройте `5440` и `8010` (и `8000`, если прокси
-на том же сервере) файрволом.
+Порты. С продовым файлом (`-f docker-compose.yml -f deploy/docker-compose.prod.yml`) наружу открыты только
+80 и 443 (Caddy); Postgres и приложение доступны лишь внутри сети Docker. Базовый `docker-compose.yml` без
+продового файла — для локальной разработки: публикует `8000` и `5440`.
 
 ## 2. Состав
 
@@ -32,10 +32,10 @@
 | `migrate` | собирается из `Dockerfile` | Применяет миграции и завершается; `web` и `worker` ждут его |
 | `web` | тот же | Django + gunicorn (3 воркера) на `:8000` |
 | `worker` | тот же | Фоновые задачи: шаги конвейера, запись в Директ, статистика, сторож бюджета, ежедневный контур |
-| `languagetool` | `erikvl87/languagetool` | Проверка языка вариантов объявлений (необязательно) |
+| `caddy` | `caddy:2` | HTTPS и прокси на `web` (только в `deploy/docker-compose.prod.yml`). Том `caddy_data` — сертификаты |
+| `languagetool` | `erikvl87/languagetool` | Только для замеров качества, профиль `eval`; в работе сервиса не участвует |
 
-Тома: `pgdata` (база) и `media` (фото, которые загрузили владельцы). Имена томов на хосте — с префиксом проекта:
-`autotarget_pgdata`, `autotarget_media`.
+Данные: том Docker `autotarget_pgdata` (база) и папка `media/` рядом с кодом (фото, которые загрузили владельцы).
 
 Периодические задачи (запускает `worker`, время — **UTC**: у задач не задан часовой пояс):
 
@@ -54,7 +54,7 @@
 
 1. Войдите на https://oauth.yandex.ru под логином, который будет владельцем приложения, → «Создать приложение».
 2. Платформа — «Веб-сервисы». **Redirect URI (Callback URL):** `<BASE_URL>/auth/yandex/callback/`, например
-   `https://ads.example.ru/auth/yandex/callback/`. Для локального запуска можно добавить второй:
+   `https://easy-target.ru/auth/yandex/callback/`. Для локального запуска можно добавить второй:
    `http://localhost:8000/auth/yandex/callback/`. Адрес должен совпадать с `BASE_URL` символ в символ.
 3. Права (доступы):
    - Яндекс Директ: `direct:api`;
@@ -154,75 +154,75 @@
 ## 5. Первый запуск
 
 ```bash
-git clone <репозиторий> autotarget && cd autotarget/autoads
-cp .env.example .env && nano .env          # §4
-docker compose up -d --build               # db → migrate → web, worker, languagetool
-docker compose ps                           # migrate: exited (0); web, worker, db: running
+apt-get install -y docker.io docker-compose-v2 git          # Ubuntu 24.04
+git clone <репозиторий> /opt/autotarget && cd /opt/autotarget
+cp .env.example .env && nano .env                          # §4: DJANGO_DEBUG=0, BASE_URL=https://<домен>,
+                                                           # DJANGO_ALLOWED_HOSTS=<домен>,www.<домен>
+nano deploy/Caddyfile                                      # свой домен вместо easy-target.ru
+mkdir -p media && chown 1000:1000 media                    # фото владельцев; приложение работает под uid 1000
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml ps   # migrate: exited (0), остальные: running
 ```
 
-**Статика и фото.** CSS и JS отдаёт само приложение (WhiteNoise), отдельный веб-сервер для них не нужен.
-Том `media` (загруженные владельцами фото) создаётся с правами пользователя приложения — ничего настраивать
-не нужно.
+Дальше в инструкции `docker compose` — с обоими `-f` (удобно: `alias dc='docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml'`).
 
-Перед сервисом нужен прокси с HTTPS. Пример для nginx (HTTPS-сертификат — своим способом, например certbot):
+Если Docker Hub с сервера отвечает медленно или обрывается (бывает у хостингов в РФ), добавьте зеркала и
+перезапустите Docker:
 
-```nginx
-server {
-    listen 443 ssl;
-    server_name ads.example.ru;
-    # ssl_certificate ...; ssl_certificate_key ...;
-    client_max_body_size 20m;                       # загрузка фото
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;   # без него Django не поймёт, что запрос по HTTPS
-        proxy_read_timeout 120s;
-    }
-}
+```bash
+echo '{"registry-mirrors": ["https://mirror.gcr.io", "https://dockerhub.timeweb.cloud"]}' > /etc/docker/daemon.json
+systemctl restart docker
 ```
+
+Статику отдаёт само приложение (WhiteNoise), отдельный веб-сервер для неё не нужен.
 
 **Администратор (необязательно).** Пользователи входят через Яндекс. Учётная запись нужна только для админки
 `/admin/` (просмотр данных, отметка демо):
 
 ```bash
-docker compose run --rm web python manage.py createsuperuser
+dc run --rm web python manage.py createsuperuser
 ```
 
 ## 6. Проверка работы
 
-1. `docker compose run --rm web python manage.py check` — без ошибок `autotarget.E00x` и предупреждений
+1. `dc run --rm web python manage.py check` — без ошибок `autotarget.E00x` и предупреждений
    `autotarget.W001`.
 2. `curl https://<домен>/healthz` → `ok`.
 3. Откройте `https://<домен>/` — страница входа со стилями. «Войти через Яндекс» → согласие → список кампаний,
    в меню «Кабинеты Директа» виден логин и (через некоторое время) счётчики Метрики.
 4. «Новая кампания» → адрес сайта: на экране ожидания шаги «Изучаем сайт…» сменяются; через 1–3 минуты —
    профиль. Если шаг стоит — смотрите логи воркера.
-5. Логи: `docker compose logs -f web worker`. У клиентов внешних API свои имена: `direct`, `direct-live4`,
+5. Логи: `dc logs -f web worker`. У клиентов внешних API свои имена: `direct`, `direct-live4`,
    `direct-reports`, `metrika`, `wordstat`, `llm`, `crawler`, `yandex-oauth`.
 
 Полный сценарий приёмки — `TESTING.md` §3.
 
 ## 7. Обновление версии
 
+**Автоматически.** Push в `main` → GitHub Actions (`.github/workflows/deploy.yml`): линтер и тесты, затем по SSH
+на сервере `git pull` и `docker compose ... up -d --build`. Секреты репозитория: `DEPLOY_HOST` (IP сервера),
+`DEPLOY_SSH_KEY` (закрытый ключ, открытый — в `authorized_keys` на сервере), `DEPLOY_KNOWN_HOSTS`
+(`ssh-keyscan -t ed25519 <IP>`). Сервер читает репозиторий по deploy-ключу только на чтение.
+
+**Вручную:**
+
 ```bash
-cd autotarget/autoads
-mkdir -p backup
-docker compose exec -T db pg_dump -U autotarget -Fc autotarget > backup/before-update.dump   # §8
+cd /opt/autotarget
+dc exec -T db pg_dump -U autotarget -Fc autotarget > /root/before-update.dump   # §8
 git pull
-docker compose up -d --build        # пересборка образа; migrate применит новые миграции до старта web и worker
-docker compose cp web:/app/staticfiles ./staticfiles   # если статику отдаёт прокси (§5)
-docker compose ps && curl -s https://<домен>/healthz
+dc up -d --build        # migrate применит новые миграции до старта web и worker
 ```
 
-Задачи в очереди хранятся в базе и продолжатся после перезапуска воркера. Запись в Директ идемпотентна:
-прерванная операция при повторе не создаёт дублей.
+Задачи в очереди хранятся в базе и продолжатся после перезапуска. Запущенная в момент обновления задача
+(подбор запросов, создание кампании) прерывается: её перезапускают кнопкой «Попробовать снова». Запись в Директ
+идемпотентна — повтор не создаёт дублей. Обновляйте, когда никто не создаёт кампанию.
 
-**Откат:** `git checkout <прежний тег или коммит>` и `docker compose up -d --build`. Если новая версия
+**Откат:** `git checkout <прежний тег или коммит>` и `dc up -d --build`. Если новая версия
 применила миграции, а старая с ними несовместима — восстановите базу из бэкапа, сделанного перед обновлением (§8).
 
 ## 8. Бэкап и восстановление
 
-Что сохранять: **база** (данные + очередь задач), **том `media`** (фото владельцев), **`.env`** (прежде всего
+Что сохранять: **база** (данные + очередь задач), **папка `media/`** (фото владельцев), **`.env`** (прежде всего
 `TOKEN_ENCRYPTION_KEY`). Без ключа шифрования токены кабинетов из бэкапа бесполезны — пользователям придётся
 подключиться заново.
 
@@ -230,8 +230,8 @@ docker compose ps && curl -s https://<домен>/healthz
 
 ```bash
 mkdir -p backup
-docker compose exec -T db pg_dump -U autotarget -Fc autotarget > backup/autotarget_$(date +%F).dump
-docker run --rm -v autotarget_media:/m -v "$PWD/backup":/b alpine tar czf /b/media_$(date +%F).tgz -C /m .
+dc exec -T db pg_dump -U autotarget -Fc autotarget > backup/autotarget_$(date +%F).dump
+tar czf backup/media_$(date +%F).tgz media
 ```
 
 Ставьте в cron раз в сутки и храните копии вне сервера. `.env` храните отдельно и зашифрованным (в нём секреты).
@@ -239,20 +239,19 @@ docker run --rm -v autotarget_media:/m -v "$PWD/backup":/b alpine tar czf /b/med
 ### Восстановление
 
 ```bash
-docker compose stop web worker
-docker compose exec -T db dropdb -U autotarget autotarget
-docker compose exec -T db createdb -U autotarget autotarget
-docker compose exec -T db pg_restore -U autotarget -d autotarget --no-owner < backup/autotarget_YYYY-MM-DD.dump
-docker run --rm -v autotarget_media:/m -v "$PWD/backup":/b alpine sh -c "rm -rf /m/* && tar xzf /b/media_YYYY-MM-DD.tgz -C /m"
-docker compose run --rm -u root web chown -R app:app /app/media   # только если восстанавливали том из бэкапа под root
-docker compose up -d
+dc stop web worker
+dc exec -T db dropdb -U autotarget autotarget
+dc exec -T db createdb -U autotarget autotarget
+dc exec -T db pg_restore -U autotarget -d autotarget --no-owner < backup/autotarget_YYYY-MM-DD.dump
+rm -rf media && tar xzf backup/media_YYYY-MM-DD.tgz && chown -R 1000:1000 media
+dc up -d
 ```
 
-На новом сервере: сначала §5 до `docker compose up -d --build`, затем шаги выше. `TOKEN_ENCRYPTION_KEY` — тот же,
+На новом сервере: сначала §5 до `dc up -d --build`, затем шаги выше. `TOKEN_ENCRYPTION_KEY` — тот же,
 что был при бэкапе.
 
-Пароль Postgres (`autotarget`) задан прямо в `docker-compose.yml`. База не должна быть доступна снаружи (закройте
-порт `5440`); если нужен другой пароль — поменяйте его в `docker-compose.yml` (сервисы `db` и `x-app`) до первого
+Пароль Postgres (`autotarget`) задан прямо в `docker-compose.yml`. Снаружи база недоступна (продовый файл не публикует
+её порт); если нужен другой пароль — поменяйте его в `docker-compose.yml` (сервисы `db` и `x-app`) до первого
 запуска.
 
 ## 9. Замена ключей и ротация секретов
@@ -261,7 +260,7 @@ docker compose up -d
 `restart` мало, переменные читаются при создании):
 
 ```bash
-docker compose up -d --force-recreate web worker
+dc up -d --force-recreate web worker
 ```
 
 | Секрет | Как заменить | Последствия |
@@ -271,7 +270,7 @@ docker compose up -d --force-recreate web worker
 | `YANDEX_OAUTH_CLIENT_SECRET` | Новый секрет на oauth.yandex.ru → `.env` → пересоздать | Сохраняются ли выданные ранее токены пользователей после смены секрета — уточнить; если Яндекс их отзовёт, сервис пометит кабинеты «подключить заново» и покажет плашку |
 | Другое OAuth-приложение (`YANDEX_OAUTH_CLIENT_ID` + секрет) | §3.1 и новая заявка на API Директа (§3.2) | Токены старого приложения к новому не подходят: все пользователи входят заново |
 | `DJANGO_SECRET_KEY` | Новое значение → `.env` → пересоздать | Все пользователи разлогинятся и войдут снова через Яндекс |
-| `TOKEN_ENCRYPTION_KEY` | Ротация **кодом не поддерживается**: ключ один, старые токены новым ключом не расшифровываются, и экраны с кабинетами падают с ошибкой. Если ключ скомпрометирован: остановить `web` и `worker`, обнулить токены (`docker compose exec db psql -U autotarget -c "UPDATE accounts_adaccount SET access_token='', refresh_token='', needs_reconnect=true;"`), задать новый ключ, пересоздать контейнеры; пользователи подключают кабинеты заново. Процедуру проверить на копии базы перед применением | Все кабинеты нужно подключить заново |
+| `TOKEN_ENCRYPTION_KEY` | Ротация **кодом не поддерживается**: ключ один, старые токены новым ключом не расшифровываются, и экраны с кабинетами падают с ошибкой. Если ключ скомпрометирован: остановить `web` и `worker`, обнулить токены (`dc exec db psql -U autotarget -c "UPDATE accounts_adaccount SET access_token='', refresh_token='', needs_reconnect=true;"`), задать новый ключ, пересоздать контейнеры; пользователи подключают кабинеты заново. Процедуру проверить на копии базы перед применением | Все кабинеты нужно подключить заново |
 | Пароль Postgres | §8, последний абзац | — |
 
 Плановая ротация: ключ AI Studio и секрет OAuth — по политике заказчика (например, раз в квартал) и сразу при

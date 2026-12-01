@@ -1,7 +1,7 @@
 """Pictures, measured: scene descriptions by prompt v1 (the 25.11 probe) and v2 (the service) for every eval business,
 then (with --draw) one square picture per version. Blind grading files go to eval/data/image_grading/<out>/.
 
-    python scripts/eval/image_eval.py --out round1            # scenes only, ~1 ₽
+    python scripts/eval/image_eval.py --out round1            # scenes only
     python scripts/eval/image_eval.py --out round1 --draw     # + 2 pictures a business, 2.23 ₽ each
 """
 

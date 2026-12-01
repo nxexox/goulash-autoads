@@ -17,7 +17,7 @@ from autotarget.pipeline import ads, semantics
 from variants import ads_v3, ads_v4, ads_v5, ads_v7
 
 TITLE_MAX, TEXT_MAX = 56, 81
-SPEND_CAP_RUB = 25.0  # dev run: 12 tasks (~1.5 ₽ each); the user approved ~20 ₽
+SPEND_CAP_RUB = 25.0  # stop the run past this
 _spent, _lock = [0.0], threading.Lock()
 DEBUG = False
 SUPERLATIVE = re.compile(r"\b(лучш\w*|самы\w*|№\s*1|лидер\w*|идеальн\w*|уникальн\w*)\b", re.I)
