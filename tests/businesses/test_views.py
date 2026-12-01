@@ -1056,3 +1056,20 @@ def test_site_check_pages_come_from_the_profile_before_ads_and_a_stuck_check_sto
 
     business.ad_settings = {**business.ad_settings, "site_check": {"problems": 2}}
     assert wizard.steps(business, 1)[2].note == "Сайт: 2 проблемы"
+
+
+@pytest.mark.django_db
+def test_a_task_that_broke_between_steps_still_offers_retry(client, business):
+    """No step recorded the failure (stand, 02.12.2026): the failed job alone shows it, not an endless clock."""
+    from autotarget.semantics.tasks import queue_semantics
+
+    business.stage = Business.Stage.SEMANTICS
+    business.save()
+    queue_semantics(business)
+    url = reverse("business_detail", args=[business.pk])
+    assert "Попробовать снова" not in client.get(url).content.decode()  # queued: still working
+    ProcrastinateJob.objects.filter(task_name__endswith="semantics_business").update(status="failed")
+    assert "Попробовать снова" in client.get(url).content.decode()
+    client.post(reverse("business_retry", args=[business.pk]))
+    assert ProcrastinateJob.objects.filter(task_name__endswith="semantics_business", status="todo").exists()
+    assert "Попробовать снова" not in client.get(url).content.decode()  # the new job runs

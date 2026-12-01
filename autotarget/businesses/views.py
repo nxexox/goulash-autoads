@@ -138,6 +138,12 @@ RUNNING_STAGES = {
     Business.Stage.ADS: SEMANTICS_STEPS + ADS_STEPS,
     Business.Stage.CREATING: CREATE_STEPS,
 }
+STAGE_TASKS = {  # the jobs behind a running stage, for a failure no step recorded
+    Business.Stage.COLLECTING: ("research_business",),
+    Business.Stage.SEMANTICS: ("semantics_business", "ads_business"),
+    Business.Stage.ADS: ("ads_business",),
+    Business.Stage.CREATING: ("create_campaign",),
+}
 RETRY = {
     Business.Stage.COLLECTING: queue_research,
     Business.Stage.SEMANTICS: queue_semantics,
@@ -1120,7 +1126,7 @@ def _progress_context(business: Business) -> dict:
             n: r if r is None or not r.started_at or r.started_at >= first.started_at else None for n, r in runs.items()
         }
     failed_run = next((run for run in runs.values() if run and run.status == StepRun.Status.FAILED), None)
-    failed = failed_run is not None
+    failed = failed_run is not None or jobs.crashed(business.pk, *STAGE_TASKS.get(business.stage, ()))
     now = timezone.now()
     steps = [(STEP_TITLES[name], run, progress(run, now)) for name, run in runs.items()]
     current = next(

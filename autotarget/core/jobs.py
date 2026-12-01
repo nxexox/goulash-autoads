@@ -22,6 +22,18 @@ def pending(business_id: int, *tasks: str) -> bool:
     return ProcrastinateJob.objects.filter(names, status__in=("todo", "doing"), args__business_id=business_id).exists()
 
 
+def crashed(business_id: int, *tasks: str) -> bool:
+    """The last job of these tasks for this campaign failed and nothing is queued after it: the task broke
+    outside a pipeline step, so no step shows the failure."""
+    from django.db.models import Q
+
+    names = Q()
+    for name in tasks:
+        names |= Q(task_name__endswith=f".{name}")
+    last = ProcrastinateJob.objects.filter(names, args__business_id=business_id).order_by("-id").first()
+    return bool(last and last.status == "failed")
+
+
 def defer(task, campaign: int, queueing_lock: str = "", /, **kwargs) -> bool:
     """Queue a job of the campaign; with `queueing_lock` — only if the same job is not waiting already."""
     if queueing_lock and ProcrastinateJob.objects.filter(queueing_lock=queueing_lock, status="todo").exists():
