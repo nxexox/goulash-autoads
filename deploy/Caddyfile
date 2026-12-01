@@ -1,0 +1,9 @@
+# HTTPS for the stand: Caddy gets and renews the certificate itself
+easy-target.ru {
+	encode gzip
+	reverse_proxy web:8000
+}
+
+www.easy-target.ru {
+	redir https://easy-target.ru{uri} permanent
+}

@@ -87,7 +87,7 @@ def test_create_builds_everything_as_drafts(business, plan):
     campaign_id = executor(business, direct).create(plan)
 
     campaign = direct.store["campaigns"][campaign_id]
-    assert campaign["Name"] == f"НЕБО · АвтоТаргет #{business.pk}.1"
+    assert campaign["Name"] == f"НЕБО · EasyTarget #{business.pk}.1"
     strategy = campaign["UnifiedCampaign"]["BiddingStrategy"]
     assert strategy["Search"]["WbMaximumConversionRate"]["GoalId"] == 11
     assert strategy["Search"]["WbMaximumConversionRate"]["CustomPeriodBudget"]["SpendLimit"] == 30_000_000_000

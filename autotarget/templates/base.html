@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}АвтоТаргет{% endblock %}</title>
+  <title>{% block title %}EasyTarget{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <script>
     // theme before first paint: saved choice, else the system one
@@ -116,7 +116,7 @@
 {% with url_name=request.resolver_match.url_name %}
 <div class="app">
   <aside class="side" id="side">
-    <a class="logo" href="{% url 'business_list' %}"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">АвтоТаргет</a>
+    <a class="logo" href="{% url 'business_list' %}"><img class="mark" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">EasyTarget</a>
     <div class="sec">МЕНЮ</div>
     <a class="nav {% if url_name != 'business_new' and url_name != 'ad_accounts' and url_name != 'spend' %}on{% endif %}" href="{% url 'business_list' %}">
       <svg class="i"><use href="#i-mega"/></svg>Кампании</a>

@@ -525,7 +525,7 @@ class Executor:
 
 def campaign_name(business: Business, plan: Plan) -> str:
     """Unique per business and plan version, so a lost response can be matched by name."""
-    return f"{business.name or business.site_url} · АвтоТаргет #{business.pk}.{plan.version}"
+    return f"{business.name or business.site_url} · EasyTarget #{business.pk}.{plan.version}"
 
 
 def _raise_item_errors(result: dict, label: str, key: str = "AddResults") -> None:

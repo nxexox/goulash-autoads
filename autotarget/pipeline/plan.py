@@ -42,7 +42,7 @@ def build(business: Business) -> dict:
         )
     return {
         "campaign": {
-            "name": f"{business.name or business.site_url} — АвтоТаргет",
+            "name": f"{business.name or business.site_url} — EasyTarget",
             "start": settings["start"],
             "end": settings["end"],
             "budget": settings["budget"],
