@@ -49,7 +49,9 @@ def research_business(business_id: int) -> None:
         "model": settings.LLM_MODEL_PROFILE,
     }
     with step(business, "profile", inputs) as run:
-        result = research.build_profile(found, llm, settings.LLM_MODEL_PROFILE, settings.PROFILE_GAPFILL)
+        result = research.build_profile(
+            found, llm, settings.LLM_MODEL_PROFILE, settings.PROFILE_GAPFILL, fallback=settings.LLM_MODEL_SMART
+        )
         with transaction.atomic():
             version = (business.profiles.order_by("-version").values_list("version", flat=True).first() or 0) + 1
             Profile.objects.create(

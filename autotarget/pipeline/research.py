@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from autotarget import prompts
 from autotarget.integrations.direct.client import DirectClient
-from autotarget.integrations.llm import LlmClient, Usage
+from autotarget.integrations.llm import JsonResult, LlmClient, Usage
 from autotarget.integrations.site_crawler import Page, SiteCrawler, SiteSnapshot, compact_links
 
 from . import fact_check, organizations, profile_gap
@@ -70,7 +70,17 @@ class NothingFound(Exception):
     """Neither the site nor the web gave anything to build a profile from."""
 
 
-def build_profile(research: Research, llm: LlmClient, model: str, gapfill: bool = False) -> ProfileResult:
+def broken_profile(profile: BusinessProfile) -> bool:
+    """The model echoed the schema («business_profile») or found no services: not a profile of the business.
+    Seen on potalonu.com (01.12.2026): a site whose pages are mostly a cookie banner."""
+    name = (profile.name or "").strip()
+    return not profile.services or not name or bool(re.fullmatch(r"[a-z_]+", name))
+
+
+def build_profile(
+    research: Research, llm: LlmClient, model: str, gapfill: bool = False, fallback: str = ""
+) -> ProfileResult:
+    """`fallback` — a second model when the first twice returns no profile of the business (`broken_profile`)."""
     if not research.snapshot.pages and not research.search_text.strip():
         raise NothingFound("Сайт не открылся, и в интернете о нём ничего не нашлось. Проверьте адрес сайта.")
     sources = _sources_text(research)
@@ -79,8 +89,19 @@ def build_profile(research: Research, llm: LlmClient, model: str, gapfill: bool 
         {"role": "user", "content": sources},
     ]
     result = llm.complete_json(model, messages, BusinessProfile)
+    usage = result.usage
+    for again in (model, fallback):
+        if not again or not broken_profile(result.data):
+            break
+        retry = llm.complete_json(again, messages, BusinessProfile)
+        usage = Usage(
+            usage.input_tokens + retry.usage.input_tokens,
+            usage.output_tokens + retry.usage.output_tokens,
+            usage.tool_tokens + retry.usage.tool_tokens,
+        )
+        result = JsonResult(retry.data, usage)
     profile, checks = fact_check.check(_drop_unknown_sources(result.data, research), sources)
-    usage, added = result.usage, 0
+    added = 0
     if gapfill:
         profile, gap_usage, added = profile_gap.fill(profile, sources, llm, model)
         usage = Usage(

@@ -198,3 +198,26 @@ def test_price_left_in_the_service_name_moves_to_the_price_field():
     assert split_price(kept) == kept
     priced = {"name": "Педикюр — 2 000 ₽", "price": "от 1 800 ₽"}
     assert split_price(priced) == priced  # the field already has a price: nothing is moved
+
+
+def test_a_schema_echo_instead_of_a_profile_is_asked_again_then_on_the_fallback_model():
+    class Echo(FakeLlm):
+        def __init__(self, bad):
+            super().__init__()
+            self.bad, self.models = bad, []
+
+        def complete_json(self, model, messages, schema):
+            self.models.append(model)
+            if len(self.models) <= self.bad:
+                return JsonResult(schema.model_validate({**PROFILE, "name": "business_profile", "services": []}),
+                                  Usage(100, 10))  # fmt: skip
+            return super().complete_json(model, messages, schema)
+
+    found = research.Research(FakeCrawler().crawl(""), "", Usage(), [])
+    llm = Echo(bad=1)
+    assert research.build_profile(found, llm, "qwen", fallback="pro").profile.name == "НЕБО"
+    assert llm.models == ["qwen", "qwen"]
+    llm = Echo(bad=2)
+    result = research.build_profile(found, llm, "qwen", fallback="pro")
+    assert llm.models == ["qwen", "qwen", "pro"] and result.profile.services
+    assert result.usage.input_tokens == 1200  # every try is counted
