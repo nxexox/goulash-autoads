@@ -197,7 +197,7 @@ def check_site(business_id: int) -> None:
             },
         }
         profile = business.profiles.first()
-        if profile:  # our suggested goal turned out to count visits: suggest another
+        if profile and ad_settings.ready(settings_):  # our suggested goal turned out to count visits: suggest another
             ad_settings.refresh_goal(settings_, profile.data, metrika, business.site_url)
         business.ad_settings = settings_
         business.save(update_fields=["ad_settings", "updated_at"])

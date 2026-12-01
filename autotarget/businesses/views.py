@@ -485,7 +485,7 @@ def business_params(request, pk: int):
     """«Реклама и бюджет»: where, when, what counts as a result, how much, which services — and, once written,
     the ads themselves. «Дальше» before the ads: write them; after: go to the check."""
     business = _own(request, pk)
-    if not business.ad_settings:
+    if not ad_settings.ready(business.ad_settings):
         return redirect("business_detail", pk=pk)
     if request.method == "GET":
         _fresh_metrika(business)

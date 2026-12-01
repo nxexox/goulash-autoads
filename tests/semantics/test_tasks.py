@@ -196,3 +196,28 @@ def test_search_log_says_per_service_what_was_searched_and_where_queries_went():
     assert org["seeds"][0] == {"phrase": "организовать концерт", "found": 2,
                                "top": ["организовать концерт билеты", "организовать концерт бесплатно"]}  # fmt: skip
     assert log["Билеты"]["kept"] == 1
+
+
+def test_a_site_check_that_ran_on_the_profile_does_not_stop_the_defaults(monkeypatch):
+    """The check runs as the profile is confirmed and writes its result first (stand, 02.12.2026: KeyError)."""
+    for name, fake in [
+        ("llm_client", lambda *_a, **_k: FakeLlm()),
+        ("wordstat_client", lambda *_a, **_k: FakeWordstat()),
+        ("direct_client", lambda token: FakeDirect()),
+        ("live4_client", lambda token: FakeLive4()),
+    ]:
+        monkeypatch.setattr(clients, name, fake)
+    user = User.objects.create(username="o")
+    AdAccount.objects.create(user=user, login="o", access_token="t", metrika=[])
+    check = {"tracking_broken": True, "problems": 1}
+    business = Business.objects.create(
+        user=user, site_url="https://nebo.salon/", stage=Business.Stage.SEMANTICS, mode=Business.Mode.EXPERT,
+        ad_settings={"site_check": check},
+    )  # fmt: skip
+    Profile.objects.create(business=business, version=1, data=PROFILE)
+
+    tasks.semantics_business(business_id=business.pk)
+
+    business.refresh_from_db()
+    assert business.stage == Business.Stage.PARAMETERS
+    assert business.ad_settings["placements"] and business.ad_settings["site_check"] == check

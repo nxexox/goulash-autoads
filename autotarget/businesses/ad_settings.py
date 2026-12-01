@@ -99,6 +99,12 @@ def remember_suggestion(settings: dict) -> dict:
     return settings
 
 
+def ready(settings: dict) -> bool:
+    """The campaign's settings exist (made once queries are picked). Before that the dict may already hold
+    «site_check», which runs right after the profile is confirmed."""
+    return "placements" in (settings or {})
+
+
 def pick_goal(metrika: list[dict], site_url: str, suggested: list[str], exclude=()) -> dict | None:
     """The counter of this site and its goal that best matches what the profile expects clients to do. `exclude` —
     goals the site check found to count visits, not requests."""

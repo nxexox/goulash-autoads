@@ -208,22 +208,28 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             ],
             ignore_conflicts=True,
         )
-        if business.ad_settings and not ad_settings.owner_regions(business.ad_settings):
+        if ad_settings.ready(business.ad_settings) and not ad_settings.owner_regions(business.ad_settings):
             # the region was never picked by the owner: it follows the (possibly changed) city
             options = geo.as_dicts(regions) or [ad_settings.RUSSIA]
             business.ad_settings = ad_settings.remember_suggestion(
                 {**business.ad_settings, "regions": options[:1], "region_options": options}
             )
-        fresh = not business.ad_settings
+        fresh = not ad_settings.ready(business.ad_settings)
         if fresh:  # keep the owner's earlier choices on a re-run
-            business.ad_settings = ad_settings.defaults(
-                profile,
-                geo.as_dicts(regions),
-                account.metrika,
-                business.site_url,
-                semantics.round_budget(selection.recommended),
-                timezone.localdate(),
-            )
+            checked = {k: v for k, v in business.ad_settings.items() if k == "site_check"}  # ran on the profile
+            business.ad_settings = {
+                **ad_settings.defaults(
+                    profile,
+                    geo.as_dicts(regions),
+                    account.metrika,
+                    business.site_url,
+                    semantics.round_budget(selection.recommended),
+                    timezone.localdate(),
+                ),
+                **checked,
+            }
+            if checked:  # a goal the check found counting visits is not suggested
+                ad_settings.refresh_goal(business.ad_settings, profile, account.metrika, business.site_url)
         business.ad_account = account
         business.stage = Business.Stage.PARAMETERS
         business.stale = ""  # recomputed just now
@@ -232,6 +238,10 @@ def _save(business, account, profile, regions, judged, negatives, forecasts) -> 
             business.ad_settings = quick_settings(business, profile, account.metrika)
         if business.mode == Business.Mode.AUTO:
             business.stage = to_simple(business)
+        # the site check runs alongside and may have finished meanwhile: its result is not overwritten
+        latest = Business.objects.filter(pk=business.pk).values_list("ad_settings", flat=True).first() or {}
+        if "site_check" in latest:
+            business.ad_settings = {**business.ad_settings, "site_check": latest["site_check"]}
         business.save(update_fields=["ad_settings", "ad_account", "stage", "stale", "updated_at"])
     if business.stage == Business.Stage.ADS:
         from autotarget.campaigns.tasks import queue_ads
