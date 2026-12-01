@@ -1,0 +1,53 @@
+# Push to main → lint and tests → the stand (easy-target.ru) pulls main and rebuilds.
+# Secrets: DEPLOY_HOST, DEPLOY_SSH_KEY (a key in root's authorized_keys on the stand), DEPLOY_KNOWN_HOSTS.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy  # one deploy at a time, a newer push waits
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:16
+        env: {POSTGRES_USER: autotarget, POSTGRES_PASSWORD: autotarget, POSTGRES_DB: autotarget}
+        ports: ["5440:5432"]
+        options: --health-cmd "pg_isready -U autotarget" --health-interval 3s --health-retries 20
+    env:
+      DJANGO_DEBUG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[dev,vision]" --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: ruff check autotarget tests scripts simulator && ruff format --check autotarget tests scripts simulator
+      - run: python -m pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Pull main on the stand and rebuild
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh root@"$HOST" 'set -e
+            cd /opt/autotarget
+            git fetch -q origin main
+            git checkout -q main 2>/dev/null || git checkout -q -b main origin/main
+            git reset -q --hard origin/main
+            docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build --remove-orphans
+            docker image prune -f >/dev/null
+            git log --oneline -1'
