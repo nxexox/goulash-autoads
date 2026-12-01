@@ -11,6 +11,7 @@ from autotarget import clients
 from autotarget.accounts import services as accounts
 from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
+from autotarget.businesses.tasks import queue_site_check
 from autotarget.core import jobs
 from autotarget.pipeline import geo, semantics
 from autotarget.pipeline.research import usage_cost
@@ -24,6 +25,7 @@ SEMANTICS_STEPS = ["seeds", "wordstat", "judge", "forecast"]
 
 def queue_semantics(business: Business) -> None:
     jobs.defer(semantics_business, business.pk, f"semantics-{business.pk}", business_id=business.pk)
+    queue_site_check(business)  # the profile is confirmed: its pages are checked while queries are picked
 
 
 @app.task(queue="pipeline")

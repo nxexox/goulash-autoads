@@ -36,7 +36,7 @@ from autotarget.semantics.services import selection as group_selection
 from autotarget.semantics.tasks import SEMANTICS_STEPS, queue_recheck, queue_semantics, to_simple
 from autotarget.stats import versions as sim_versions
 
-from . import ad_settings, wizard
+from . import ad_settings, site_views, wizard
 from . import history as versions
 from .forms import SiteForm
 from .models import Business, Profile, StepRun
@@ -782,6 +782,7 @@ def business_preview(request, pk: int):
             "wizard_step": 3,
             "simple": business.mode == Business.Mode.AUTO,
             **sim_versions.context(business),
+            **site_views.context(business),
         },
     )
 

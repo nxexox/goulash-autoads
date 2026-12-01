@@ -418,7 +418,30 @@ class Executor:
             reason_params=reason_params,
         )
 
+    def follow_tracking(self) -> bool:
+        """«Сайт и заявки»: while Metrika does not fire on the ad pages the strategy goes for clicks — «максимум
+        конверсий» would learn from nothing; back to requests once it fires. True when the strategy changed."""
+        settings_ = self.business.ad_settings
+        broken = bool((settings_.get("site_check") or {}).get("tracking_broken"))
+        if not settings_.get("goal") or broken == bool(settings_.get("strategy_clicks")):
+            return False
+        self.business.ad_settings = {**settings_, "strategy_clicks": broken}  # read by _strategy below
+        self._update_campaign(
+            {"UnifiedCampaign": self._strategy(settings_.get("placements", {}), settings_["goal"])}, "Стратегия"
+        )
+        self.business.save(update_fields=["ad_settings"])
+        log_change(
+            self.business,
+            "strategy",
+            reason_code="site_clicks" if broken else "site_requests",
+            actor="system",
+            after={"strategy": "clicks" if broken else "requests"},
+        )
+        return True
+
     def _strategy(self, placements: dict, goal: dict | None) -> dict:
+        if self.business.ad_settings.get("strategy_clicks"):
+            goal = None  # Metrika does not fire on the site: see follow_tracking
         current = self._read(
             "campaigns",
             {

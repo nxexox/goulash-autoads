@@ -16,8 +16,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from autotarget.businesses import ad_settings, wizard
+from autotarget.businesses import ad_settings, site_views, wizard
 from autotarget.businesses.models import Business
+from autotarget.businesses.site_views import blocked_services
 from autotarget.businesses.views import tracking_context, with_region
 from autotarget.core import jobs
 from autotarget.pipeline import ads as ad_rules
@@ -58,6 +59,12 @@ def create(request, pk: int):
         if not business.ad_settings.get("advertiser"):
             messages.error(request, "Сначала укажите данные для маркировки — без них Директ не примет рекламу.")
             return redirect(reverse("business_preview", args=[pk]) + "#advertiser")
+        if site_views.waiting(business):
+            messages.info(request, "Проверяем сайт — это меньше минуты. Нажмите «Создать» ещё раз, когда закончим.")
+            return redirect(reverse("business_preview", args=[pk]) + "#site-check")
+        if blocked_services(business):
+            messages.error(request, "Страницы некоторых объявлений не открываются — поправьте их в «Сайт и заявки».")
+            return redirect(reverse("business_preview", args=[pk]) + "#site-check")
         if business.clusters.filter(is_selected=True, ad_drafts__isnull=True).exists():
             messages.error(request, "Не для всех услуг готовы объявления.")
             return redirect("business_params", pk=pk)
@@ -158,6 +165,8 @@ def campaign(request, pk: int):
     from autotarget.stats import versions
 
     context.update(versions.context(business))  # the «Симуляции» block: versions of this campaign
+    if not business.ad_settings.get("simulated"):
+        context.update(site_views.context(business))  # «Сайт и заявки»
     partial = request.htmx and request.htmx.target == "status"  # the sim banner refreshes the whole <main>
     template = "campaigns/_status.html" if partial else "campaigns/campaign.html"
     return render(request, template, context)
@@ -254,6 +263,14 @@ def action(request, pk: int, name: str):
     if name not in ("launch", "pause", "resume", "budget"):
         return redirect("business_campaign", pk=pk)
     params = {}
+    if name == "launch" and (site_views.waiting(business) or blocked_services(business)):
+        messages.error(
+            request,
+            "Проверяем сайт — подождите минуту."
+            if site_views.waiting(business)
+            else "Страницы некоторых объявлений не открываются — смотрите «Сайт и заявки».",
+        )
+        return redirect(reverse("business_campaign", args=[pk]) + "#site-check")
     if name == "budget":
         try:
             budget = Decimal(request.POST.get("budget", "").replace(" ", ""))

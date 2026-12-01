@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import site_views, views
 
 urlpatterns = [
     path("", views.home, name="business_list"),
@@ -22,6 +22,8 @@ urlpatterns = [
     path("b/<int:pk>/params/", views.business_params, name="business_params"),
     path("b/<int:pk>/params/groups/", views.business_params_groups, name="business_params_groups"),
     path("b/<int:pk>/preview/", views.business_preview, name="business_preview"),
+    path("b/<int:pk>/site-check/", site_views.site_check, name="business_site_check"),
+    path("b/<int:pk>/site-check/home/<int:cluster_id>/", site_views.site_check_home, name="business_site_check_home"),
     path("b/<int:pk>/ads/status/", views.business_ads_status, name="business_ads_status"),
     path("b/<int:pk>/jobs/wait/", views.business_jobs_wait, name="business_jobs_wait"),
     path("b/<int:pk>/ads/write/", views.business_write_ads, name="business_write_ads"),

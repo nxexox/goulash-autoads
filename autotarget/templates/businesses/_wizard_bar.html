@@ -13,7 +13,7 @@
         hx-post="{{ request.path }}" hx-include="#{{ form_id }}" hx-vals='{"act": "save"}' hx-target="main" hx-select="main" hx-swap="outerHTML"
         {% if encoding %}hx-encoding="{{ encoding }}"{% endif %}>Сохранить</button>{% endif %}
     {% if extra_form %}<button type="submit" class="secondary" form="{{ extra_form }}" title="Бесплатно, в Директ ничего не отправляется">{{ extra_label }}</button>{% endif %}
-    {% if next_form %}<button type="submit" class="next" form="{{ next_form }}" {% if next_disabled %}disabled title="{{ next_disabled }}"{% endif %}>{{ next_label }}</button>
+    {% if next_form %}<button type="submit" class="next" form="{{ next_form }}" {% if next_disabled %}disabled title="{{ next_disabled }}"{% endif %} {% if next_gate %}data-gate="{{ next_gate }}"{% endif %}>{{ next_label }}</button>
     {% else %}<button type="submit" class="next" form="{{ form_id }}" name="act" value="next">{{ next_label }} <svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>{% endif %}
   </div>
 </div>

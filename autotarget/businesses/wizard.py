@@ -33,6 +33,7 @@ class Step:
     number: int
     title: str
     url: str | None  # None: not reachable from here
+    note: str = ""  # «Сайт: 2 проблемы» on «Проверка и запуск»
 
 
 def steps(business: Business | None, current: int) -> list[Step]:
@@ -40,13 +41,15 @@ def steps(business: Business | None, current: int) -> list[Step]:
     titles = ["О бизнесе", "Реклама и бюджет", "Проверка и запуск", "Результаты"]
     if business is None:
         return [Step(i, t, None) for i, t in enumerate(titles, 1)]
+    problems = int((business.ad_settings.get("site_check") or {}).get("problems") or 0)
+    note = f"Сайт: {plural(problems, 'проблема', 'проблемы', 'проблем')}" if problems else ""
     if business.stage in CREATED:
         campaign = reverse("business_campaign", args=[business.pk])
         results = reverse("business_results", args=[business.pk])
         return [
             Step(1, titles[0], None),
             Step(2, titles[1], None),
-            Step(3, titles[2], campaign),
+            Step(3, titles[2], campaign, note),
             Step(4, titles[3], results),
         ]
     reached = STEP_OF_STAGE.get(business.stage, 1)
@@ -57,7 +60,10 @@ def steps(business: Business | None, current: int) -> list[Step]:
         if business.stage == S.PREVIEW and business.ad_settings.get("reviewed")
         else None,
     }
-    return [Step(i, t, urls.get(i) if i <= reached and i != current else None) for i, t in enumerate(titles, 1)]
+    return [
+        Step(i, t, urls.get(i) if i <= reached and i != current else None, note if i == 3 else "")
+        for i, t in enumerate(titles, 1)
+    ]
 
 
 # Minutes left to a created campaign, by wizard step — shown on draft rows so the owner knows it is quick.

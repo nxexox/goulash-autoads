@@ -20,6 +20,8 @@ AUTOTARGETING = {"exact": True, "narrow": True, "alternative": False, "accessory
 def build(business: Business) -> dict:
     settings = business.ad_settings
     goal = settings.get("goal")
+    if (settings.get("site_check") or {}).get("tracking_broken"):
+        goal = None  # Metrika does not fire on the ad pages: «максимум конверсий» would learn from nothing
     network = bool(settings["placements"].get("network"))
     library = settings.get("photos", [])
     clusters = business.clusters.filter(is_selected=True).order_by("-priority").prefetch_related("ad_drafts")

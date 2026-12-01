@@ -1,0 +1,49 @@
+{% load wizard %}
+<section id="site-check" class="site-check" data-gate="{{ check_gate }}" {% if check_busy %}hx-get="{% url 'business_site_check' business.pk %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="site-check-head">
+    <h2>Сайт и заявки</h2>
+    {% if not check_busy %}<button type="button" class="secondary small" hx-post="{% url 'business_site_check' business.pk %}" hx-target="#site-check" hx-swap="outerHTML">Проверить снова</button>{% endif %}
+  </div>
+  {% if check_busy %}
+    <article aria-busy="true">Открываем страницы, на которые ведут объявления, как это сделает клиент с телефона и с
+      компьютера, и сверяем Метрику. Обычно это минута.</article>
+  {% elif check_failed and not check %}
+    <p class="chip assumption">Проверить сайт не получилось: {{ check_failed.error|truncatechars:160 }}</p>
+  {% elif check %}
+    <p class="hint">Проверено {{ check.finished_at|date:"j E, H:i" }}: {{ check_pages|length|plural:"страница,страницы,страниц" }}{% if check.result.visits is not None %}, визиты и цели Метрики за 30 дней{% endif %}.</p>
+    {% if not check_groups %}
+      <p class="chip ok">Всё в порядке: страницы открываются, Метрика срабатывает, контакты на виду.</p>
+    {% endif %}
+    {% for level, title, items in check_groups %}
+      <div class="sc-group sc-{{ level }}">
+        <h3>{{ title }}</h3>
+        <ul>
+          {% for f in items %}
+            <li>
+              <b>{{ f.title }}</b>{% if f.by_llm %} <span class="chip assumption">проверьте</span>{% endif %}
+              {% if f.services %}<span class="muted"> — {{ f.services|join:", " }}</span>{% endif %}
+              {% if f.url %}<br><a href="{{ f.url }}" target="_blank" rel="noopener" class="muted">{{ f.url|cut:"https://"|truncatechars:60 }}</a>{% endif %}
+              {% if f.fix %}<br>{{ f.fix }}{% endif %}
+              {% if level == "block" and business.stage == "preview" %}
+                {% for s, cid in f.home %}
+                  <form method="post" action="{% url 'business_site_check_home' business.pk cid %}" class="inline">{% csrf_token %}
+                    <button type="submit" class="secondary small">«{{ s }}» — вести на главную</button></form>
+                {% endfor %}
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        {% if level == "tracking" %}<p class="hint">Пока заявки не считаются, сервис настраивает рекламу на переходы
+          и не отключает площадки и услуги «по заявкам» — без данных это было бы вслепую.</p>{% endif %}
+      </div>
+    {% endfor %}
+    {% if check_pages %}
+      <details class="sc-pages"><summary>Как страницы выглядят на телефоне</summary>
+        <div class="sc-shots">{% for p in check_pages %}{% if p.screenshot %}
+          <figure><a href="{{ p.screenshot }}" target="_blank"><img src="{{ p.screenshot }}" alt="Первый экран {{ p.url }} на телефоне" loading="lazy" width="195" height="422"></a>
+            <figcaption>{{ p.url|cut:"https://"|truncatechars:40 }}{% if p.load_ms %} · {{ p.load_ms|floatformat:"0" }} мс{% endif %}</figcaption></figure>
+        {% endif %}{% endfor %}</div>
+      </details>
+    {% endif %}
+  {% endif %}
+</section>

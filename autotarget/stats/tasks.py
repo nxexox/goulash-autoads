@@ -11,6 +11,7 @@ from autotarget.accounts import services as accounts
 from autotarget.accounts.models import AdAccount
 from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
+from autotarget.campaigns.journal import log_change
 from autotarget.campaigns.tasks import executor_for, sync_status
 from autotarget.core import jobs
 from autotarget.engine import guard, loop
@@ -139,8 +140,41 @@ def daily_loop_all(timestamp: int) -> None:
 @app.task(queue="sync")
 def daily_one(business_id: int) -> None:
     business = Business.objects.select_related("ad_account").get(pk=business_id)
+    site_signals(business)
     if not _stopped(business):  # nothing to optimise without shows; statistics still come every hour
         daily_loop(business)
+
+
+SITE_RECHECK_DAYS = 7
+QUIET_DAYS = 3  # full days with clicks and not a single request…
+QUIET_MIN_CLICKS = 30  # …and at least this many clicks: worth looking at the site and the goal
+
+
+def site_signals(business: Business) -> str:
+    """After launch «Сайт и заявки» is checked again once a week, and at once when money goes and requests do not
+    come — then it is the site or the goal to look at, not the ads. Returns why a check was queued, or «»."""
+    from datetime import timedelta
+
+    from autotarget.businesses.tasks import queue_site_check
+
+    last = business.ad_settings.get("site_check") or {}
+    at = timezone.datetime.fromisoformat(last["at"]) if last.get("at") else None
+    why = ""
+    if at is None or timezone.now() - at > timedelta(days=SITE_RECHECK_DAYS):
+        why = "weekly"
+    goal = business.ad_settings.get("goal")
+    if not why and goal and not last.get("tracking_broken") and timezone.now() - at > timedelta(days=QUIET_DAYS):
+        since = timezone.localdate() - timedelta(days=QUIET_DAYS)
+        days = business.stats.filter(date__gte=since, date__lt=timezone.localdate(), is_partial=False)
+        clicks = sum(days.values_list("clicks", flat=True))
+        requests = sum(int((c or {}).get(str(goal["goal_id"]), 0)) for c in days.values_list("conversions", flat=True))
+        if clicks >= QUIET_MIN_CLICKS and requests == 0:
+            why = "quiet"
+            log_change(business, "site_check", reason_code="site_quiet", actor="system",
+                       reason_params={"days": QUIET_DAYS, "clicks": clicks})  # fmt: skip
+    if why:
+        queue_site_check(business)
+    return why
 
 
 def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
@@ -153,6 +187,8 @@ def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
     campaign_id = executor.campaign_id()
     goal = business.ad_settings.get("goal")
     goal_id = goal["goal_id"] if goal else None
+    # Metrika does not fire on the ad pages («Сайт и заявки»): «no requests» means nothing, so nothing is cut by it
+    counted = goal_id is not None and not (business.ad_settings.get("site_check") or {}).get("tracking_broken")
     decisions = loop.Decisions()
 
     rows = [
@@ -241,7 +277,7 @@ def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
             }
             for r in reports.fetch(sync.placements_definition(campaign_id, goal_id))
         ]
-        loop.decide_sites(placements, set(executor.excluded_sites()), decisions, has_goal=goal_id is not None)
+        loop.decide_sites(placements, set(executor.excluded_sites()), decisions, has_goal=counted)
         if decisions.sites:
             executor.exclude_sites(
                 decisions.sites,
@@ -255,7 +291,7 @@ def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
                 reason_code="loop_sites_v2",
             )
         tripped = decisions.network != "on" and loop.decide_network(
-            [p for p in placements if p["date"] == today], _day_budget(business), has_goal=goal_id is not None
+            [p for p in placements if p["date"] == today], _day_budget(business), has_goal=counted
         )
         if tripped:
             trips = int(pause.get("trips") or 0)
@@ -271,7 +307,7 @@ def daily_loop(business: Business, hourly: bool = False) -> loop.Decisions:
             decisions.network = "off"
     if hourly:
         return decisions
-    if loop.GROUP_STOPLOSS and goal_id:
+    if loop.GROUP_STOPLOSS and counted:
         _stop_dear_group(business, executor, rows, decisions)
     _log_review(business, decisions)
     return decisions

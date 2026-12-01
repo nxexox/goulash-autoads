@@ -18,6 +18,7 @@ dependencies = [
     "pillow>=10",
     "pymorphy3>=2",
     "pymorphy3-dicts-ru",
+    "playwright>=1.48",  # the site check; Chromium comes from the OS (Docker) or `playwright install chromium`
 ]
 
 [project.optional-dependencies]

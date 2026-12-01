@@ -386,7 +386,8 @@ def test_retry_repeats_the_step_that_failed(client, business, stage, task):
         period_end=date(2030, 1, 2),
     )
     client.post(reverse("business_retry", args=[business.pk]))
-    assert list(ProcrastinateJob.objects.values_list("task_name", flat=True)) == [f"autotarget.{_module(task)}.{task}"]
+    queued = ProcrastinateJob.objects.exclude(task_name__endswith="check_site")  # the site check goes along
+    assert list(queued.values_list("task_name", flat=True)) == [f"autotarget.{_module(task)}.{task}"]
 
 
 def _module(task):
@@ -992,3 +993,66 @@ def test_owner_edits_quick_links_on_own_site_only(client, written):
     assert business.ad_settings["sitelinks"] == [
         {"title": "Цены", "description": "", "url": f"{business.site_url}/ceny"}
     ]
+
+
+@pytest.mark.django_db
+def test_site_check_is_queued_then_a_dead_page_blocks_create_until_it_leads_home(client, with_params):
+    from django.utils import timezone
+
+    with_params.stage = Business.Stage.PREVIEW
+    with_params.ad_settings = {**with_params.ad_settings, "advertiser": {"kind": "legal", "inn": "1", "name": "ООО"}}
+    with_params.save()
+    from autotarget.campaigns.models import AdDraft
+
+    with_params.clusters.update(is_selected=True, keywords=["маникюр"])
+    for cluster in with_params.clusters.all():
+        AdDraft.objects.create(cluster=cluster, titles=["Маникюр"], texts=["Запись онлайн"])
+    pedicure = with_params.clusters.get(name="Педикюр")
+    pedicure.landing_url = "https://nebo.salon/pedicure"
+    pedicure.save()
+    url = reverse("business_preview", args=[with_params.pk])
+    assert "Открываем страницы" in client.get(url).content.decode()  # nothing checked yet: queued
+    assert ProcrastinateJob.objects.filter(task_name__endswith="check_site").count() == 1
+    ProcrastinateJob.objects.all().delete()
+
+    finding = {"level": "block", "code": "page_down", "title": "Страница не открывается: ошибка 404", "fix": "",
+               "services": ["Педикюр"], "url": "https://nebo.salon/pedicure", "by_llm": False}  # fmt: skip
+    pages = [{"url": u} for u in ("https://nebo.salon/pedicure", with_params.site_url)]
+    StepRun.objects.create(business=with_params, step="site_check", status=StepRun.Status.DONE,
+                           finished_at=timezone.now(), result={"findings": [finding], "pages": pages})  # fmt: skip
+    with_params.clusters.filter(name="Маникюр").update(landing_url=with_params.site_url)
+    page = client.get(url).content.decode()
+    assert "Мешает запуску" in page and "«Педикюр» — вести на главную" in page
+    assert 'title="Сначала поправьте страницы' in page
+    response = client.post(reverse("business_create", args=[with_params.pk]))
+    assert response.url.endswith("#site-check") and with_params.plans.count() == 0
+
+    client.post(reverse("business_site_check_home", args=[with_params.pk, pedicure.pk]))
+    pedicure.refresh_from_db()
+    assert pedicure.landing_url == with_params.site_url
+    assert ProcrastinateJob.objects.filter(task_name__endswith="check_site").exists()
+    page = client.get(url).content.decode()
+    assert 'title="Сначала поправьте страницы' not in page and 'title="Проверяем сайт' in page  # waits for it
+
+
+@pytest.mark.django_db
+def test_site_check_pages_come_from_the_profile_before_ads_and_a_stuck_check_stops_waiting(business):
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from procrastinate.contrib.django.models import ProcrastinateEvent
+
+    from autotarget.businesses import site_views, wizard
+    from autotarget.businesses.tasks import landings, queue_site_check
+
+    Profile.objects.create(business=business, version=1, data={"services": [
+        {"name": "Маникюр", "source": "https://nebo.salon/nails"}, {"name": "Педикюр"}]})  # fmt: skip
+    assert landings(business) == {"https://nebo.salon/nails": ["Маникюр"], business.site_url: ["Педикюр"]}
+
+    assert queue_site_check(business) and site_views.waiting(business)
+    job = ProcrastinateJob.objects.get(task_name__endswith="check_site")
+    ProcrastinateEvent.objects.filter(job=job).update(at=timezone.now() - timedelta(minutes=3))
+    assert not site_views.waiting(business)  # stuck: the buttons stop waiting for it
+
+    business.ad_settings = {**business.ad_settings, "site_check": {"problems": 2}}
+    assert wizard.steps(business, 1)[2].note == "Сайт: 2 проблемы"

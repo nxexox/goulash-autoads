@@ -10,6 +10,7 @@ from autotarget import clients
 from autotarget.accounts import services as accounts
 from autotarget.businesses import ad_settings
 from autotarget.businesses.models import Business
+from autotarget.businesses.tasks import page_for, recheck_site_if_pages_changed
 from autotarget.core import jobs
 from autotarget.engine.executor import Executor
 from autotarget.pipeline import ad_mix, ads, images, marking, photo_fit, photos, semantics
@@ -154,6 +155,7 @@ def ads_business(business_id: int) -> None:
         business.stage = Business.Stage.PREVIEW
         business.save(update_fields=["ad_settings", "stage", "updated_at"])
         Business.objects.filter(pk=business.pk, stale="ads").update(stale="")  # the ads are up to date now
+    recheck_site_if_pages_changed(business)  # usually checked already, from the profile's pages
     sync_advertiser(business_id=business.pk)  # marking data Direct already has — not asked twice
 
 
@@ -185,12 +187,7 @@ def fit_photos(business_id: int) -> None:
     business.save(update_fields=["ad_settings", "updated_at"])
 
 
-def _landing(service: dict | None, site_url: str, ad_url: str | None = None) -> str:
-    """The service's own page when the profile cites one, otherwise the home page."""
-    if ad_url:
-        return ad_url
-    source = (service or {}).get("source") or ""
-    return source if source.startswith("http") else site_url
+_landing = page_for  # the same rule the site check uses before the ads exist
 
 
 # --- executor tasks: everything that writes to Direct runs here, never in a view ---------------------------------
@@ -241,8 +238,11 @@ def create_campaign(business_id: int, plan_id: int) -> None:
     with step(business, "create", {"plan": plan.version}) as run:
         campaign_id = executor_for(business).create(plan)
         run.result = {"campaign_id": campaign_id}
+    business.refresh_from_db(fields=["ad_settings"])
+    clicks = bool(business.ad_settings.get("goal")) and not plan.snapshot["campaign"].get("goal")
+    business.ad_settings = {**business.ad_settings, "strategy_clicks": clicks}  # what Direct runs now
     business.stage = Business.Stage.CREATED
-    business.save(update_fields=["stage", "updated_at"])
+    business.save(update_fields=["stage", "ad_settings", "updated_at"])
     sync_status(business)
 
 
@@ -253,9 +253,12 @@ def campaign_action(business_id: int, action: str, params: dict) -> None:
     executor = executor_for(business)
     with step(business, action, params):
         if action == "launch":
+            executor.follow_tracking()  # a check after «Создать» may have found Metrika silent
             executor.launch()
             business.stage = Business.Stage.LAUNCHED
             business.save(update_fields=["stage", "updated_at"])
+        elif action == "tracking":
+            executor.follow_tracking()
         elif action == "pause":
             executor.pause()
         elif action == "resume":

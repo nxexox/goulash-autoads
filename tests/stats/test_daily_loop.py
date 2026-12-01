@@ -202,3 +202,26 @@ def test_ended_campaign_is_synced_for_a_week_after_the_end_then_left_alone(busin
     business.save()
     tasks.hourly(0)
     assert not ProcrastinateJob.objects.filter(task_name__endswith="guard_one").exists()
+
+
+@pytest.mark.django_db
+def test_site_is_rechecked_weekly_and_when_clicks_bring_no_requests(business):  # noqa: F811
+    launched = business
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from autotarget.stats.models import StatsDaily
+    from autotarget.stats.tasks import site_signals
+
+    assert site_signals(launched) == "weekly"  # never checked
+    old = (timezone.now() - timedelta(days=4)).isoformat()
+    launched.ad_settings = {**launched.ad_settings, "goal": {"counter_id": 1, "goal_id": 7, "name": "Звонок"},
+                            "site_check": {"at": old, "tracking_broken": False}}  # fmt: skip
+    for d in (1, 2, 3):
+        StatsDaily.objects.create(business=launched, date=timezone.localdate() - timedelta(days=d), campaign_id=1,
+                                  clicks=15, cost=300, conversions={})  # fmt: skip
+    assert site_signals(launched) == "quiet"
+    assert launched.changes.filter(reason_code="site_quiet").exists()
+    launched.ad_settings["site_check"]["at"] = timezone.now().isoformat()
+    assert site_signals(launched) == ""  # just checked

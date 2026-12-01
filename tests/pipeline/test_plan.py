@@ -85,3 +85,12 @@ def test_the_main_directory_point_goes_with_the_ads(business):
     ad = payloads.ad(p["groups"][0], 10, None, [], [], p["organization"]["id"])
     assert ad["ResponsiveAd"]["BusinessId"] == 1
     assert "BusinessId" not in payloads.ad(p["groups"][0], 10, None, [], [])["ResponsiveAd"]
+
+
+def test_metrika_not_firing_on_the_ad_pages_means_a_clicks_strategy(business):
+    business.ad_settings = {
+        **SETTINGS,
+        "goal": {"counter_id": 1, "goal_id": 11, "name": "Отправка формы"},
+        "site_check": {"tracking_broken": True},
+    }
+    assert plan.build(business)["campaign"]["strategy"] == plan.STRATEGY_CLICKS

@@ -100,6 +100,11 @@ class SiteCrawler:
         self._max_pages = max_pages
         self._http = HttpClient("crawler", headers={"User-Agent": USER_AGENT}, **http_kwargs)
 
+    def vk_status(self, url: str) -> dict | None:
+        from .vk import community_status
+
+        return community_status(self._http, url, self._vk_token)
+
     def crawl(self, url: str) -> SiteSnapshot:
         start = _normalize(url)
         from .vk import VK_HOSTS, crawl_community

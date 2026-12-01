@@ -204,3 +204,20 @@ def test_several_regions_and_service_priorities_from_the_form():
     post.setlist("region", [])
     _, errors = ad_settings.parse(post, current, METRIKA, {}, TODAY)
     assert any("хотя бы один" in e for e in errors)
+
+
+def test_a_goal_that_counts_visits_is_not_suggested():
+    goals = [
+        {"id": 1, "name": "Посещение сайта", "type": "url"},
+        {"id": 2, "name": "Автоцель: отправка формы", "type": "form"},
+    ]
+    metrika = [{"id": 9, "site": "shop.ru", "goals": goals}]
+    assert ad_settings.pick_goal(metrika, "https://shop.ru/", ["form"], exclude=[2])["goal_id"] == 1
+    s = {"goal": {"counter_id": 9, "goal_id": 2, "name": "x"}, "suggested": {"goal": "9:2"}}
+    s["site_check"] = {"false_goals": [2]}
+    assert ad_settings.refresh_goal(s, {"suggested_goals": ["form"]}, metrika, "https://shop.ru/")
+    assert s["goal"]["goal_id"] == 1
+    s = {"goal": {"counter_id": 9, "goal_id": 2, "name": "x"}, "suggested": {"goal": "9:2"}}
+    s["site_check"] = {"false_goals": [1, 2]}  # nothing left: no goal is better than one counting visits
+    assert ad_settings.refresh_goal(s, {"suggested_goals": ["form"]}, metrika, "https://shop.ru/")
+    assert s["goal"] is None

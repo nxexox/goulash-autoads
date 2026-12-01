@@ -136,3 +136,34 @@ def crawl_community(http: HttpClient, url: str, token: str) -> SiteSnapshot:
         if not snapshot.pages:
             raise ValueError(UNAVAILABLE) from None
     return snapshot
+
+
+def community_status(http: HttpClient, url: str, token: str) -> dict | None:
+    """Is the community open to a visitor from an ad, and how can one reach it — through the API, not a browser:
+    VK shows a robot a login wall. None — could not tell (no token, a personal page, the API failed)."""
+    slug = urlsplit(url).path.strip("/")
+    if not token or not re.fullmatch(r"[\w.-]+", slug):
+        return None
+    try:
+        body = http.json(
+            "POST",
+            "https://api.vk.com/method/groups.getById",
+            data={
+                "group_id": re.sub(r"^(?:club|public|event)(?=\d+$)", "", slug),
+                "fields": "contacts,links,site,addresses,can_message",
+                "v": "5.199",
+                "access_token": token,
+            },
+        )
+        group = body["response"]["groups"][0]
+    except (ApiError, KeyError, IndexError, TypeError, ValueError):
+        return None
+    return {
+        "name": group.get("name", ""),
+        "closed": int(group.get("is_closed") or 0),  # 0 open, 1 closed, 2 private
+        "deactivated": group.get("deactivated", ""),  # «banned» / «deleted»
+        "contacts": bool(
+            group.get("contacts") or group.get("site") or (group.get("addresses") or {}).get("is_enabled")
+        ),
+        "can_message": group.get("can_message"),  # 1/0; absent for some tokens
+    }

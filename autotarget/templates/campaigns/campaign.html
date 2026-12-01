@@ -11,6 +11,7 @@
 <div class="cols">
   <div>
     {% include "campaigns/_status.html" %}
+    {% if not business.ad_settings.simulated %}{% include "businesses/_site_check.html" %}{% endif %}
     {% if business.ad_settings.simulated %}{% with run=business.sim_runs.first %}
     <article class="sim-run">
       <div class="muted" style="font-size:13px">Бюджет симуляции · {{ business.ad_settings.start|iso_date }} — {{ business.ad_settings.end|iso_date }}</div>

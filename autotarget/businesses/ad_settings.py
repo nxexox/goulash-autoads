@@ -99,9 +99,12 @@ def remember_suggestion(settings: dict) -> dict:
     return settings
 
 
-def pick_goal(metrika: list[dict], site_url: str, suggested: list[str]) -> dict | None:
-    """The counter of this site and its goal that best matches what the profile expects clients to do."""
+def pick_goal(metrika: list[dict], site_url: str, suggested: list[str], exclude=()) -> dict | None:
+    """The counter of this site and its goal that best matches what the profile expects clients to do. `exclude` —
+    goals the site check found to count visits, not requests."""
     counter = next(iter(site_counters(metrika, site_url)), None)
+    if counter is not None:
+        counter = {**counter, "goals": [g for g in counter.get("goals") or [] if g["id"] not in set(exclude)]}
     if counter is None or not counter.get("goals"):
         return None
     for action in suggested:
@@ -135,7 +138,12 @@ def refresh_goal(settings: dict, profile: dict, metrika: list[dict], site_url: s
     current = f"{goal['counter_id']}:{goal['goal_id']}" if goal else ""
     if current != suggested.get("goal", ""):
         return False  # the owner picked the goal himself
-    best = pick_goal(metrika, site_url, profile.get("suggested_goals") or [])
+    false_goals = (settings.get("site_check") or {}).get("false_goals") or []
+    best = pick_goal(metrika, site_url, profile.get("suggested_goals") or [], false_goals)
+    if best is None and goal and goal["goal_id"] in false_goals:  # our suggestion counts visits: better no goal
+        settings["goal"] = None
+        suggested.update(goal="", goal_name="", goal_action="")
+        return True
     if best is None or (goal and best["goal_id"] == goal["goal_id"] and goal.get("action") == best.get("action")):
         return False
     settings["goal"] = best

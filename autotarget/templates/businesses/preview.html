@@ -21,9 +21,11 @@
   <div class="review-main">
     {% if not plan.campaign.goal %}
     <div class="note-warn o-tracking"><svg class="i"><use href="#i-alert"/></svg>
-      <div><b>Заявки не считаются</b> — на сайте нет Яндекс Метрики с целями, Яндекс будет приводить просто посетителей.
+      <div><b>Заявки не считаются</b> — {% if business.ad_settings.site_check.tracking_broken %}Метрика не срабатывает на страницах объявлений (подробно — в «Сайт и заявки»){% else %}на сайте нет Яндекс Метрики с целями{% endif %}, Яндекс будет приводить просто посетителей.
         <a href="{% url 'business_params' business.pk %}#tracking-block">Подключить в «Учёте заявок»</a></div></div>
     {% endif %}
+
+    {% if not draft %}{% include "businesses/_site_check.html" %}{% endif %}
 
     <div class="o-forecast">{% include "businesses/_forecast.html" %}</div>
 
@@ -95,7 +97,25 @@
 <form method="post" id="create-form" action="{% url 'business_create' business.pk %}" data-confirm-title="Создать кампанию в Директе?" data-confirm="В вашем кабинете появится кампания с этими объявлениями. Показов и списаний не будет, пока вы не нажмёте «Запустить рекламу» на следующем экране.">
   {% csrf_token %}
 </form>
-{% if advertiser %}{% include "businesses/_wizard_bar.html" with back_url=back_url back_label="К рекламе" next_form="create-form" next_label="Создать в Директе" extra_form=forecast|yesno:"sim-form," extra_label="Запустить симуляцию" no_save=True %}
+{% if check_blocked %}{% include "businesses/_wizard_bar.html" with back_url=back_url back_label="К рекламе" next_form="create-form" next_label="Создать в Директе" next_disabled="Сначала поправьте страницы, которые не открываются, — в блоке «Сайт и заявки»" next_gate="site" extra_form=forecast|yesno:"sim-form," extra_label="Запустить симуляцию" no_save=True %}
+{% elif check_waiting and advertiser %}{% include "businesses/_wizard_bar.html" with back_url=back_url back_label="К рекламе" next_form="create-form" next_label="Создать в Директе" next_disabled="Проверяем сайт — это меньше минуты, кнопка включится сама" next_gate="site" extra_form=forecast|yesno:"sim-form," extra_label="Запустить симуляцию" no_save=True %}
+{% elif advertiser %}{% include "businesses/_wizard_bar.html" with back_url=back_url back_label="К рекламе" next_form="create-form" next_label="Создать в Директе" extra_form=forecast|yesno:"sim-form," extra_label="Запустить симуляцию" no_save=True %}
 {% else %}{% include "businesses/_wizard_bar.html" with back_url=back_url back_label="К рекламе" next_form="create-form" next_label="Создать в Директе" next_disabled="Сначала укажите данные для маркировки" extra_form=forecast|yesno:"sim-form," extra_label="Запустить симуляцию" no_save=True %}{% endif %}
 {% endif %}
+<script>
+  // «Сайт и заявки» refreshes itself; the create button follows it without reloading the page (edits stay)
+  document.body.addEventListener("htmx:afterSettle", function () {
+    var box = document.getElementById("site-check"), btn = document.querySelector('.wizbar button.next[form="create-form"]');
+    if (!box || !btn || (btn.disabled && btn.dataset.gate !== "site")) return;  // held for another reason: marking
+    var why = {
+      blocked: "Сначала поправьте страницы, которые не открываются, — в блоке «Сайт и заявки»",
+      wait: "Проверяем сайт — это меньше минуты, кнопка включится сама",
+    }[box.dataset.gate];
+    if (why) {
+      btn.disabled = true; btn.title = why; btn.dataset.gate = "site";
+    } else if (btn.dataset.gate === "site") {
+      btn.disabled = false; btn.removeAttribute("title"); btn.removeAttribute("data-gate");
+    }
+  });
+</script>
 {% endblock %}

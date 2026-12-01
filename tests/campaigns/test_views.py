@@ -35,6 +35,9 @@ def test_campaign_screen_and_actions(client, with_params):  # noqa: F811
     page = client.get(reverse("business_campaign", args=[with_params.pk])).content.decode()
     assert "кампания № 716" in page and "Запустить рекламу" in page and "Черновик" in page
 
+    client.post(reverse("business_action", args=[with_params.pk, "launch"]))  # the page queued a site check
+    assert not ProcrastinateJob.objects.filter(task_name__endswith="campaign_action").exists()  # «Запустить» waits
+    ProcrastinateJob.objects.filter(task_name__endswith="check_site").delete()
     client.post(reverse("business_action", args=[with_params.pk, "launch"]))
     assert ProcrastinateJob.objects.filter(task_name__endswith="campaign_action", args__action="launch").exists()
 

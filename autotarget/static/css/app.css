@@ -534,6 +534,23 @@ form.is-dirty .blocks-hint, form.is-dirty [type=submit] { box-shadow: 0 0 0 3px 
 .auth { max-width: 520px; margin: 10vh auto; padding: 0 16px; }
 .auth article { padding: 32px; }
 
+/* «Сайт и заявки»: what on the site keeps requests from coming or from being counted */
+.site-check { margin: 0 0 1.5rem; }
+.site-check-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.site-check-head h2 { margin: 0; }
+.sc-group { border-left: 4px solid var(--border); padding: 4px 0 4px 14px; margin: 14px 0; }
+.sc-group h3 { margin: 0 0 6px; font-size: 1rem; }
+.sc-group ul { margin: 0; padding-left: 1.1rem; }
+.sc-group li { margin: 0 0 10px; }
+.sc-group form.inline { display: inline-block; margin: 6px 6px 0 0; }
+.sc-block { border-color: var(--bad); }
+.sc-tracking { border-color: var(--warn); }
+.sc-advice { border-color: var(--accent); }
+.sc-shots { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.sc-shots figure { margin: 0; width: 195px; }
+.sc-shots img { width: 195px; height: auto; border: 1px solid var(--border); border-radius: 10px; }
+.sc-shots figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-all; }
+
 /* ---------- small screens ---------- */
 @media (max-width: 1100px) {
   .wz, .cols { grid-template-columns: minmax(0, 1fr); }
@@ -1214,6 +1231,13 @@ li.feed-waste .ic { color: #ea580c; }
 #groups summary .prio { display: inline-block; margin-left: auto; min-width: 128px; }
 #groups summary .prio .sel-btn, #groups summary .prio select { height: 32px; font-size: 13.5px; padding: 0 10px; }
 @media (max-width: 640px) { #groups summary .prio { margin-left: 0; } }
+/* one layout for every row, whatever the name's length: name (wraps inside) | priority + status on the right,
+   money and clicks on their own line under the name */
+#groups summary strong { flex: 1 1 240px; min-width: 0; }
+#groups summary .chip { flex: none; }
+#groups summary .g-stat { flex-basis: 100%; padding-left: 52px; margin-top: -4px; }
+#groups summary .g-stat::before { content: none; }
+@media (max-width: 640px) { #groups summary .g-stat { padding-left: 0; margin-top: 0; } }
 /* lists of options never take the global blue button hover; long option texts wrap inside the list */
 .combo .combo-list .combo-opt:hover:not(:disabled), .combo .combo-list .combo-opt:focus { background: var(--accent-soft); color: var(--text); }
 .sel-list .sel-opt:hover:not(:disabled), .sel-list .sel-opt:focus { background: var(--accent-soft); color: var(--text); }
@@ -1387,9 +1411,13 @@ li.feed-waste .ic { color: #ea580c; }
 /* sign-in */
 .s-login { padding: 72px 0 96px; background: var(--s-alt); }
 .s-login-grid { display: grid; grid-template-columns: 440px 1fr; gap: 56px; align-items: start; }
-.s-login-card { background: var(--s-paper); border: 1px solid var(--s-line); border-radius: 24px; padding: 36px;
+.s-login-card { background: #fff; color: #1a1230; border: 1px solid #e8e2f2; border-radius: 24px; padding: 36px;
   box-shadow: 0 30px 60px -40px rgba(26, 18, 48, .4); }
-.s-login-card h1 { font-size: 30px; }
+/* light in both themes: the official Yandex ID button is black and made for a light background */
+.site .s-login-card h1 { font-size: 30px; color: #1a1230; }
+.site .s-login-card p, .site .s-login-card .s-small { color: #5d5670; }
+.site .s-login-card a:not(.s-yaid) { color: #6d28d9; }
+:root[data-theme="dark"] .s-login-card { border-color: transparent; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7); }
 .s-yaid { display: inline-block; margin: 12px 0 16px; line-height: 0; }
 .s-yaid img { height: 56px; width: auto; }
 .s-alert { background: rgba(244, 63, 117, .1); border: 1px solid rgba(244, 63, 117, .3); border-radius: 12px; padding: 10px 14px; }

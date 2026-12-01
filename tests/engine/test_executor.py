@@ -237,3 +237,22 @@ def test_long_operation_keys_fit_and_stay_stable(business, plan):
     key = executor._op_key(plan, url)
     assert len(key) <= 128 and key == executor._op_key(plan, url) and key != executor._op_key(plan, url + "2")
     assert executor._op_key(plan, "campaign") == f"{business.pk}:{plan.version}:campaign"  # short keys as before
+
+
+def test_the_strategy_follows_metrika_on_the_ad_pages(business, plan):
+    direct = FakeDirect()
+    campaign_id = executor(business, direct).create(plan)
+    goal = {"counter_id": 1, "goal_id": 11, "name": "Форма"}
+    business.ad_settings = {**business.ad_settings, "goal": goal, "placements": SNAPSHOT["campaign"]["placements"],
+                            "site_check": {"tracking_broken": True}}  # fmt: skip
+    search = lambda: direct.store["campaigns"][campaign_id]["UnifiedCampaign"]["BiddingStrategy"]["Search"]  # noqa: E731
+    assert executor(business, direct).follow_tracking()
+    assert "WbMaximumConversionRate" not in search() and business.ad_settings["strategy_clicks"]
+    assert not executor(business, direct).follow_tracking()  # already on clicks: nothing to write
+    executor(business, direct).set_network(False, reason_code="loop_network_off", reason_params={})
+    assert "WbMaximumConversionRate" not in search()  # other changes keep clicks while Metrika is silent
+
+    business.ad_settings["site_check"] = {"tracking_broken": False}
+    assert executor(business, direct).follow_tracking()
+    assert search()["WbMaximumConversionRate"]["GoalId"] == 11
+    assert [c.reason_code for c in business.changes.filter(action="strategy")] == ["site_requests", "site_clicks"]

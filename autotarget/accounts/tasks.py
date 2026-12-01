@@ -49,3 +49,7 @@ def setup_tracking(business_id: int) -> None:
         )
     business.ad_settings = settings_
     business.save(update_fields=["ad_settings", "updated_at"])
+    if business.stage != Business.Stage.COLLECTING:  # a new counter or goals: «Сайт и заявки» is out of date
+        from autotarget.businesses.tasks import queue_site_check
+
+        queue_site_check(business)
