@@ -6,9 +6,9 @@
 
 Стенд: https://easy-target.ru · Архитектура и решения: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
-## Состав сдачи (договор, п. 6.1)
+## Документация
 
-| Пункт | Что | Где |
+| | Что | Где |
 |---|---|---|
 | а | Работающий сервис | https://easy-target.ru; автодеплой при push в `main` (`.github/workflows/deploy.yml`) |
 | б | Исходный код | этот репозиторий |
@@ -16,11 +16,11 @@
 | г | Настройка OAuth-приложения, Директа, Wordstat, Метрики, LLM; замена ключей | [DEPLOY.md](docs/DEPLOY.md) §3, §4, §9; шаблон — `.env.example` |
 | д | Зависимости, лицензии, тарифы, ограничения API | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
 | е | Модели, промпты, какие данные уходят в LLM | [MODELS_AND_PROMPTS.md](docs/MODELS_AND_PROMPTS.md), промпты — `autotarget/prompts/` |
-| ж | Тесты, сценарий приёмки, демо-данные | [TESTING.md](docs/TESTING.md) |
+| ж | Тесты, сценарий ручной проверки, демо-данные | [TESTING.md](docs/TESTING.md) |
 | з | Известные ограничения | [LIMITATIONS.md](docs/LIMITATIONS.md) |
-| п. 2.10 | Маркировка: что делает сервис, что — рекламодатель | [MARKING.md](docs/MARKING.md) |
+| и | Маркировка: что делает сервис, что — рекламодатель | [MARKING.md](docs/MARKING.md) |
 
-Рабочие материалы разработки (не требуются для эксплуатации): исследование рынка и API — `RESEARCH.md`, замеры
+Рабочие материалы разработки (не нужны для эксплуатации): исследование рынка и API — `RESEARCH.md`, замеры
 качества — `EVAL.md`, симулятор Директа — `SIMULATOR.md`, интерфейс — `UX.md`, `UX_TEST.md`, план — `PLAN.md`.
 
 ## Быстрый старт (локально)
