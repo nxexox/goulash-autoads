@@ -44,6 +44,8 @@ def test_metrika_not_firing_another_counter_or_no_code():
     report = evaluate([page(metrika_hits=[])], COUNTER, GOAL, None)
     assert codes(report, "tracking") == ["no_hit"] and report.tracking_broken
     assert "нет кода" in report.findings[0].title
+    elsewhere = evaluate([page(metrika_hits=[])], COUNTER, GOAL, (500, {}))  # the counter has visits from other pages
+    assert "стоит на других страницах" in elsewhere.findings[0].title
     other = evaluate([page(metrika_hits=[99])], COUNTER, GOAL, None)
     assert "другой счётчик" in other.findings[0].title
     gated = evaluate([page(metrika_hits=[], html_counters=[5], consent_gated=True)], COUNTER, GOAL, None)

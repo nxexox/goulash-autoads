@@ -183,6 +183,14 @@ def _tracking(report: Report, opened: list[Page], counter: dict | None, goal: di
             elif expected in p.probe.html_counters:
                 title = "Код Метрики на странице есть, но счётчик не отправил данные"
                 fix = "Проверьте, не блокирует ли его баннер про cookie или ошибка в коде сайта"
+            elif (stats and stats[0] > 0) or any(
+                expected in q.probe.metrika_hits or expected in q.probe.html_counters for q in opened if q is not p
+            ):
+                title = (
+                    f"На этой странице нет кода Метрики — счётчик {expected} стоит на других страницах сайта, "
+                    "а сюда его не добавили. Заявки с неё не посчитаются"
+                )
+                fix = "Добавьте код счётчика в общий шаблон сайта, чтобы он был на всех страницах"
             else:
                 title = "На странице нет кода Яндекс Метрики — заявки с неё не посчитаются"
                 fix = "Поставьте код счётчика на все страницы сайта — инструкция в блоке «Учёт заявок»"
