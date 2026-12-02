@@ -41,6 +41,12 @@ def ok(payload: dict | None = None, *, status: int = 200, headers: dict | None =
 
 
 @pytest.fixture(autouse=True)
+def simulations_inline(settings):
+    """Side runs in other processes would not see the test's uncommitted data."""
+    settings.SIM_PROCESSES = 0
+
+
+@pytest.fixture(autouse=True)
 def no_paid_pictures(settings):
     """Image generation is on by default in the service; tests that need it turn it on themselves."""
     settings.IMAGES_PER_GROUP = 0

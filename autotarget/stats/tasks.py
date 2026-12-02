@@ -1,4 +1,8 @@
+import contextlib
 import logging
+import multiprocessing
+import queue
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -19,7 +23,7 @@ from autotarget.integrations.direct import ReportsClient
 from autotarget.pipeline.runner import step
 from autotarget.semantics.models import NegativeKeyword, Query
 
-from . import sync
+from . import side_runs, sync
 
 log = logging.getLogger(__name__)
 
@@ -472,7 +476,20 @@ def simulate_campaign(sim_run_id: int) -> None:
     days = max((end - start).days + 1, 1)
     opts = backtest.Options(days=days, budget=Decimal(str(plan.get("budget") or settings_["budget"])))
     SimRun.objects.filter(pk=run.pk).update(days=days)
+    # the range and the same campaign without the optimiser: isolated, rolled back; each a slice of the bar
+    side = [(n, source.pk, seed, opts, start) for n, seed in enumerate(SIM_EXTRA_SEEDS)]
+    side.append((len(side), source.pk, 1, backtest.Options(days=days, budget=opts.budget, loop=False), start))
+    slice_ = (1 - MAIN_SHARE) / len(side)
+    pool = None
     try:
+        if settings.SIM_PROCESSES > 0:  # started first: they count on the other cores while the main run plays
+            context = multiprocessing.get_context("spawn")  # a fresh interpreter: the worker's threads are not copied
+            progress = context.Queue()
+            pool = ProcessPoolExecutor(
+                min(settings.SIM_PROCESSES, len(side)), context, side_runs.init, (progress,)
+            )  # fmt: skip
+            pending = [pool.submit(side_runs.run, job) for job in side]
+
         # the run the owner watches first: the copy appears in the cabinet at once and fills up live
         scenario = _cabinet_scenario(source, 1)
         run.scale = MAIN_SHARE
@@ -483,25 +500,30 @@ def simulate_campaign(sim_run_id: int) -> None:
         if run.__class__.objects.filter(pk=run.pk, status="stopped").exists():
             return
 
-        # then the range and the same campaign without the optimiser: isolated, rolled back; each a slice of the bar
-        def stage(n: int):
-            slice_ = (1 - MAIN_SHARE) / (len(SIM_EXTRA_SEEDS) + 1)
-            return lambda share: SimRun.objects.filter(pk=run.pk).update(
-                progress=round(MAIN_SHARE + slice_ * (n + share), 3)
-            )
-
-        others = [
-            backtest.run(
-                source.pk, _cabinet_scenario(source, seed), opts, isolate=True, start_day=start, on_progress=stage(n)
-            )  # fmt: skip
-            for n, seed in enumerate(SIM_EXTRA_SEEDS)
-        ]
-        without = backtest.run(source.pk, scenario, backtest.Options(days=days, budget=opts.budget, loop=False),
-                               isolate=True, start_day=start, on_progress=stage(len(SIM_EXTRA_SEEDS)))  # fmt: skip
+        if pool is None:
+            results = [side_runs.run(job) for job in side]
+        else:  # the side runs report through the queue: their own transactions are never seen outside
+            shares, shown = [0.0] * len(side), None
+            while not all(p.done() for p in pending):
+                with contextlib.suppress(queue.Empty):
+                    while True:
+                        n, share = progress.get(timeout=2)
+                        shares[n] = share
+                value = round(MAIN_SHARE + slice_ * sum(shares), 3)
+                if value != shown:
+                    SimRun.objects.filter(pk=run.pk).update(progress=value)
+                    shown = value
+            results = [p.result() for p in pending]  # a side run's error (or a dead process) is raised here
+        *others, without = results
     except Exception as exc:  # noqa: BLE001 — shown on the preview, the owner can try again
         log.exception("simulation failed for %s", source.pk)
         SimRun.objects.filter(pk=run.pk).update(status="failed", error=str(exc)[:1000], finished_at=timezone.now())
         return
+    finally:
+        if pool is not None:
+            for process in list((pool._processes or {}).values()):  # a stop or an error: no need to finish them
+                process.terminate()
+            pool.shutdown(wait=False, cancel_futures=True)
     runs = [main, *others]
 
     def span(values):

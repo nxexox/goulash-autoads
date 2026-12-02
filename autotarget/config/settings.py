@@ -125,6 +125,9 @@ SPEND_LOG = env.bool("SPEND_LOG", default=True)  # every paid AI Studio call int
 REGENERATIONS_PER_DAY = env.int("REGENERATIONS_PER_DAY", default=20)  # rewrites by button per ad account, 24 h window
 STATS_CRON = env.str("STATS_CRON", default="5 * * * *")  # statistics + budget guard; "*/10 * * * *" for a live test
 GUARD_FLOOR_RUB = env.int("GUARD_FLOOR_RUB", default=30)  # minimum reserve the budget guard keeps for the next hour
+SIM_PROCESSES = env.int(
+    "SIM_PROCESSES", default=3
+)  # side runs of a simulation in parallel processes; 0 — in turn, inline
 WORDSTAT_URL = env.str("WORDSTAT_URL", default="https://searchapi.api.cloud.yandex.net/v2/wordstat")
 
 if not DEBUG:
