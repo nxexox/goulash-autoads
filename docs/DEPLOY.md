@@ -193,7 +193,10 @@ dc run --rm web python manage.py createsuperuser
 4. «Новая кампания» → адрес сайта: на экране ожидания шаги «Изучаем сайт…» сменяются; через 1–3 минуты —
    профиль. Если шаг стоит — смотрите логи воркера.
 5. Логи: `dc logs -f web worker`. У клиентов внешних API свои имена: `direct`, `direct-live4`,
-   `direct-reports`, `metrika`, `wordstat`, `llm`, `crawler`, `yandex-oauth`.
+   `direct-reports`, `metrika`, `wordstat`, `llm`, `crawler`, `yandex-oauth`. Логи контейнеров ограничены:
+   3 файла по 10 МБ на контейнер.
+6. Журнал посещений (Caddy, JSON по строке на запрос): `dc exec caddy tail -f /var/log/caddy/access.log`.
+   Файл делится по 20 МБ, хранятся 5 частей не дольше 30 дней — не больше ~120 МБ на диске.
 
 Полный сценарий ручной проверки — `TESTING.md` §3.
 

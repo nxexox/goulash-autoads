@@ -1,18 +1,29 @@
 # Stand on our server: `docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build`
 # Only Caddy (80/443) is reachable from outside; Postgres and gunicorn stay inside the compose network.
+x-logging: &logging  # container output: at most 3 files of 10 MB per container, the disk never fills up
+  driver: json-file
+  options: {max-size: 10m, max-file: "3"}
+
 services:
   db:
     ports: !reset []
+    logging: *logging
   web:
     ports: !reset []
+    logging: *logging
+  worker:
+    logging: *logging
   caddy:
     image: caddy:2
     ports: ["80:80", "443:443"]
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
+      - caddy_logs:/var/log/caddy
     depends_on: [web]
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   caddy_data:
+  caddy_logs:

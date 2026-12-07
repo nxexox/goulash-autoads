@@ -1,6 +1,14 @@
 # HTTPS for the stand: Caddy gets and renews the certificate itself
 easy-target.ru {
 	encode gzip
+	# visits: JSON lines, rolled at 20 MB, 5 files kept for 30 days at most (~120 MB on disk)
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+	}
 	reverse_proxy web:8000
 }
 
